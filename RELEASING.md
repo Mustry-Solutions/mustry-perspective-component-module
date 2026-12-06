@@ -74,8 +74,8 @@ To publish one:
    version in `build.gradle.kts` on `main` as it is now (not at an older commit
    you may be tagging), and push the tag:
    ```bash
-   git tag -a v0.9.2-ignition2027.2.0-beta1 -m "0.9.2 for Ignition 2027.2.0-beta1"
-   git push origin v0.9.2-ignition2027.2.0-beta1
+   git tag -a v0.10.1-ignition2027.2.0-beta3 -m "0.10.1 for Ignition 2027.2.0-beta3"
+   git push origin v0.10.1-ignition2027.2.0-beta3
    ```
 
 The Release workflow reads the SDK from the tag, builds and signs on Java 25, and:
