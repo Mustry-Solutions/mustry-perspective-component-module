@@ -298,8 +298,12 @@ test('grid: key presses inside one gateway round trip all count (#91)', async ({
         }
     });
     await expect.poll(() => cellWidth(page, 'Qty')).toBe(w0 + 50);
-    // And it stays there once every write has been confirmed.
+    // And it stays there once every write has been confirmed, also when the focus
+    // leaves the handle and the preview no longer draws the column: the prop does.
     await page.waitForTimeout(1000);
+    expect(await cellWidth(page, 'Qty')).toBe(w0 + 50);
+    await page.getByRole('button', { name: 'Qty', exact: true }).focus();
+    await page.waitForTimeout(500);
     expect(await cellWidth(page, 'Qty')).toBe(w0 + 50);
 });
 

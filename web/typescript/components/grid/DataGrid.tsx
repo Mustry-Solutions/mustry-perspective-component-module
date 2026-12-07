@@ -80,6 +80,11 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     // because state lags: React applies setState after the event, and a second key press
     // can come first.
     private untilProp: { field: string; width: number } | null = null;
+    // Every width asked for (field -> px) that the props may not show yet, so a press on a
+    // column builds on its last width even after another column's handle had the focus.
+    // Dropped once the tree has settled with nothing held: the prop leads from there.
+    private requested: Record<string, number> = {};
+    private unmounted = false;
     // True from startEdit until the editor closes. this.state.editing lags inside a
     // batched React handler: Enter/Tab commit, then hand focus back to the grid,
     // which blurs the editor synchronously — its onBlur must not commit (and fire
@@ -91,7 +96,9 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         { isDirty: () => this.props.store.props.isDirty(), subscribe: (l) => this.props.store.props.subscribe(l) },
         (changed) => {
             this.writeWidths(changed);
-            this.forceUpdate();   // re-check the preview: a held width can equal what is already there
+            if (!this.unmounted) {
+                this.forceUpdate();   // re-check the preview: a held width can equal what is already there
+            }
         },
         (held, next) => ({ ...held, ...next }));
     private chooserDismiss = new DocDismiss(
@@ -125,6 +132,9 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         }
         this.reconcilePending();
         this.warnUnusableIds();
+        if (!this.widthWriter.holding && !this.props.store.props.isDirty()) {
+            this.requested = {};
+        }
         const u = this.untilProp;
         if (u && !this.widthWriter.holding && this.props.props.columnLayout.widths[u.field] === u.width) {
             this.untilProp = null;   // the written width is in the prop; the prop leads again
@@ -140,7 +150,9 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             window.clearTimeout(this.filterTimer);
         }
         this.chooserDismiss.close();
-        this.widthWriter.cancel();
+        // No widthWriter.cancel(): a finished resize still held for a busy tree is written
+        // once the tree settles, as it would have been with the grid still shown.
+        this.unmounted = true;
     }
 
     private measure(): void {
@@ -599,6 +611,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             el.removeEventListener('pointercancel', up);
             const rz = this.state.resize;
             if (rz) {
+                this.requested[rz.field] = rz.width;
                 this.widthWriter.write({ [rz.field]: rz.width });
             }
             // No suppressSort: the handle sits beside the header button, so this
@@ -618,8 +631,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
      *  as the previous width write has been confirmed. */
     private resizeByKey(col: GridColumn, e: React.KeyboardEvent): void {
         // Build on the width last asked for, even if no render has shown it yet.
-        const u = this.untilProp;
-        const width = u && u.field === col.field ? u.width : col.width;
+        const width = this.requested[col.field] ?? col.width;
         const w = keyResizeWidth(width, e.key, { shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey });
         if (w === null) {
             return;
@@ -630,6 +642,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             // The preview (state.resize, as in a pointer drag) shows the width until the
             // prop does, so quick presses each build on the last instead of on the old width.
             this.untilProp = { field: col.field, width: w };
+            this.requested[col.field] = w;
             this.setState({ resize: this.untilProp });
             this.widthWriter.write({ [col.field]: w });
         }
