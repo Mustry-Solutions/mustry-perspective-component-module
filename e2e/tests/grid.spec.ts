@@ -286,6 +286,23 @@ test('grid: quick key presses on a resize handle all count (#91)', async ({ page
     await expect.poll(() => cellWidth(page, 'Qty')).toBe(w0 + 50);
 });
 
+test('grid: key presses inside one gateway round trip all count (#91)', async ({ page }) => {
+    await openRoute(page, '/grid', '.mustry-datagrid');
+    const w0 = await cellWidth(page, 'Qty');
+    // The first press adds the column to state.columnLayout.widths, so the whole
+    // array goes to the gateway. Press again before it confirms: the later presses
+    // must not be lost when that confirmation lands.
+    await page.getByRole('separator', { name: 'Resize column Qty' }).evaluate((el) => {
+        for (let i = 0; i < 5; i++) {
+            el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        }
+    });
+    await expect.poll(() => cellWidth(page, 'Qty')).toBe(w0 + 50);
+    // And it stays there once every write has been confirmed.
+    await page.waitForTimeout(1000);
+    expect(await cellWidth(page, 'Qty')).toBe(w0 + 50);
+});
+
 test('grid: after a body cell has focus, Tab still reaches a resize handle and its keys stay there (#91)', async ({ page }) => {
     await openRoute(page, '/grid', '.mustry-datagrid');
     const firstRow = page.locator('.mustry-dg-row').first();

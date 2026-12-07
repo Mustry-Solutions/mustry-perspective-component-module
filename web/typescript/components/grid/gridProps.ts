@@ -1,7 +1,7 @@
 // Prop-tree -> typed props for the Data Grid (the reducer half of the component).
 import { PropReader } from '../../shared/propReader';
 import { EN_GRID_LABELS, GridLabels, gridLabelBase } from '../../shared/labelPacks';
-import { CellStyleRule, ColumnLayoutState, ColumnType, GridColumn, GridSort, MIN_COL_PX, ROW_H_MIN, ROW_H_MAX, RowSelectMode, SelectOption, SortDir } from './gridLogic';
+import { CellStyleRule, ColumnLayoutState, ColumnType, GridColumn, GridSort, MIN_COL_PX, ROW_H_MIN, ROW_H_MAX, RowSelectMode, SelectOption, SortDir, widthsByField } from './gridLogic';
 
 export interface GridProps {
     columns: GridColumn[];
@@ -128,17 +128,7 @@ export function mapGridProps(tree: PropReader): GridProps {
         quickFilter: tree.readString('state.quickFilter', ''),
         selection: (tree.readArray('state.selection', []) || []).map((v: any) => String(v)).filter((v: string) => v),
         columnLayout: {
-            widths: ((arr) => {
-                const out: Record<string, number> = {};
-                (arr || []).forEach((e: any) => {
-                    const f = String((e && e.field) || '');
-                    const n = Number(e && e.width);
-                    if (f && Number.isFinite(n) && n > 0) {
-                        out[f] = n;
-                    }
-                });
-                return out;
-            })(tree.readArray('state.columnLayout.widths', [])),
+            widths: widthsByField(tree.readArray('state.columnLayout.widths', [])),
             order: (tree.readArray('state.columnLayout.order', []) || []).map((v: any) => String(v)).filter((v: string) => v),
             hidden: (tree.readArray('state.columnLayout.hidden', []) || []).map((v: any) => String(v)).filter((v: string) => v)
         }
