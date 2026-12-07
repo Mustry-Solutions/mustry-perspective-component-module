@@ -10,12 +10,14 @@ import {
 import { emptyMessageText } from '../../shared/labelPacks';
 import { CSV_BOM, csvCell } from '../../shared/csv';
 import { DocDismiss } from '../../shared/dismiss';
+import { SettledWriter } from '../../shared/settledWriter';
 import {
     CellPos, ColumnLayout, EditError, GridColumn, GridSort, LaidColumn, MIN_COL_PX, RowRange,
     aggregateValue, batchPayload, cellText, columnLayout, editDraft, editErrorText, effectiveColumns,
     formatCell, gridIsEmpty, gridToCsv, keyResizeWidth, locateCell, matchStyle, nextCell, nextSelection, nextSort,
     parsePasteMatrix, pastePlan, pendingKey, quickFilterRows, reorderFields, rowWithPending,
-    settlePending, sortRows, unusableIdWarning, unusableRowIds, validateCell, visibleRowRange
+    settlePending, sortRows, unusableIdWarning, unusableRowIds, validateCell, visibleRowRange, widthsByField,
+    withColumnWidths
 } from './gridLogic';
 import { GridProps, mapGridProps } from './gridProps';
 import { fillLabel } from '../../shared/labels/common';
@@ -74,12 +76,31 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     private selectionAnchor = '';   // last plainly-clicked row id (shift-range endpoint)
     private filterTimer = 0;        // debounces the state.quickFilter write while typing
     private suppressSort = false;   // a header drag just ended — swallow its click
-    private keyResize = false;      // state.resize is a keyboard resize's preview (see resizeByKey)
+    // The width state.resize shows until the prop does (see resizeByKey). Kept here as well
+    // because state lags: React applies setState after the event, and a second key press
+    // can come first.
+    private untilProp: { field: string; width: number } | null = null;
+    // Every width asked for (field -> px) that the props may not show yet, so a press on a
+    // column builds on its last width even after another column's handle had the focus.
+    // Dropped once the tree has settled with nothing held: the prop leads from there.
+    private requested: Record<string, number> = {};
+    private unmounted = false;
     // True from startEdit until the editor closes. this.state.editing lags inside a
     // batched React handler: Enter/Tab commit, then hand focus back to the grid,
     // which blurs the editor synchronously — its onBlur must not commit (and fire
     // onCellEdit) a second time.
     private editorOpen = false;
+    // Column widths (field -> px) go to state.columnLayout.widths one sync at a time (see
+    // SettledWriter): a quick second resize must not land inside the first one's pending write.
+    private widthWriter = new SettledWriter<Record<string, number>>(
+        { isDirty: () => this.props.store.props.isDirty(), subscribe: (l) => this.props.store.props.subscribe(l) },
+        (changed) => {
+            this.writeWidths(changed);
+            if (!this.unmounted) {
+                this.forceUpdate();   // re-check the preview: a held width can equal what is already there
+            }
+        },
+        (held, next) => ({ ...held, ...next }));
     private chooserDismiss = new DocDismiss(
         ['.mustry-dg-chooser', '.mustry-dg-chooser-btn'], () => this.setState({ chooserOpen: false }));
 
@@ -111,9 +132,12 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         }
         this.reconcilePending();
         this.warnUnusableIds();
-        const rz = this.state.resize;
-        if (this.keyResize && rz && this.props.props.columnLayout.widths[rz.field] === rz.width) {
-            this.keyResize = false;   // the key write echoed back; the prop leads again
+        if (!this.widthWriter.holding && !this.props.store.props.isDirty()) {
+            this.requested = {};
+        }
+        const u = this.untilProp;
+        if (u && !this.widthWriter.holding && this.props.props.columnLayout.widths[u.field] === u.width) {
+            this.untilProp = null;   // the written width is in the prop; the prop leads again
             this.setState({ resize: null });
         }
     }
@@ -126,6 +150,9 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             window.clearTimeout(this.filterTimer);
         }
         this.chooserDismiss.close();
+        // No widthWriter.cancel(): a finished resize still held for a busy tree is written
+        // once the tree settles, as it would have been with the grid still shown.
+        this.unmounted = true;
     }
 
     private measure(): void {
@@ -568,7 +595,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
 
     // --- header gestures: resize handle + drag to reorder ----------------------
     private startResize(col: GridColumn, e: React.PointerEvent): void {
-        this.keyResize = false;   // a drag takes over the preview
+        this.untilProp = null;   // a drag takes over the preview
         e.stopPropagation();
         e.preventDefault();
         const startX = e.clientX;
@@ -584,48 +611,58 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             el.removeEventListener('pointercancel', up);
             const rz = this.state.resize;
             if (rz) {
-                this.writeWidth(rz.field, rz.width);
+                this.requested[rz.field] = rz.width;
+                this.widthWriter.write({ [rz.field]: rz.width });
             }
             // No suppressSort: the handle sits beside the header button, so this
             // gesture's click never reaches the sort.
-            this.setState({ resize: null });
+            if (rz && this.widthWriter.holding) {
+                this.untilProp = rz;   // the preview carries the width until it is written
+            } else {
+                this.setState({ resize: null });
+            }
         };
         el.addEventListener('pointermove', move);
         el.addEventListener('pointerup', up);
         el.addEventListener('pointercancel', up);
     }
 
-    /** Keyboard resize on a column's handle (#91): writes the width at once. */
+    /** Keyboard resize on a column's handle (#91): writes the width at once, or as soon
+     *  as the previous width write has been confirmed. */
     private resizeByKey(col: GridColumn, e: React.KeyboardEvent): void {
-        const w = keyResizeWidth(col.width, e.key, { shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey });
+        // Build on the width last asked for, even if no render has shown it yet.
+        const width = this.requested[col.field] ?? col.width;
+        const w = keyResizeWidth(width, e.key, { shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey });
         if (w === null) {
             return;
         }
         e.preventDefault();
         e.stopPropagation();   // not a cell-navigation key for the grid body
-        if (w !== col.width) {
-            // The written width comes back through the store a moment later; the preview
-            // (state.resize, as in a pointer drag) carries it until then, so quick presses
-            // each build on the last instead of all on the old width.
-            this.keyResize = true;
-            this.setState({ resize: { field: col.field, width: w } });
-            this.writeWidth(col.field, w);
+        if (w !== width) {
+            // The preview (state.resize, as in a pointer drag) shows the width until the
+            // prop does, so quick presses each build on the last instead of on the old width.
+            this.untilProp = { field: col.field, width: w };
+            this.requested[col.field] = w;
+            this.setState({ resize: this.untilProp });
+            this.widthWriter.write({ [col.field]: w });
         }
     }
 
-    /** Leaving a handle drops its key preview; the written width leads from here. */
+    /** Leaving a handle drops its key preview; the written width leads from here. A width
+     *  still waiting to be written keeps its preview until the prop shows it. */
     private endKeyResize(): void {
-        if (this.keyResize) {
-            this.keyResize = false;
+        if (this.untilProp && !this.widthWriter.holding) {
+            this.untilProp = null;
             this.setState({ resize: null });
         }
     }
 
-    /** Persist one column's width into the two-way state.columnLayout.widths. */
-    private writeWidth(field: string, width: number): void {
-        const widths = { ...this.props.props.columnLayout.widths, [field]: width };
-        this.props.store.props.write('state.columnLayout.widths',
-            Object.keys(widths).map((f) => ({ field: f, width: widths[f] })));
+    /** Persist column widths into the two-way state.columnLayout.widths. Reads the tree
+     *  rather than this.props: a held write can run before the next render. */
+    private writeWidths(changed: Record<string, number>): void {
+        const tree = this.props.store.props;
+        tree.write('state.columnLayout.widths',
+            withColumnWidths(widthsByField(tree.readArray('state.columnLayout.widths', [])), changed));
     }
 
     private startHeaderDrag(col: GridColumn, e: React.PointerEvent): void {
