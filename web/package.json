@@ -19,7 +19,7 @@
         "@codemirror/lint": "^6.9.8",
         "@codemirror/search": "^6.7.3",
         "@codemirror/state": "^6.7.6",
-        "@codemirror/view": "^6.44.2",
+        "@codemirror/view": "^6.44.3",
         "@inductiveautomation/perspective-client": "^2.3.9",
         "@lezer/highlight": "^1.2.5",
         "@tiptap/core": "^3.35.1",
