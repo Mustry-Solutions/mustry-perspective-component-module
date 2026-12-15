@@ -4,15 +4,11 @@ version: 2
 # directory. Security updates for npm and Actions do not wait for these
 # schedules. /web (the code that ships) and Gradle keep a weekly schedule.
 
-# Inductive Automation's npm registry, where web/.npmrc resolves the
-# @inductiveautomation scope (perspective-client). It allows anonymous reads,
-# so it needs no credentials, but Dependabot's proxy only lets update jobs
-# reach hosts declared here: an .npmrc entry alone is blocked ("egress not
-# allowlisted"), which failed every weekly /web run.
-registries:
-  inductive-automation:
-    type: npm-registry
-    url: https://nexus.inductiveautomation.com/repository/node-packages/
+# Weekly /web version updates fail with "egress not allowlisted" for
+# nexus.inductiveautomation.com (web/.npmrc). Declaring it under `registries:`
+# would fix that, but GitHub rejects an npm-registry entry without a token or
+# username/password, which breaks parsing of this whole file. Needs a
+# Dependabot secret before it can be added.
 
 updates:
   # Root lint workspace (ESLint + typescript-eslint + plugins). Separate from
@@ -59,8 +55,6 @@ updates:
   # Web components (React / TypeScript / webpack toolchain)
   - package-ecosystem: npm
     directory: /web
-    registries:
-      - inductive-automation
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
