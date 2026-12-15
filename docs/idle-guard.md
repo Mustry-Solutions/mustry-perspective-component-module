@@ -1,8 +1,8 @@
 # Idle Guard: engineering reference
 
 How the Idle Guard (`mustrysolutions.perspective.screensaver.idleguard`) works,
-its props, and how it is tested. The user-facing section is in the
-[README](../README.md#idle-guard-screensaver).
+its props, and how it is tested. The user-facing page is
+[components/idle-guard.md](components/idle-guard.md).
 
 **It is a browser overlay, not an access control or a safety function.**
 Anyone with the browser's developer tools can remove it. Never document or

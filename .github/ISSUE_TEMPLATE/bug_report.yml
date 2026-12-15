@@ -5,12 +5,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for the report! For **security** issues, do not file here — see SECURITY.md.
+        Thanks for the report! For **security** issues, do not file here: see SECURITY.md.
   - type: dropdown
     id: component
     attributes:
       label: Component
       options:
+        - Date/Time Range Picker
         - Branching Diagram
         - Calendar / Scheduler
         - Resource Timeline
@@ -24,6 +25,8 @@ body:
         - Roster Manager
         - User Manager
         - Holiday Manager
+        - Idle Guard
+        - Toasts (system.mustry.toast)
         - Other / not sure
     validations:
       required: true

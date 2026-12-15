@@ -1,0 +1,98 @@
+# Calendar / Scheduler
+
+A month / week / day / list calendar bound to a list of events. Component id `mustrysolutions.perspective.display.calendar`. Built from scratch (no FullCalendar / no third-party licence).
+
+## Features
+
+- **Views**: Month, time-based Week & Day (with overlap-packed events), and a List/agenda view; switchable from the toolbar.
+- **Busy days**: month cells **auto-fit** as many events as the cell height allows, then collapse to "+N more"; clicking it (or the date number) opens a popover listing **all** that day's events (each clickable to open/edit).
+- **Data-bound**: renders `config.data.events` (a JSON array) in a single pass; emits the visible window so bindings fetch only what's shown.
+- **Multi-day events**: multi-day **all-day** events render as continuous **spanning bars** (month grid + week/day all-day strip), lane-packed so they stack; multi-day **timed** events show a clamped segment on each day they cross (week/day grid).
+- **Editable** (`config.editable`): drag an event to move it, drag its bottom edge to resize (week/day); in **month view, drag a chip or spanning bar onto another day** to move it by whole days (time of day kept, drop target highlighted); **selectable** (`config.selectable`): drag empty time to create.
+- **Built-in editor** (`config.builtInEditor`): create via a popup form (with `selectable`), and **click an event to edit or delete it** (with `editable`).
+- **One change event**: `onChange` fires for *every* data mutation (create / edit / delete / move / resize) with `{ action, event }`, so a single script persists the change and triggers any downstream logic.
+- **Categories, icons & legend**: define `config.categories` (`{id, label, color, icon}`); an event's `category` supplies its colour and an optional **icon** (any Ignition icon path, e.g. `material/build`), shown on every event and in the bottom **legend**. **Note:** the icon id must exist in the gateway's icon library (browse them in the Designer's icon picker). The gateway bundles a *subset* of Material Icons (`water_drop`, `checklist`, `inventory`, `restart_alt` are among the missing), and a missing id renders no icon **and** logs a `React.cloneElement(...): null` console error from Perspective's icon pipeline. The legend is interactive: click an item to **filter** that category in/out (`state.hiddenCategories`, two-way: pre-set or bind it to open pre-filtered); hide the whole legend with `config.showLegend = false`.
+- **Event status**: an optional `event.status` (`tentative` / `cancelled` / `done`) restyles the event (striped/faded, struck-through); unset renders as a normal solid event.
+- **Mini-month navigator**: the toolbar title opens a compact month picker to jump anywhere (`config.showMiniNav`).
+- **CSV export**: `config.showExport` adds a toolbar button that downloads the loaded events as a CSV (`calendar-events.csv`).
+- **iCalendar export**: `config.showExportIcs` adds a toolbar button that downloads the loaded events as `calendar-events.ics`, which opens in Outlook, Google Calendar and Apple Calendar. Recurring series stay series; an event's UID comes from its `id`, so importing an edited export updates events instead of duplicating them.
+- **Recurrence**: events can carry an `rrule` (daily / weekly-by-weekday / monthly / yearly), expanded per visible window. The built-in editor **creates and edits** recurring events: a Repeat control (frequency · every-N · weekly weekday picker · ends never/on-date/after-N), and when editing an occurrence an **apply-to** choice: *This event* (a per-occurrence exception via `rrule.exdate` + a standalone override) or *All events* (the whole series: new times apply to every occurrence, and a changed start date moves the series, with its exdates, by that many days). Dragging a single occurrence detaches it the same way. `onChange` carries `scope` (`series`/`occurrence`) + `seriesId`/`occurrenceDate` so your write-back can persist the right thing.
+- **Background overlays**: events with `display: "background"` render as translucent bands (e.g. downtime / availability) behind the time grid.
+- **Localisation & theming**: `weekStart`, `locale` (drives all date/weekday/month names **and** picks the built-in UI-text language: en, fr, de, es, nl, it, pt), and **`config.labels`** to override any individual UI string (toolbar views, Today, the editor, "+N more", "all-day"…) for translation or branding; CSS-variable theming that follows the Perspective theme. The bundled translations are pragmatic, not native-reviewed; override per key where wording matters.
+
+## How events work (important)
+
+The calendar is a **controlled, read-from-data component. It never changes `config.data.events` itself.** To show events, you populate that array (statically, or by binding it to a Named Query / dataset). Editing gestures **only fire component events**. To actually add/move/resize an event you handle the event and write back to your own source:
+
+There are two kinds of events. **Intent** events (`onEventClick`, `onDateClick`, `onSelect`) say *"the user did something"*: wire them when you build your own editing UI. The **change** event (`onChange`) says *"the data should change"*: it's the single hook for persistence.
+
+| To… | Do this |
+|---|---|
+| **Show** events | Set / bind `config.data.events`. For DB-backed calendars, fetch **only the visible window**: bind it to a query scoped by `output.visibleStart`/`visibleEnd` (use an *overlap* predicate: `start < :end AND end >= :start`), and bind `config.data.recurringEvents` to a small **always-loaded** query (`WHERE rrule IS NOT NULL`) so a windowed query never silently drops a series. Bind `config.loading` to the query state for a stale-while-revalidate bar. See the recipe + `/calendar-db` fixture. |
+| **Persist any change** | Handle **`onChange`**: it fires for create / edit / delete / move / resize with `{ action, event }`, where `event` always carries the final start/end. Upsert on every action except `delete`, where you remove by id. This is the one handler you need. |
+| **Edit / delete in-place** | Set `config.editable = true` **and** `config.builtInEditor = true`; clicking an event opens the editor pre-filled (Save / Delete → `onChange`). |
+| **Use your own editor** | Leave `builtInEditor` off; handle `onSelect` (create) and `onEventClick` (open your form). Moves/resizes still fire `onChange`. |
+
+So if you drag on the calendar and "nothing happens", that's expected: the gesture fired `onChange` (or `onSelect`); the event appears only once your handler writes it back into `config.data.events`. The exception: a drag that a daylight-saving gap would leave ending at or before its start fires nothing, and the event stays where it was.
+
+**The one-handler recipe** (`onChange`): upsert-or-delete by id, covering every mutation. (This is the minimal version for non-recurring data; if you use `rrule`, use the scope-aware version in [`docs/calendar-manual-test.md`](../calendar-manual-test.md#write-back-recipes-paste-into-the-components-event-config-in-the-designer), which also honours `scope`/`seriesId`/`occurrenceDate`.)
+
+```python
+ev = event.event
+row = {"id": ev.id, "title": ev.title, "start": ev.start, "end": ev.end,
+       "allDay": ev.allDay, "category": ev.category, "color": ev.color,
+       "status": getattr(ev, "status", ""), "display": getattr(ev, "display", ""),
+       "description": ev.description}
+events, found = [], False
+for e in self.props.data.events:
+    cur = dict(e)
+    if cur.get("id") == ev.id:
+        found = True
+        if event.action == "delete":
+            continue
+        cur = row
+    events.append(cur)
+if event.action != "delete" and not found:
+    events.append(row)
+self.props.data.events = events
+```
+
+## Property reference
+
+**`config`** | `view` (`month`/`week`/`day`/`list`, two-way) · `showToolbar` · `showMiniNav` (title opens a mini-month picker) · `showExport` (toolbar CSV-download button) · `showExportIcs` (toolbar `.ics`-download button) · `editable` · `selectable` · `builtInEditor` (built-in editor popover: for **create** with `selectable`, and **edit/delete** with `editable`) · `weekStart` (any weekday, default `monday`) · `locale` · `timezone` (IANA zone, e.g. `America/Chicago`; converts event instants and today/now to that zone, empty = browser-local) · `showWeekends` · `dayStartHour` / `dayEndHour` / `scrollToHour` (week/day time axis) · `slotMinutes` (week/day grid resolution + snapping, a divisor of 60: 60/30/15/10/5; finer = sub-hour gridlines, taller scrollable grid) · `scrollToNow` (centre week/day on the current time when today is in view) · `refreshSeconds` (re-render every N seconds so the now-indicator ticks live; 0 = off) · `loading` (bind to your query state → thin loading bar + stale-while-revalidate) · `refetchDebounceMs` (coalesce rapid navigation into one visibleStart/End write; default 150, 0 = immediate) · `showLegend` · `emptyMessage` (subtle header badge + list message when no events are configured; empty string = off) · `categories` (`[{id, label, color, icon}]`; `icon` = Ignition icon path) · `labels` (override any built-in UI string; defaults follow `locale` for bundled languages, else English; `{n}`/`{tz}` are substituted).
+
+**`config.data.events`**: array of event objects:
+
+| Field | Notes |
+|---|---|
+| `id` | echoed back in events (use for write-back) |
+| `title` | label |
+| `start` | ISO `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm:ss` |
+| `end` | optional; exclusive for all-day multi-day |
+| `allDay` | boolean |
+| `color` | any CSS colour (overrides the category colour) |
+| `category` | category id (see `config.categories`); supplies the colour, icon + legend grouping unless `color` is set |
+| `status` | optional `tentative` / `cancelled` / `done`; restyles the chip (striped/faded, struck-through) |
+| `description` | optional text shown in the hover popover |
+| `display` | `"background"` for a downtime/availability band |
+| `rrule` | `{ freq: daily\|weekly\|monthly\|yearly, interval?, count?, until?, byweekday?[], wkst?, exdate?[] }` (byweekday: 0=Sun..6=Sat; wkst: the week's first day for `interval` > 1, 0=Sun..6=Sat, default 1 = Monday as in RFC 5545; exdate: `YYYY-MM-DD` occurrences to skip) |
+
+**`state`** (two-way) | `view` (the toolbar writes the user's choice back; setting it switches the view) · `followNow` (the Live toggle) · `hiddenCategories` (legend filter, pre-settable/bindable).
+
+**`output`** (read-only) | `visibleStart`, `visibleEnd` (half-open `[start, end)`; bind your query: `date >= visibleStart AND date < visibleEnd`) plus the epoch-ms twins `visibleStartMs`/`visibleEndMs`.
+
+## Events
+
+**Intent** (the user did something): `onEventClick` (full event) · `onDateClick` (`{date}`) · `onSelect` (`{start, end, allDay}`, the dragged-out empty range).
+
+In month view `onDateClick` is also reachable from the keyboard: the grid has one extra Tab stop, a day button that arrow keys move between days and Enter/Space activates. With the built-in editor (`builtInEditor` + `selectable`) the button opens it, shows a "+" when focused, and is named by `config.labels.newEventOn`. Without it the button fires `onDateClick`, shows only its focus ring, and is named by the full date alone, because only your script knows what the click does. In week and day view the day heads are that button: one Tab stop, Left/Right move it between days, and Enter/Space do what a plain click on that column's empty time does, opening the editor on a 09:00 to 10:00 slot or firing `onDateClick` with the date. Choosing a time range by drag stays pointer-only; the editor's time fields cover it.
+
+**Change** (the data should change): **`onChange`** (`{ action: create|edit|delete|move|resize, event }`): fires for every mutation; the single hook for persistence and triggering downstream logic. `event` always carries the final start/end, so write-back needs no second lookup.
+
+> When the built-in editor is on (`builtInEditor` + `editable`), clicking an event opens the editor instead of firing `onEventClick`, and create/edit/delete all surface through `onChange`.
+
+## Theming
+
+Override the `--cal-*` CSS variables via a style class / project stylesheet: `--cal-accent`, `--cal-accent-text`, `--cal-text`, `--cal-muted`, `--cal-border`, `--cal-bg`, `--cal-weekend-bg`. They default to the active Perspective theme.
+
+> Manual test checklist: [`docs/calendar-manual-test.md`](../calendar-manual-test.md).
