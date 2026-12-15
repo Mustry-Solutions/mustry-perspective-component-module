@@ -3,6 +3,17 @@ version: 2
 # suite), so tooling that ships nothing updates monthly and in one PR per
 # directory. Security updates for npm and Actions do not wait for these
 # schedules. /web (the code that ships) and Gradle keep a weekly schedule.
+
+# Inductive Automation's npm registry, where web/.npmrc resolves the
+# @inductiveautomation scope (perspective-client). It allows anonymous reads,
+# so it needs no credentials, but Dependabot's proxy only lets update jobs
+# reach hosts declared here: an .npmrc entry alone is blocked ("egress not
+# allowlisted"), which failed every weekly /web run.
+registries:
+  inductive-automation:
+    type: npm-registry
+    url: https://nexus.inductiveautomation.com/repository/node-packages/
+
 updates:
   # Root lint workspace (ESLint + typescript-eslint + plugins). Separate from
   # /web: it ships nothing, so majors here are safe to take automatically — a
@@ -48,6 +59,8 @@ updates:
   # Web components (React / TypeScript / webpack toolchain)
   - package-ecosystem: npm
     directory: /web
+    registries:
+      - inductive-automation
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
