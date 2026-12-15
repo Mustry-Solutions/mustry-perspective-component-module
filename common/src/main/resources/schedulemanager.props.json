@@ -50,7 +50,7 @@
         "editable": {
           "type": "boolean",
           "default": true,
-          "description": "The week grid is a paint surface: drag empty space to add availability, drag block edges to resize, click a block to remove; description and the allDays/observeHolidays toggles become editable. All edits are draft-only until Save fires onScheduleSave — handle it and persist (see the ScheduleDemo view). False = viewer. UX only, not a security boundary: authorize the write in the event script (see 'Capability flags are not security' in docs/components/admin-family.md)."
+          "description": "The week grid is a paint surface: drag empty space to add availability, drag block edges to resize, click a block to remove; description and the allDays/observeHolidays toggles become editable. All edits are draft-only until Save fires onScheduleSave: handle it and persist (see the ScheduleDemo view). False = viewer. UX only, not a security boundary: authorize the write in the event script (see 'Capability flags are not security' in docs/components/admin-family.md)."
         },
         "allowCreate": {
           "type": "boolean",
