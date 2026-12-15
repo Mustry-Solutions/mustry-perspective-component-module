@@ -343,7 +343,7 @@ test.describe('Admin family: the event scripts authorize the write', () => {
     });
 
     test('a schedule rename onto an unused name removes the old name with only editable', async ({ page }) => {
-        // Deliberate and documented: this pins the behaviour the README warns about.
+        // Deliberate and documented: this pins the behaviour docs/components/admin-family.md warns about.
         await ensureFixtures(page);
         await openRoute(page, '/authz-flags-off', USER); // allowCreate and allowDelete are off
         await fireAndExpect(page, [SCHEDULE, 'onScheduleSave', { schedule: schedule('zauthz-schedule-c'), oldName: 'zauthz-schedule', isNew: false }],

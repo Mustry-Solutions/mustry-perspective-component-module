@@ -215,7 +215,7 @@ controls, but a client can still send the events with any payload. Authorize
 every write on the gateway: check the session user's roles and re-read the flags
 in the event script, and set the access of `props.config` to `PROTECTED` so a
 client can't rewrite the flags. The reference scripts and their `adminAuth`
-project library show how; see "Capability flags are not security" in the README.
+project library show how; see "Capability flags are not security" in `docs/components/admin-family.md`.
 Perspective security levels limit who can open a page, but they don't authorize
 individual events, so they don't replace those checks.
 
@@ -326,7 +326,7 @@ missing session.
 
 Toasts stack up to five, pause while hovered or keyboard-focused, close with their
 close button or `Escape`, and are announced to screen readers. They follow
-the Perspective theme; see the README for the `--mustry-toast-*` variables.
+the Perspective theme; see `docs/components/toasts.md` for the `--mustry-toast-*` variables.
 
 ## 18c. Idle Guard (screensaver)
 
@@ -357,5 +357,5 @@ function**. Engineering detail: `docs/idle-guard.md`.
 
 ## 19. Support
 
-- Component reference and prop tables: `README.md` in the repository.
+- Component reference and prop tables: `docs/components/` in the repository.
 - Questions: https://mustrysolutions.com/contact-us

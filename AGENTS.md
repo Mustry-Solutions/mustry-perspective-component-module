@@ -5,8 +5,8 @@ picker, calendar/scheduler, resource timeline, data grid, pan & zoom view,
 branching diagram, rich text editor, code/JSON editor, colour picker,
 on-screen keyboard, the admin family: schedule, roster, user and holiday
 managers, and the Idle Guard screensaver). React 16 class components + TypeScript (full strict) on the web
-side; Java scopes for gateway/designer registration. See README.md for the
-component reference.
+side; Java scopes for gateway/designer registration. The component reference
+is one page per component in docs/components/.
 
 ## Source-control workflow — READ FIRST
 
@@ -111,7 +111,8 @@ bind-mounted into the gateway — Designer saves write back into the repo.
 - Pre-1.0, breaking schema changes are sanctioned but never accidental:
   `ops/schema-guard.sh` (CI) flags removed/renamed keys; acknowledge deliberate
   breaks in `ops/schema-guard-acknowledged.txt`. Versioning/migration is
-  deliberately deferred until real deployments exist (see README roadmap).
+  deliberately deferred until real deployments exist (see the roadmap in
+  CONTRIBUTING.md).
 
 ## Idle Guard (screensaver) — safety rules, non-negotiable
 

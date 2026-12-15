@@ -1,7 +1,8 @@
 // Docs↔code drift enforcement (pattern from the observability module's
 // DocSyncTest): the build fails when a component exists in code but is
-// missing from the README, the verify project's routes, or the e2e suite —
-// or when the README's advertised component count no longer matches reality.
+// missing its reference page in docs/components/, its link in the README's
+// components table, the verify project's routes, or the e2e suite, or when
+// the README's advertised component count no longer matches reality.
 //
 // The CONTRACT table below is the one place to update when adding a
 // component; every assertion derives from it or from the real files.
@@ -12,22 +13,22 @@ const ROOT = path.resolve(__dirname, '../../../..');
 const read = (rel: string): string => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 /** One row per shipped component: where its pieces must show up. */
-const CONTRACT: Array<{ id: string; readmeHeading: string; demoRoute: string; e2eSpec: string }> = [
-    { id: 'mustrysolutions.perspective.input.datetimerangepicker', readmeHeading: '## Date/Time Range Picker', demoRoute: '/picker', e2eSpec: 'picker.spec.ts' },
-    { id: 'mustrysolutions.perspective.display.calendar', readmeHeading: '## Calendar / Scheduler', demoRoute: '/calendar', e2eSpec: 'calendar.spec.ts' },
-    { id: 'mustrysolutions.perspective.display.resourcetimeline', readmeHeading: '## Resource Timeline', demoRoute: '/timeline', e2eSpec: 'timeline.spec.ts' },
-    { id: 'mustrysolutions.perspective.input.datagrid', readmeHeading: '## Data Grid', demoRoute: '/grid', e2eSpec: 'grid.spec.ts' },
-    { id: 'mustrysolutions.perspective.display.panzoomview', readmeHeading: '## Pan & Zoom View', demoRoute: '/panzoom', e2eSpec: 'panzoom.spec.ts' },
-    { id: 'mustrysolutions.perspective.input.richtexteditor', readmeHeading: '## Rich Text Editor', demoRoute: '/rte', e2eSpec: 'richtext.spec.ts' },
-    { id: 'mustrysolutions.perspective.input.codeeditor', readmeHeading: '## Code / JSON Editor', demoRoute: '/code', e2eSpec: 'code.spec.ts' },
-    { id: 'mustrysolutions.perspective.input.colorpicker', readmeHeading: '## Color Picker', demoRoute: '/color', e2eSpec: 'color.spec.ts' },
-    { id: 'mustrysolutions.perspective.input.keyboard', readmeHeading: '## On-Screen Keyboard', demoRoute: '/keyboard', e2eSpec: 'keyboard.spec.ts' },
-    { id: 'mustrysolutions.perspective.admin.schedulemanager', readmeHeading: '## Schedule Manager', demoRoute: '/schedule', e2eSpec: 'schedule.spec.ts' },
-    { id: 'mustrysolutions.perspective.admin.rostermanager', readmeHeading: '## Roster Manager', demoRoute: '/roster', e2eSpec: 'roster.spec.ts' },
-    { id: 'mustrysolutions.perspective.admin.usermanager', readmeHeading: '## User Manager', demoRoute: '/users', e2eSpec: 'users.spec.ts' },
-    { id: 'mustrysolutions.perspective.admin.holidaymanager', readmeHeading: '## Holiday Manager', demoRoute: '/holidays', e2eSpec: 'holiday.spec.ts' },
-    { id: 'mustrysolutions.perspective.display.branching', readmeHeading: '## Branching Diagram', demoRoute: '/branching', e2eSpec: 'branching.spec.ts' },
-    { id: 'mustrysolutions.perspective.screensaver.idleguard', readmeHeading: '## Idle Guard (screensaver)', demoRoute: '/guard', e2eSpec: 'guard.spec.ts' }
+const CONTRACT: Array<{ id: string; docPage: string; docHeading: string; demoRoute: string; e2eSpec: string }> = [
+    { id: 'mustrysolutions.perspective.input.datetimerangepicker', docPage: 'date-time-range-picker.md', docHeading: '# Date/Time Range Picker', demoRoute: '/picker', e2eSpec: 'picker.spec.ts' },
+    { id: 'mustrysolutions.perspective.display.calendar', docPage: 'calendar-scheduler.md', docHeading: '# Calendar / Scheduler', demoRoute: '/calendar', e2eSpec: 'calendar.spec.ts' },
+    { id: 'mustrysolutions.perspective.display.resourcetimeline', docPage: 'resource-timeline.md', docHeading: '# Resource Timeline', demoRoute: '/timeline', e2eSpec: 'timeline.spec.ts' },
+    { id: 'mustrysolutions.perspective.input.datagrid', docPage: 'data-grid.md', docHeading: '# Data Grid', demoRoute: '/grid', e2eSpec: 'grid.spec.ts' },
+    { id: 'mustrysolutions.perspective.display.panzoomview', docPage: 'pan-zoom-view.md', docHeading: '# Pan & Zoom View', demoRoute: '/panzoom', e2eSpec: 'panzoom.spec.ts' },
+    { id: 'mustrysolutions.perspective.input.richtexteditor', docPage: 'rich-text-editor.md', docHeading: '# Rich Text Editor', demoRoute: '/rte', e2eSpec: 'richtext.spec.ts' },
+    { id: 'mustrysolutions.perspective.input.codeeditor', docPage: 'code-json-editor.md', docHeading: '# Code / JSON Editor', demoRoute: '/code', e2eSpec: 'code.spec.ts' },
+    { id: 'mustrysolutions.perspective.input.colorpicker', docPage: 'color-picker.md', docHeading: '# Color Picker', demoRoute: '/color', e2eSpec: 'color.spec.ts' },
+    { id: 'mustrysolutions.perspective.input.keyboard', docPage: 'on-screen-keyboard.md', docHeading: '# On-Screen Keyboard', demoRoute: '/keyboard', e2eSpec: 'keyboard.spec.ts' },
+    { id: 'mustrysolutions.perspective.admin.schedulemanager', docPage: 'schedule-manager.md', docHeading: '# Schedule Manager', demoRoute: '/schedule', e2eSpec: 'schedule.spec.ts' },
+    { id: 'mustrysolutions.perspective.admin.rostermanager', docPage: 'roster-manager.md', docHeading: '# Roster Manager', demoRoute: '/roster', e2eSpec: 'roster.spec.ts' },
+    { id: 'mustrysolutions.perspective.admin.usermanager', docPage: 'user-manager.md', docHeading: '# User Manager', demoRoute: '/users', e2eSpec: 'users.spec.ts' },
+    { id: 'mustrysolutions.perspective.admin.holidaymanager', docPage: 'holiday-manager.md', docHeading: '# Holiday Manager', demoRoute: '/holidays', e2eSpec: 'holiday.spec.ts' },
+    { id: 'mustrysolutions.perspective.display.branching', docPage: 'branching-diagram.md', docHeading: '# Branching Diagram', demoRoute: '/branching', e2eSpec: 'branching.spec.ts' },
+    { id: 'mustrysolutions.perspective.screensaver.idleguard', docPage: 'idle-guard.md', docHeading: '# Idle Guard (screensaver)', demoRoute: '/guard', e2eSpec: 'guard.spec.ts' }
 ];
 
 const NUMBER_WORDS: { [n: number]: string } = {
@@ -86,8 +87,12 @@ describe('docs stay in sync with the code', () => {
 
     CONTRACT.forEach((c) => {
         describe(c.id, () => {
-            it('has its README section', () => {
-                expect(readme).toContain(`${c.readmeHeading}\n`);
+            it('has its reference page in docs/components/', () => {
+                const page = read(`docs/components/${c.docPage}`);
+                expect(page.startsWith(`${c.docHeading}\n`)).toBe(true);
+            });
+            it("is linked from the README's components table", () => {
+                expect(readme).toContain(`](docs/components/${c.docPage}) |`);
             });
             it('has its verify-project demo route', () => {
                 expect(Object.keys(pageConfig.pages)).toContain(c.demoRoute);

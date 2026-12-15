@@ -8,7 +8,7 @@ behave** in a browser, instead of only checking that the gateway served the bund
 > lets anonymous sessions write from the sample views. Anyone who can reach those views can take
 > over the gateway's user source, including setting `admin`'s password, and
 > `docker-compose.yml` publishes the ports on all interfaces, not only localhost. See
-> "Capability flags are not security" in the main README.
+> ["Capability flags are not security"](../../docs/components/admin-family.md#capability-flags-are-not-security).
 > Exempt here: `/users`, `/schedule`, `/roster`, `/holidays`, `/admin`, `/authz-open`,
 > `/authz-read-only` and `/authz-flags-off`.
 
