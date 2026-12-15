@@ -6,7 +6,7 @@ body:
     id: problem
     attributes:
       label: What problem does this solve?
-      description: The use case or pain point — not just the proposed solution.
+      description: The use case or pain point, not just the proposed solution.
     validations:
       required: true
   - type: textarea
@@ -25,9 +25,14 @@ body:
       label: Area
       options:
         - New component
+        - Date/Time Range Picker
         - Branching Diagram
         - Calendar / Timeline
         - Data Grid
+        - Pan & Zoom View
         - Admin family
         - Editors (Rich Text / Code)
+        - Color Picker / On-Screen Keyboard
+        - Idle Guard
+        - Toasts
         - Other / cross-cutting
