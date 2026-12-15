@@ -23,6 +23,7 @@ guide covers how to build, test, and submit changes.
 ```bash
 ./gradlew build          # compiles Java + web, runs jest + the schema guard
 ./gradlew build -PwebDev # unminified web bundle with source maps (debugging)
+./gradlew :web:jestTest # web tests only (or: cd web && npm test)
 cd web && npx tsc --noEmit && npx jest   # web-only fast loop
 ```
 
