@@ -4,13 +4,11 @@ version: 2
 # directory. Security updates for npm and Actions do not wait for these
 # schedules. /web (the code that ships) and Gradle keep a weekly schedule.
 
-# Inductive Automation's npm registry (web/.npmrc, @inductiveautomation scope).
-# Dependabot's proxy only reaches hosts declared here, and GitHub rejects an
-# npm-registry entry without a secret credential. The registry is public and
-# IA_NPM_TOKEN is a placeholder ("public.anonymous"), not a real credential:
-# Nexus returns 401 for a made-up token unless it contains a dot, which it
-# treats as anonymous. Undocumented Nexus behaviour, so if the weekly /web
-# run starts failing with an auth error again, check this first.
+# Inductive Automation's npm registry (web/.npmrc). Dependabot's proxy only
+# reaches hosts declared here, and GitHub wants a secret credential even for a
+# public registry. IA_NPM_TOKEN is a placeholder, "public.anonymous": Nexus
+# returns 401 for a made-up token unless it contains a dot. Undocumented, so
+# if the weekly /web run starts failing with a 401, check this first.
 registries:
   inductive-automation:
     type: npm-registry
