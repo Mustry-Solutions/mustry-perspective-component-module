@@ -49,7 +49,7 @@ jobs:
           fetch-depth: 2
 
       - name: Check module signing policy
-        uses: Mustry-Solutions/.github/actions/check-signing@48cc9a4bc711d36974f5d75c150aca30f78cb051
+        uses: Mustry-Solutions/.github/actions/check-signing@6633211d753921525c7e84656bdd46cc1554c00c
         with:
           mode: single
 
