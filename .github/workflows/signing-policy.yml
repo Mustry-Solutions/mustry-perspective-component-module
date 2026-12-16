@@ -1,0 +1,17 @@
+name: Module signing policy
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: Mustry-Solutions/.github/actions/check-signing@7630616e9743c01f2c955c2069a969d4146ad327
+        with:
+          mode: single
