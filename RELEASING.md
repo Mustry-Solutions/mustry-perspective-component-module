@@ -68,8 +68,9 @@ To publish one:
    It isn't a required check, so `main` can be red on it. The workflow stops if
    the commit isn't on `main`, if the job didn't pass, if the tag's SDK isn't the
    one in `ops/ignition-2027.env`, or if `X.Y.Z` isn't higher than every published
-   beta build's. If you tagged before the job finished, wait
-   for it, then re-run the failed Release run: the tag doesn't need replacing.
+   beta build's. If the job was pending when you tagged, wait for it to pass.
+   Confirm from the failed run that signing never started, then push a fresh
+   release tag for a new build. Reruns can only restore signed artifacts.
 2. Tag that commit `vX.Y.Z-ignition<sdk>`, with `X.Y.Z` taken from the fallback
    version in `build.gradle.kts` on `main` as it is now (not at an older commit
    you may be tagging), and push the tag:

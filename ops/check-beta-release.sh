@@ -66,5 +66,5 @@ result="$(gh api --method GET "repos/${GITHUB_REPOSITORY}/commits/${sha}/check-r
 if [[ "${result}" == "success" ]]; then
   echo "${job}: passed on ${sha}, testing ${tested_sdk}"
 else
-  fail "${job} is '${result}' on ${sha}. If it's still queued or running, wait for it to pass, then re-run this Release workflow run: the tag can stay. If it failed, fix main and tag a new commit."
+  fail "${job} is '${result}' on ${sha}. If the job is pending, wait for it to pass. Confirm signing never started and push a fresh release tag. Reruns cannot sign. If it failed, fix main and tag a new commit."
 fi
