@@ -1,0 +1,75 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "iconPath": ".t3/icon.svg",
+  "defaultThreadEnvMode": "worktree",
+  "scripts": [
+    {
+      "name": "Prepare worktree gateway",
+      "command": "ops/worktree-stack.sh prepare",
+      "icon": "configure",
+      "runOnWorktreeCreate": true,
+      "async": false
+    },
+    {
+      "name": "Check",
+      "command": "cd web && { [ -d node_modules ] || npm ci; } && npx tsc --noEmit && npm test",
+      "icon": "test"
+    },
+    {
+      "name": "Build module",
+      "command": "./gradlew build",
+      "icon": "build"
+    },
+    {
+      "name": "Start gateway",
+      "command": "ops/setup.sh",
+      "icon": "play"
+    },
+    {
+      "name": "Deploy",
+      "command": "ops/deploy.sh",
+      "icon": "build"
+    },
+    {
+      "name": "E2E",
+      "command": "ops/e2e.sh",
+      "icon": "test"
+    },
+    {
+      "name": "E2E on a fresh gateway (wipes data)",
+      "command": "ops/e2e.sh --fresh",
+      "icon": "test"
+    },
+    {
+      "name": "Sales demo",
+      "command": "ops/demo.sh",
+      "icon": "play"
+    },
+    {
+      "name": "Gateway status",
+      "command": "ops/status.sh",
+      "icon": "debug"
+    },
+    {
+      "name": "Gateway logs",
+      "command": "ops/logs.sh",
+      "icon": "debug",
+      "stopOnSettle": true
+    },
+    {
+      "name": "Stop gateway",
+      "command": "ops/teardown.sh",
+      "icon": "configure"
+    },
+    {
+      "name": "Remove worktree gateway",
+      "command": "ops/worktree-stack.sh remove",
+      "icon": "configure"
+    },
+    {
+      "name": "Remove gateways of deleted worktrees",
+      "command": "ops/worktree-stack.sh prune",
+      "icon": "configure"
+    }
+  ]
+}
