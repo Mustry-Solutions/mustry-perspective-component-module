@@ -48,6 +48,11 @@ jobs:
           # so HEAD^1..HEAD is exactly what the PR changes.
           fetch-depth: 2
 
+      - name: Check module signing policy
+        uses: Mustry-Solutions/.github/actions/check-signing@6633211d753921525c7e84656bdd46cc1554c00c
+        with:
+          mode: single
+
       # build:    anything but docs. README.md and docs/components/ count as
       #           code: the Jest suite checks them against the components
       #           (docSync.test.ts).
