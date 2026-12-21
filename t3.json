@@ -69,7 +69,8 @@
     {
       "name": "Remove gateways of deleted worktrees",
       "command": "ops/worktree-stack.sh prune",
-      "icon": "configure"
+      "icon": "configure",
+      "runOnWorktreeCreate": true
     }
   ]
 }

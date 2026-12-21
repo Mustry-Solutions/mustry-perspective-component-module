@@ -130,8 +130,9 @@ Worktree gateways get HTTP 19089-19187 and HTTPS 19444-19542. Each one is a full
 Ignition gateway, so stop the ones you aren't using. Before deleting a worktree, run
 `ops/worktree-stack.sh remove` in it to drop its container and data volume. If the
 worktree is already gone, `ops/worktree-stack.sh prune` (from any checkout) removes the
-worktree gateways and data volumes that no worktree uses any more. It counts a worktree
-whose folder is missing (moved by hand, unmounted disk) as gone and deletes its data.
+worktree gateways and data volumes that no worktree uses any more. T3 Code runs it each
+time it creates a worktree. It counts a worktree whose folder is missing (moved by hand,
+unmounted disk) as gone and deletes its data.
 
 `source ops/ignition-2027.env` still uses its fixed container and port 9288, so run the
 2027 gateway from one checkout at a time.
