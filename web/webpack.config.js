@@ -1,7 +1,33 @@
 const path = require('path');
+const vm = require('vm');
 const webpack = require('webpack');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
 const CssMinimizerPlugin = require('css-minimizer-webpack-plugin');
+const MinimizerPlugin = require('minimizer-webpack-plugin');
+
+// webpack 5.114 swapped terser for its own JS minifier, which turned valid
+// TipTap code into a syntax error: the bundle failed to load and no component
+// rendered. Compiling every emitted bundle (without running it) makes that a
+// build error instead of a page that silently stays empty.
+class BundleSyntaxCheck {
+    apply(compiler) {
+        const name = 'BundleSyntaxCheck';
+        const stage = webpack.Compilation.PROCESS_ASSETS_STAGE_ANALYSE;
+        compiler.hooks.thisCompilation.tap(name, (compilation) => {
+            compilation.hooks.processAssets.tap({ name, stage }, (assets) => {
+                for (const file of Object.keys(assets)) {
+                    if (!file.endsWith('.js')) continue;
+                    try {
+                        new vm.Script(assets[file].source().toString());
+                    } catch (e) {
+                        const message = `${file}: not valid JavaScript: ${e.message}`;
+                        compilation.errors.push(new webpack.WebpackError(message));
+                    }
+                }
+            });
+        });
+    }
+}
 
 // Bundle names — the gateway serves them at /res/mustry-components/<name>.js (and
 // .css). Must line up with BROWSER_RESOURCES and TOAST_RESOURCES in the common
@@ -56,12 +82,21 @@ module.exports = (env, argv) => ({
         new MiniCssExtractPlugin({ filename: '[name].css' }),
         // react-markdown@4's vfile dependency also calls process.cwd() at
         // runtime; webpack 5 no longer injects the process shim itself.
-        new webpack.ProvidePlugin({ process: 'process/browser' })
+        new webpack.ProvidePlugin({ process: 'process/browser' }),
+        new BundleSyntaxCheck()
     ],
     optimization: {
-        // '...' keeps webpack's default JS minimizer (terser); CssMinimizerPlugin
-        // covers the extracted stylesheet, which production mode alone leaves as-is.
-        minimizer: ['...', new CssMinimizerPlugin()]
+        // Terser with webpack 5.113's default options, named explicitly so a
+        // webpack update can't swap the minifier (see BundleSyntaxCheck).
+        // CssMinimizerPlugin covers the extracted stylesheet, which production
+        // mode alone leaves as-is.
+        minimizer: [
+            new MinimizerPlugin({
+                minify: MinimizerPlugin.terserMinify,
+                minimizerOptions: { compress: { passes: 2 } }
+            }),
+            new CssMinimizerPlugin()
+        ]
     },
     // These are provided globally by the Perspective runtime, so don't bundle them.
     externals: {
