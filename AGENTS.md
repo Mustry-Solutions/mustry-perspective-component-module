@@ -68,6 +68,12 @@ container, volume and `.modl` folder, built from the 2027 SDK. An 8.3 `.modl` an
 touch the build, the Java code, the gateway scripts or `ci.yml` (or on demand via
 `workflow_dispatch`).
 
+**Git worktrees** get their own gateway: the ops scripts write a `.env` with its
+own container and a port in 19089-19187 (`ops/worktree-stack.sh prepare`). In a
+worktree, use `GATEWAY_HTTP_PORT` from `.env` wherever this file says 9088, and
+start the gateway with `ops/e2e.sh --fresh`. `remove` and `prune` clean up; see
+ops/README.md.
+
 The demo project's views are committed JSON generated data-free: they seed
 `session.custom.demo` relative to "today" on session start. **Project-file
 edits (ops/demo/, ops/verify/) are only read at gateway startup** on this
@@ -75,7 +81,7 @@ Docker-for-Mac setup — restart the gateway after editing them.
 
 **Never call a component change done because the gateway returned 200.** Deploy
 and render it: `ops/e2e.sh` at minimum; look at it in a browser session
-(http://localhost:9088/data/perspective/client/verify + route per component)
+(http://localhost:9088/data/perspective/client/verify, or the worktree's port, + route per component)
 when the change is visual. The verify project (`ops/verify/project/`) is
 bind-mounted into the gateway — Designer saves write back into the repo.
 
