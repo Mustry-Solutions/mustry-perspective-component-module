@@ -589,13 +589,13 @@ export class DateTimeRangePicker
 
     private prevMonth = (): void => {
         if (this.canPrev()) {
-            this.setState({ viewMonth: addMonths(this.state.viewMonth, -1) });
+            this.setState((s) => ({ viewMonth: addMonths(s.viewMonth, -1) }));
         }
     };
 
     private nextMonth = (): void => {
         if (this.canNext()) {
-            this.setState({ viewMonth: addMonths(this.state.viewMonth, 1) });
+            this.setState((s) => ({ viewMonth: addMonths(s.viewMonth, 1) }));
         }
     };
 
