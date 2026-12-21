@@ -116,9 +116,9 @@ ops/teardown.sh     # stop when done (keeps state)
 
 ## Git worktrees
 
-Every checkout shares `docker-compose.yml`, so without help a second worktree would
-fight the main checkout over the `mspc-ignition` container and port 9088. So in a linked
-worktree, every ops script first runs `ops/worktree-stack.sh prepare`, which writes the
+Every checkout shares `docker-compose.yml`, so a second worktree would fight the main
+checkout over the `mspc-ignition` container and port 9088. To prevent that, in a linked
+worktree every gateway script first runs `ops/worktree-stack.sh prepare`, which writes the
 worktree's `.env` with its own container, data volume and ports. T3 Code also runs it when
 it creates a worktree (`../t3.json`). The port is `GATEWAY_HTTP_PORT` in that `.env`.
 
@@ -130,7 +130,8 @@ Worktree gateways get HTTP 19089-19187 and HTTPS 19444-19542. Each one is a full
 Ignition gateway, so stop the ones you aren't using. Before deleting a worktree, run
 `ops/worktree-stack.sh remove` in it to drop its container and data volume. If the
 worktree is already gone, `ops/worktree-stack.sh prune` (from any checkout) removes the
-worktree gateways and data volumes that no worktree uses any more.
+worktree gateways and data volumes that no worktree uses any more. It counts a worktree
+whose folder is missing (moved by hand, unmounted disk) as gone and deletes its data.
 
 `source ops/ignition-2027.env` still uses its fixed container and port 9288, so run the
 2027 gateway from one checkout at a time.

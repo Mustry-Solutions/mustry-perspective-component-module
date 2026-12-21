@@ -54,8 +54,8 @@ There is a committed verification harness:
 
    - **Trial Expired screen?** The dev gateway runs Perspective in a 2-hour trial
      that this image persists across restarts. A `docker compose restart`/recreate
-     does NOT reset it. Ask the user to open the gateway (http://localhost:9088) and log in
-     (`admin`/`password`) — logging into the gateway starts a fresh 2-hour trial —
+     does NOT reset it. Ask the user to open the gateway (http://localhost:9088,
+     or the worktree's port) and log in (`admin`/`password`) — logging into the gateway starts a fresh 2-hour trial —
      then reload the session. (Don't type the gateway password yourself.)
 
 4. **Actually review the screenshot** against the change you made. Check the

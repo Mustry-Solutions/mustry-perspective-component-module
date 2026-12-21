@@ -8,7 +8,7 @@
 # worktree for a thread (t3.json). The gateway itself is started later, by the usual scripts.
 #
 # Usage:
-#   ops/worktree-stack.sh prepare   # write .env, unless it already names a container
+#   ops/worktree-stack.sh prepare   # write .env, unless it already names this worktree's stack
 #   ops/worktree-stack.sh remove    # take this worktree's gateway down with its data volume
 #   ops/worktree-stack.sh prune     # remove worktree gateways no worktree uses any more
 #
@@ -61,8 +61,10 @@ prepare() {
     return 0
   fi
 
-  # Two worktrees created at once must not pick the same ports.
+  # Two worktrees created at once must not pick the same ports. prepare holds the lock for
+  # well under a second, so an older one was left by a killed run.
   lock="$(git rev-parse --path-format=absolute --git-common-dir)/worktree-stack.lock"
+  if [[ -n "$(find "${lock}" -maxdepth 0 -mmin +2 2>/dev/null)" ]]; then rmdir "${lock}"; fi
   locked=""
   for _ in $(seq 1 60); do
     if mkdir "${lock}" 2>/dev/null; then locked=1; break; fi
@@ -72,8 +74,8 @@ prepare() {
   # shellcheck disable=SC2064 # expand now: lock is a local and gone by the time EXIT fires
   trap "rmdir '${lock}'" EXIT
 
-  # Slot n: HTTP 19088+n and HTTPS 19443+n, clear of the stacks in ../AGENTS.md and of
-  # powerchart-ultra's worktree ports (19189 and up).
+  # Slot n: HTTP 19088+n and HTTPS 19443+n, clear of the port list in mustry-modules/AGENTS.md
+  # and of powerchart-ultra's worktree ports (19189 and up).
   http=""
   for slot in $(seq 1 99); do
     http=$((19088 + slot))

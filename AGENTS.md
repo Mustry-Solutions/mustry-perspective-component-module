@@ -81,8 +81,8 @@ Docker-for-Mac setup — restart the gateway after editing them.
 
 **Never call a component change done because the gateway returned 200.** Deploy
 and render it: `ops/e2e.sh` at minimum; look at it in a browser session
-(http://localhost:9088/data/perspective/client/verify, or the worktree's port, + route per component)
-when the change is visual. The verify project (`ops/verify/project/`) is
+(http://localhost:9088/data/perspective/client/verify, or the worktree's port,
++ route per component) when the change is visual. The verify project (`ops/verify/project/`) is
 bind-mounted into the gateway — Designer saves write back into the repo.
 
 ## Architecture conventions
