@@ -23,7 +23,7 @@ updates:
   # Grouped because these packages are peer-locked to each other and CANNOT
   # move independently: `@eslint/js@10` declares `peerDependencies:
   # {eslint: ^10.0.0}`, so a lone bump of either is unmergeable by
-  # construction, and eslint-plugin-react's peer range gates the whole set.
+  # construction, and typescript-eslint's peer range gates the whole set.
   # Ungrouped, dependabot opened two permanently-red PRs (#86, #88) for one
   # upgrade. One PR that goes green when the ecosystem is ready is the point.
   #
@@ -48,6 +48,7 @@ updates:
           - "typescript-eslint"
           - "@typescript-eslint/*"
           - "eslint-plugin-*"
+          - "@eslint-react/*"
       eslint-major:
         update-types: ["major"]
         patterns:
@@ -56,6 +57,7 @@ updates:
           - "typescript-eslint"
           - "@typescript-eslint/*"
           - "eslint-plugin-*"
+          - "@eslint-react/*"
 
   # Web components (React / TypeScript / webpack toolchain)
   - package-ecosystem: npm
