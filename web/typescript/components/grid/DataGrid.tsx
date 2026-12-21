@@ -842,7 +842,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
                 onDiscardBatch={this.discardBatch}
                 onAddRow={() => this.fireEvent('onRowAdd', {})}
                 onDeleteSelected={this.deleteSelected}
-                onToggleChooser={() => this.setState({ chooserOpen: !this.state.chooserOpen })}
+                onToggleChooser={() => this.setState((s) => ({ chooserOpen: !s.chooserOpen }))}
                 onExportCsv={this.exportCsv}
             />
         );

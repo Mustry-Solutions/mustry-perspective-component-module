@@ -155,8 +155,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private measure(): void {
         const el = this.viewportRef.current;
         if (el && (el.clientWidth !== this.state.viewportW || el.clientHeight !== this.state.viewportH)) {
-            this.setState({ viewportW: el.clientWidth, viewportH: el.clientHeight }, () => {
-                if (this.pendingTarget && this.state.viewportW > 0) {
+            const viewportW = el.clientWidth;
+            this.setState({ viewportW, viewportH: el.clientHeight }, () => {
+                if (this.pendingTarget && viewportW > 0) {
                     const poi = this.props.props.pois.find((x) => x.name === this.pendingTarget);
                     this.pendingTarget = '';
                     if (poi) {
@@ -335,11 +336,11 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             zoom,
             center: clampCenter(next.center, zoom, c.w, c.h, this.state.viewportW, this.state.viewportH)
         };
-        this.setState({
+        this.setState((s) => ({
             draft: soft
-                ? { zoom, center: rubberBandCenter(next.center, zoom, c.w, c.h, this.state.viewportW, this.state.viewportH) }
+                ? { zoom, center: rubberBandCenter(next.center, zoom, c.w, c.h, s.viewportW, s.viewportH) }
                 : clamped
-        });
+        }));
         if (this.writeTimer) {
             window.clearTimeout(this.writeTimer);
         }

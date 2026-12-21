@@ -12,7 +12,7 @@
 // they flag is deliberate here, not because the findings were inconvenient.
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
-import react from 'eslint-plugin-react';
+import eslintReact from '@eslint-react/eslint-plugin';
 
 export default tseslint.config(
     {
@@ -28,11 +28,23 @@ export default tseslint.config(
     ...tseslint.configs.recommended,
 
     // React rules on the components only. Classic runtime (tsconfig jsx: "react"),
-    // React 16 — pinned so version-dependent rules don't guess.
+    // React 16, pinned so the plugin doesn't push React 19 APIs we can't use.
+    // @eslint-react replaced eslint-plugin-react, which never supported ESLint 10.
+    // The extra rules keep checks the old recommended set had and this one lacks.
     {
         files: ['web/typescript/**/*.tsx'],
-        ...react.configs.flat.recommended,
-        settings: { react: { version: '16.14' } }
+        ...eslintReact.configs['recommended-typescript'],
+        settings: { 'react-x': { version: '16.14' } }
+    },
+    {
+        files: ['web/typescript/**/*.tsx'],
+        rules: {
+            '@eslint-react/dom-no-unknown-property': 'error',
+            '@eslint-react/dom-no-unsafe-target-blank': 'error',
+            '@eslint-react/jsx-no-children-prop': 'error',
+            '@eslint-react/no-duplicate-key': 'error',
+            '@eslint-react/no-missing-component-display-name': 'error'
+        }
     },
 
     {
