@@ -1,9 +1,9 @@
-// Double-click zoom and config.locked through the real PanZoomGestureController.
+// Double-click zoom, box zoom and config.locked through the real PanZoomGestureController.
 // Jest runs in node, so the viewport's DOM is a few fake elements: just enough
 // tree for Element.closest(), and listener maps so a test can fire the native
 // events attach() subscribes to.
 import { PanZoomGestureController, PzGestureEnv } from '../panzoom/panZoomGestureController';
-import { PzViewport } from '../panzoom/panZoomLogic';
+import { PzRect, PzViewport } from '../panzoom/panZoomLogic';
 
 class FakeEl {
     constructor(readonly className: string, readonly parentElement: FakeEl | null = null) {}
@@ -38,12 +38,22 @@ class FakeEl {
 const windowListeners = new Map<string, Array<(e: unknown) => void>>();
 
 const env: PzGestureEnv = {
-    minZoom: 0.1, maxZoom: 8, zoomStep: 1.25, wheelZoom: true, doubleClickZoom: true, locked: false,
+    minZoom: 0.1, maxZoom: 8, zoomStep: 1.25, wheelZoom: true, doubleClickZoom: true, boxZoom: true, locked: false,
     contentW: 2000, contentH: 1200, viewportW: 800, viewportH: 600
 };
 
-function setup(over: Partial<PzGestureEnv> = {}): { gestures: PanZoomGestureController; applied: PzViewport[]; viewport: FakeEl } {
+interface Setup {
+    gestures: PanZoomGestureController;
+    applied: PzViewport[];
+    viewport: FakeEl;
+    boxed: PzViewport[];               // box zooms handed to the host to fly to
+    previews: Array<PzRect | null>;    // rectangles drawn, null = removed
+}
+
+function setup(over: Partial<PzGestureEnv> = {}): Setup {
     const applied: PzViewport[] = [];
+    const boxed: PzViewport[] = [];
+    const previews: Array<PzRect | null> = [];
     windowListeners.clear();
     const vp: PzViewport = { zoom: 1, center: { x: 1000, y: 600 } };
     const gestures = new PanZoomGestureController({
@@ -52,11 +62,13 @@ function setup(over: Partial<PzGestureEnv> = {}): { gestures: PanZoomGestureCont
         motionActive: () => false,
         apply: (next) => { applied.push(next); },
         springBack: () => {},
-        glide: () => {}
+        glide: () => {},
+        boxPreview: (rect) => { previews.push(rect); },
+        boxZoom: (target) => { boxed.push(target); }
     });
     const viewport = new FakeEl('mustry-pz-viewport');
     gestures.attach(viewport as unknown as HTMLElement);
-    return { gestures, applied, viewport };
+    return { gestures, applied, viewport, boxed, previews };
 }
 
 function dblclick(target: FakeEl): React.MouseEvent {
@@ -68,7 +80,9 @@ beforeAll(() => {
         addEventListener(type: string, fn: (e: unknown) => void) {
             windowListeners.set(type, [...(windowListeners.get(type) || []), fn]);
         },
-        removeEventListener() {}
+        removeEventListener(type: string, fn: (e: unknown) => void) {
+            windowListeners.set(type, (windowListeners.get(type) || []).filter((f) => f !== fn));
+        }
     };
 });
 
@@ -182,5 +196,125 @@ describe('PanZoomGestureController with config.locked', () => {
         gestures.pointerDown(touch(2, 500) as unknown as React.PointerEvent);
         viewport.fire('pointermove', touch(2, 700));
         expect(applied).toHaveLength(0);
+    });
+});
+
+interface DragOpts {
+    shiftKey?: boolean;
+    pointerType?: string;
+    escape?: boolean;      // press Escape before releasing
+}
+
+/** A press at `from`, moves to `to`, a release there and the click the browser
+ *  sends after it. Returns whether that click was swallowed. */
+function drag(gestures: PanZoomGestureController, viewport: FakeEl, from: [number, number], to: [number, number],
+              o: DragOpts = {}): { swallowed: boolean; escapeStopped: boolean } {
+    const at = (x: number, y: number, t: number) => ({
+        pointerId: 1, pointerType: o.pointerType || 'mouse', button: 0, shiftKey: o.shiftKey ?? true,
+        clientX: x, clientY: y, timeStamp: t, type: ''
+    });
+    viewport.fire('pointerdown', {});
+    gestures.pointerDown(at(from[0], from[1], 0) as unknown as React.PointerEvent);
+    for (let i = 1; i <= 4; i++) {
+        const x = from[0] + ((to[0] - from[0]) * i) / 4, y = from[1] + ((to[1] - from[1]) * i) / 4;
+        viewport.fire('pointermove', at(x, y, i * 100));
+    }
+    let escapeStopped = false;
+    if (o.escape) {
+        (windowListeners.get('keydown') || []).forEach((fn) => fn({
+            key: 'Escape', stopPropagation() { escapeStopped = true; }, preventDefault() {}
+        }));
+    }
+    (windowListeners.get('pointerup') || []).forEach((fn) => fn({ ...at(to[0], to[1], 900), type: 'pointerup' }));
+    let swallowed = false;
+    viewport.fire('click', { stopPropagation() { swallowed = true; }, preventDefault() {} });
+    return { swallowed, escapeStopped };
+}
+
+describe('PanZoomGestureController box zoom', () => {
+    it('a shift + mouse drag draws a rectangle and hands its fit to the host, without panning', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup();
+        // a 200x150 box (the viewport's 4:3 shape) whose center is (300, 225)
+        const { swallowed } = drag(gestures, viewport, [200, 150], [400, 300]);
+        expect(applied).toHaveLength(0);
+        expect(previews[previews.length - 2]).toEqual({ x: 200, y: 150, w: 200, h: 150 });
+        expect(previews[previews.length - 1]).toBeNull();   // removed on release
+        expect(boxed).toHaveLength(1);
+        // zoom 1 -> 4; the content point under the box center (viewport 400,300 is
+        // content 1000,600) becomes the new center
+        expect(boxed[0].zoom).toBeCloseTo(4, 6);
+        expect(boxed[0].center.x).toBeCloseTo(900, 6);
+        expect(boxed[0].center.y).toBeCloseTo(525, 6);
+        expect(swallowed).toBe(true);   // the drag's own click never reaches the embedded view
+    });
+
+    it('a plain drag still pans', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup();
+        drag(gestures, viewport, [200, 150], [400, 300], { shiftKey: false });
+        expect(applied.length).toBeGreaterThan(0);
+        expect(boxed).toHaveLength(0);
+        expect(previews).toHaveLength(0);
+    });
+
+    it('a shift-click without a drag reaches the embedded view', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup();
+        const { swallowed } = drag(gestures, viewport, [200, 150], [203, 152]);
+        expect(swallowed).toBe(false);
+        expect(boxed).toHaveLength(0);
+        expect(previews).toHaveLength(0);
+        expect(applied).toHaveLength(0);
+    });
+
+    it('Escape during the drag cancels: the rectangle goes, nothing zooms, the click is still swallowed', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup();
+        const { swallowed, escapeStopped } = drag(gestures, viewport, [200, 150], [400, 300], { escape: true });
+        expect(boxed).toHaveLength(0);
+        expect(applied).toHaveLength(0);
+        expect(previews[previews.length - 1]).toBeNull();
+        expect(escapeStopped).toBe(true);   // the Escape was ours, not a popup's
+        expect(swallowed).toBe(true);
+    });
+
+    it('a tiny rectangle (past the drag threshold) cancels', () => {
+        const { gestures, viewport, boxed, previews } = setup();
+        const { swallowed } = drag(gestures, viewport, [200, 150], [208, 154]);
+        expect(previews.length).toBeGreaterThan(0);   // it was drawn
+        expect(boxed).toHaveLength(0);
+        expect(swallowed).toBe(true);
+    });
+
+    it('the next plain drag pans again after a box zoom', () => {
+        const { gestures, applied, viewport, boxed } = setup();
+        drag(gestures, viewport, [200, 150], [400, 300]);
+        drag(gestures, viewport, [200, 150], [400, 300], { shiftKey: false });
+        expect(boxed).toHaveLength(1);
+        expect(applied.length).toBeGreaterThan(0);
+    });
+
+    it('config.zoom.box false: a shift + drag pans', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup({ boxZoom: false });
+        drag(gestures, viewport, [200, 150], [400, 300]);
+        expect(boxed).toHaveLength(0);
+        expect(previews).toHaveLength(0);
+        expect(applied.length).toBeGreaterThan(0);
+    });
+
+    it('locked: a shift + drag does nothing and its click reaches the embedded view', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup({ locked: true });
+        const { swallowed } = drag(gestures, viewport, [200, 150], [400, 300]);
+        expect(boxed).toHaveLength(0);
+        expect(previews).toHaveLength(0);
+        expect(applied).toHaveLength(0);
+        expect(swallowed).toBe(false);
+    });
+
+    it('touch and pen never draw a rectangle, even with shift held: they pan', () => {
+        ['touch', 'pen'].forEach((pointerType) => {
+            const { gestures, applied, viewport, boxed, previews } = setup();
+            drag(gestures, viewport, [200, 150], [400, 300], { pointerType });
+            expect(boxed).toHaveLength(0);
+            expect(previews).toHaveLength(0);
+            expect(applied.length).toBeGreaterThan(0);
+        });
     });
 });

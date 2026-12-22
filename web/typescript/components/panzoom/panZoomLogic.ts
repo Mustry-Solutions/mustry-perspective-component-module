@@ -236,6 +236,51 @@ export function pinchViewport(startVp: PzViewport, startMid: PzPoint, mid: PzPoi
     };
 }
 
+/** A rectangle in viewport pixels. */
+export interface PzRect {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/** A box zoom whose longer side is shorter than this is a slip, not a request:
+ *  it cancels instead of zooming in to config.zoom.max. */
+export const PZ_BOX_MIN_PX = 10;
+
+/** The box-zoom rectangle between the press and the pointer, in viewport px.
+ *  Clipped to the viewport: the pointer is captured and may leave it, but only
+ *  what is on screen can be zoomed to. */
+export function boxRect(a: PzPoint, b: PzPoint, viewportW: number, viewportH: number): PzRect {
+    const clip = (v: number, max: number): number => Math.max(0, Math.min(max, v));
+    const x1 = clip(Math.min(a.x, b.x), viewportW), x2 = clip(Math.max(a.x, b.x), viewportW);
+    const y1 = clip(Math.min(a.y, b.y), viewportH), y2 = clip(Math.max(a.y, b.y), viewportH);
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+
+/** Box zoom: the viewport that shows the whole screen rectangle `rect` (drawn
+ *  over `vp`), centered on it. A contain fit, so a thin rectangle is fit along
+ *  its longer side (relative to the viewport's shape) and gets extra context
+ *  across the short one, instead of zooming in until the short side fills the
+ *  screen. Zoom clamps to min/max: past the max, the rectangle is centered at
+ *  the max zoom. The center is not clamped to the content; the fly-to does that.
+ *  Null (cancel) when the longer side is under minPx or there is no viewport. */
+export function boxZoomViewport(vp: PzViewport, rect: PzRect, viewportW: number, viewportH: number,
+                                minZoom: number, maxZoom: number, minPx: number = PZ_BOX_MIN_PX): PzViewport | null {
+    if (viewportW <= 0 || viewportH <= 0 || Math.max(rect.w, rect.h) < minPx) {
+        return null;
+    }
+    const t = viewTransform(vp, viewportW, viewportH);
+    const factor = Math.min(viewportW / Math.max(1, rect.w), viewportH / Math.max(1, rect.h));
+    return {
+        zoom: clampZoom(vp.zoom * factor, minZoom, maxZoom),
+        center: {
+            x: (rect.x + rect.w / 2 - t.tx) / vp.zoom,
+            y: (rect.y + rect.h / 2 - t.ty) / vp.zoom
+        }
+    };
+}
+
 /** A named point of interest (data.pois): a fly-to target by name; `zoom` 0 keeps
  *  the current zoom when flying; `flagged` drives edge indicators + pulse ring. */
 export interface PzPoi {
@@ -355,12 +400,13 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
 
 /** The user gestures that move the viewport. Script and binding writes to
  *  state.zoom/center/target are not gestures and are never gated. */
-export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'controls' | 'minimap' | 'poi';
+export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'boxZoom' | 'controls' | 'minimap' | 'poi';
 
 export interface PzGestureFlags {
     locked: boolean;           // config.locked: a view-only wall display
     wheelZoom: boolean;
     doubleClickZoom: boolean;
+    boxZoom: boolean;          // config.zoom.box: shift + mouse drag zooms to a rectangle
 }
 
 /** The one place that decides whether a user gesture may move the viewport, so
@@ -376,6 +422,8 @@ export function gestureAllowed(gesture: PzGesture, flags: PzGestureFlags): boole
             return !flags.locked && flags.wheelZoom;
         case 'doubleClick':
             return !flags.locked && flags.doubleClickZoom;
+        case 'boxZoom':
+            return !flags.locked && flags.boxZoom;
         default:
             return !flags.locked;
     }
