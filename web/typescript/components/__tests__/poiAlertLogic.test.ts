@@ -9,22 +9,36 @@ const poi = (name: string, x: number, y: number, extra: Partial<PzPoi> = {}): Pz
 
 // identity mapping: content px == viewport px, viewport 800×600
 const id = (pt: PzPoint): PzPoint => pt;
-const marks = (pois: PzPoi[]) => poiAlertMarks(pois, id, 800, 600);
+// stands in for the browser's CSS.supports('color', v)
+const isColor = (v: string): boolean => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) || ['purple', 'red'].includes(v);
+const marks = (pois: PzPoi[]) => poiAlertMarks(pois, id, 800, 600, isColor);
+const paint = (poi: Pick<PzPoi, 'priority' | 'color'>) => poiPaint(poi, isColor);
 
 describe('poiPaint: one colour rule for ring, chip and minimap dot', () => {
     it('no priority, no colour: the flagged look from before priorities', () => {
-        expect(poiPaint({ priority: -1, color: '' })).toEqual({ fill: 'var(--pz-alert)', ink: 'var(--pz-bg)' });
+        expect(paint({ priority: -1, color: '' })).toEqual({ fill: 'var(--pz-alert)', ink: 'var(--pz-bg)' });
     });
     it('a priority picks its theme variable, with dark ink', () => {
-        expect(poiPaint({ priority: 4, color: '' })).toEqual({ fill: 'var(--pz-prio-critical)', ink: 'var(--pz-prio-ink)' });
-        expect(poiPaint({ priority: 0, color: '' }).fill).toBe('var(--pz-prio-diagnostic)');
-        expect(poiPaint({ priority: 2, color: '' }).fill).toBe('var(--pz-prio-medium)');
+        expect(paint({ priority: 4, color: '' })).toEqual({ fill: 'var(--pz-prio-critical)', ink: 'var(--pz-prio-ink)' });
+        expect(paint({ priority: 0, color: '' }).fill).toBe('var(--pz-prio-diagnostic)');
+        expect(paint({ priority: 2, color: '' }).fill).toBe('var(--pz-prio-medium)');
     });
     it('color wins over priority; the ink follows how light it is', () => {
-        expect(poiPaint({ priority: 4, color: '#1e3a8a' })).toEqual({ fill: '#1e3a8a', ink: '#ffffff' });
-        expect(poiPaint({ priority: 4, color: '#ff0' })).toEqual({ fill: '#ff0', ink: 'var(--pz-prio-ink)' });
+        expect(paint({ priority: 4, color: '#1e3a8a' })).toEqual({ fill: '#1e3a8a', ink: '#ffffff' });
+        expect(paint({ priority: 4, color: '#ff0' })).toEqual({ fill: '#ff0', ink: 'var(--pz-prio-ink)' });
         // not a hex colour: white text, the usual case for an alarm colour
-        expect(poiPaint({ priority: -1, color: 'purple' })).toEqual({ fill: 'purple', ink: '#ffffff' });
+        expect(paint({ priority: -1, color: 'purple' })).toEqual({ fill: 'purple', ink: '#ffffff' });
+    });
+    it('an invalid color is ignored, so the alarm keeps its priority colour', () => {
+        expect(paint({ priority: 4, color: 'redd' })).toEqual(paint({ priority: 4, color: '' }));
+        expect(paint({ priority: -1, color: 'notacolor' })).toEqual({ fill: 'var(--pz-alert)', ink: 'var(--pz-bg)' });
+    });
+    it('a url() is not a colour and is never used (it would be fetched)', () => {
+        expect(paint({ priority: 3, color: 'url(https://host/x.png)' }).fill).toBe('var(--pz-prio-high)');
+    });
+    it('marks use the same check', () => {
+        const m = marks([poi('V', 100, 100, { priority: 4, color: 'redd' }), poi('W', -100, 100, { color: 'url(x)' })]);
+        expect([m.pulses[0].paint.fill, m.edges[0].paint.fill]).toEqual(['var(--pz-prio-critical)', 'var(--pz-alert)']);
     });
 });
 

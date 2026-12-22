@@ -18,7 +18,7 @@ import {
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
-import { PoiOverlays } from './PoiOverlays';
+import { PoiOverlays, cssColor } from './PoiOverlays';
 import { poiAlertMarks } from './poiAlertLogic';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
@@ -502,7 +502,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             return null;
         }
         const marks = poiAlertMarks(this.props.props.pois,
-            (pt) => contentToViewportPt(pt, vp, viewportW, viewportH), viewportW, viewportH);
+            (pt) => contentToViewportPt(pt, vp, viewportW, viewportH), viewportW, viewportH, cssColor);
         return <PoiOverlays {...marks} labels={this.labels()} onFly={(poi) => this.flyToPoi(poi)} />;
     }
 

@@ -17,7 +17,7 @@ On a large drawing the operator should not miss an alarm because it is outside t
 
 - `flagged`: shows the POI's marks. Nothing shows without it, whatever the priority.
 - `priority`: `Diagnostic`, `Low`, `Medium`, `High` or `Critical` (any case), or `0` to `4`. Colours the marks and decides which POI leads a group.
-- `color`: any CSS colour. Overrides the priority colour.
+- `color`: any CSS colour. Overrides the priority colour. A value the browser does not accept as a colour (a typo, a `url()`) is ignored, so the priority colour still shows.
 
 A flagged POI gets a pulse ring while it is on screen, a clickable chip at the viewport edge (arrow toward it) while it is off screen, and a coloured dot on the minimap. All three take the same colour: `color` if set, else the priority's colour, else `--pz-alert` (the look before priorities existed).
 

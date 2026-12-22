@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { PzPoi } from './panZoomLogic';
 import { poiPaint } from './poiAlertLogic';
-import { paintStyle } from './PoiOverlays';
+import { cssColor, paintStyle } from './PoiOverlays';
 
 interface MinimapProps {
     rootRef: React.RefObject<HTMLDivElement>;
@@ -48,7 +48,7 @@ export function Minimap(p: MinimapProps): React.ReactElement {
                     style={{
                         left: poi.x * layout.scale,
                         top: poi.y * layout.scale,
-                        ...(poi.flagged ? paintStyle(poiPaint(poi)) : {})
+                        ...(poi.flagged ? paintStyle(poiPaint(poi, cssColor)) : {})
                     }}
                     title={poi.name}
                     aria-label={poi.name}
