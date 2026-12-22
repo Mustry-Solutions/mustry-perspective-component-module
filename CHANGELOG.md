@@ -25,6 +25,15 @@ deliberate decision, never an accident.
   list. `config.features.mention` (on by default) switches it off. Adds the
   TipTap Mention extension and suggestion utility (and Floating UI, which
   the latter uses) to the bundle (#283).
+- Rich Text Editor: text colour and highlight from a fixed palette
+  (`config.features.color`, `config.features.highlight`, on by default). Two
+  toolbar buttons open swatch popups with an entry that removes the colour;
+  they work by touch, mouse and keyboard. `config.palette.color` and
+  `.highlight` replace the built-in palettes, which use Perspective theme
+  variables (`var(--error, #de1b1b)`) and translucent tints, so notes stay
+  readable in light and dark themes. The palette value is stored in
+  `data.content` as written; any other colour is dropped when content is
+  bound or pasted. Adds the TipTap Highlight extension to the bundle (#287).
 
 ### Changed
 - The component reference moved out of the README into one page per component
