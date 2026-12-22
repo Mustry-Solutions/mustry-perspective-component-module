@@ -18,7 +18,11 @@ class FakeEl {
     }
 
     readonly listeners = new Map<string, Array<(e: unknown) => void>>();
-    readonly classList = { add(): void {}, remove(): void {} };
+    readonly classes = new Set<string>();
+    readonly classList = {
+        add: (c: string): void => { this.classes.add(c); },
+        remove: (c: string): void => { this.classes.delete(c); }
+    };
 
     addEventListener(type: string, fn: (e: unknown) => void): void {
         this.listeners.set(type, [...(this.listeners.get(type) || []), fn]);
@@ -50,7 +54,7 @@ interface Setup {
     previews: Array<PzRect | null>;    // rectangles drawn, null = removed
 }
 
-function setup(over: Partial<PzGestureEnv> = {}): Setup {
+function setup(over: Partial<PzGestureEnv> = {}, motion = false): Setup {
     const applied: PzViewport[] = [];
     const boxed: PzViewport[] = [];
     const previews: Array<PzRect | null> = [];
@@ -59,7 +63,7 @@ function setup(over: Partial<PzGestureEnv> = {}): Setup {
     const gestures = new PanZoomGestureController({
         env: () => ({ ...env, ...over }),
         vp: () => vp,
-        motionActive: () => false,
+        motionActive: () => motion,
         apply: (next) => { applied.push(next); },
         springBack: () => {},
         glide: () => {},
@@ -202,32 +206,46 @@ describe('PanZoomGestureController with config.locked', () => {
 interface DragOpts {
     shiftKey?: boolean;
     pointerType?: string;
-    escape?: boolean;      // press Escape before releasing
+    target?: FakeEl;                       // what was pressed; the viewport itself by default
+    escape?: 'early' | 'late';             // Escape below the drag threshold, or once the box is drawn
+    release?: 'pointerup' | 'pointercancel' | 'none';   // 'none': the release is lost
 }
 
 /** A press at `from`, moves to `to`, a release there and the click the browser
- *  sends after it. Returns whether that click was swallowed. */
+ *  sends after it. Returns whether that click was swallowed and whether an
+ *  Escape was stopped. */
 function drag(gestures: PanZoomGestureController, viewport: FakeEl, from: [number, number], to: [number, number],
               o: DragOpts = {}): { swallowed: boolean; escapeStopped: boolean } {
     const at = (x: number, y: number, t: number) => ({
-        pointerId: 1, pointerType: o.pointerType || 'mouse', button: 0, shiftKey: o.shiftKey ?? true,
-        clientX: x, clientY: y, timeStamp: t, type: ''
+        pointerId: 1, pointerType: o.pointerType || 'mouse', button: 0, buttons: 1, shiftKey: o.shiftKey ?? true,
+        target: o.target || viewport, clientX: x, clientY: y, timeStamp: t, type: ''
     });
+    let escapeStopped = false;
+    const escape = (): void => (windowListeners.get('keydown') || []).forEach((fn) => fn({
+        key: 'Escape', stopPropagation() { escapeStopped = true; }, preventDefault() {}
+    }));
     viewport.fire('pointerdown', {});
     gestures.pointerDown(at(from[0], from[1], 0) as unknown as React.PointerEvent);
+    if (o.escape === 'early') {
+        viewport.fire('pointermove', at(from[0] + 2, from[1] + 1, 50));   // under the threshold
+        escape();
+    }
     for (let i = 1; i <= 4; i++) {
         const x = from[0] + ((to[0] - from[0]) * i) / 4, y = from[1] + ((to[1] - from[1]) * i) / 4;
         viewport.fire('pointermove', at(x, y, i * 100));
     }
-    let escapeStopped = false;
-    if (o.escape) {
-        (windowListeners.get('keydown') || []).forEach((fn) => fn({
-            key: 'Escape', stopPropagation() { escapeStopped = true; }, preventDefault() {}
-        }));
+    if (o.escape === 'late') {
+        escape();
     }
-    (windowListeners.get('pointerup') || []).forEach((fn) => fn({ ...at(to[0], to[1], 900), type: 'pointerup' }));
+    const release = o.release || 'pointerup';
+    if (release === 'none') {
+        return { swallowed: false, escapeStopped };
+    }
+    (windowListeners.get(release) || []).forEach((fn) => fn({ ...at(to[0], to[1], 900), type: release }));
     let swallowed = false;
-    viewport.fire('click', { stopPropagation() { swallowed = true; }, preventDefault() {} });
+    if (release === 'pointerup') {
+        viewport.fire('click', { stopPropagation() { swallowed = true; }, preventDefault() {} });
+    }
     return { swallowed, escapeStopped };
 }
 
@@ -267,7 +285,7 @@ describe('PanZoomGestureController box zoom', () => {
 
     it('Escape during the drag cancels: the rectangle goes, nothing zooms, the click is still swallowed', () => {
         const { gestures, applied, viewport, boxed, previews } = setup();
-        const { swallowed, escapeStopped } = drag(gestures, viewport, [200, 150], [400, 300], { escape: true });
+        const { swallowed, escapeStopped } = drag(gestures, viewport, [200, 150], [400, 300], { escape: 'late' });
         expect(boxed).toHaveLength(0);
         expect(applied).toHaveLength(0);
         expect(previews[previews.length - 1]).toBeNull();
@@ -316,5 +334,76 @@ describe('PanZoomGestureController box zoom', () => {
             expect(previews).toHaveLength(0);
             expect(applied.length).toBeGreaterThan(0);
         });
+    });
+
+    it('Escape below the drag threshold is left alone and the press acts like a plain one', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup();
+        const { swallowed, escapeStopped } = drag(gestures, viewport, [200, 150], [400, 300], { escape: 'early' });
+        expect(escapeStopped).toBe(false);   // it may be meant for a popup
+        expect(previews).toHaveLength(0);
+        expect(viewport.classes.has('mustry-pz-boxing')).toBe(false);
+        expect(boxed).toHaveLength(0);
+        expect(applied).toHaveLength(0);
+        expect(swallowed).toBe(false);
+    });
+
+    it('a second pointer during a box is ignored', () => {
+        const { gestures, applied, viewport, boxed } = setup();
+        const mouse = (x: number, y: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, shiftKey: true, target: viewport, clientX: x, clientY: y, timeStamp: 0, type: '' });
+        const touch = (x: number) => ({ pointerId: 7, pointerType: 'touch', button: 0, buttons: 1, target: viewport, clientX: x, clientY: 300, timeStamp: 0, type: '' });
+        gestures.pointerDown(mouse(200, 150) as unknown as React.PointerEvent);
+        viewport.fire('pointermove', mouse(300, 225));
+        gestures.pointerDown(touch(500) as unknown as React.PointerEvent);
+        viewport.fire('pointermove', touch(650));
+        (windowListeners.get('pointerup') || []).forEach((fn) => fn({ ...touch(650), type: 'pointerup' }));
+        expect(applied).toHaveLength(0);
+        viewport.fire('pointermove', mouse(400, 300));
+        (windowListeners.get('pointerup') || []).forEach((fn) => fn({ ...mouse(400, 300), type: 'pointerup' }));
+        expect(boxed).toHaveLength(1);
+    });
+
+    it('a pointercancel release zooms nowhere and swallows nothing', () => {
+        const { gestures, viewport, boxed, previews } = setup();
+        drag(gestures, viewport, [200, 150], [400, 300], { release: 'pointercancel' });
+        expect(boxed).toHaveLength(0);
+        expect(previews[previews.length - 1]).toBeNull();
+        let swallowed = false;
+        viewport.fire('click', { stopPropagation() { swallowed = true; }, preventDefault() {} });
+        expect(swallowed).toBe(false);
+    });
+
+    it('a running fly freezes where it is when a box starts', () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        drag(gestures, viewport, [200, 150], [400, 300]);
+        expect(applied).toEqual([{ zoom: 1, center: { x: 1000, y: 600 } }]);
+    });
+
+    it('a box whose release was lost is dropped by the next press, which pans', () => {
+        const { gestures, applied, viewport, boxed, previews } = setup();
+        drag(gestures, viewport, [200, 150], [400, 300], { release: 'none' });
+        const { swallowed } = drag(gestures, viewport, [200, 150], [400, 300], { shiftKey: false });
+        expect(boxed).toHaveLength(0);
+        expect(applied.length).toBeGreaterThan(0);
+        expect(previews[previews.length - 1]).toBeNull();
+        expect(swallowed).toBe(true);   // the pan's own click
+    });
+
+    it('a move with no button held ends a box whose release was lost', () => {
+        const { gestures, viewport, boxed, previews } = setup();
+        drag(gestures, viewport, [200, 150], [400, 300], { release: 'none' });
+        const free = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 0, clientX: 450, clientY: 320, timeStamp: 0, type: '' };
+        viewport.fire('pointermove', free);
+        expect(previews[previews.length - 1]).toBeNull();
+        expect(viewport.classes.has('mustry-pz-boxing')).toBe(false);
+        (windowListeners.get('pointerup') || []).forEach((fn) => fn({ ...free, type: 'pointerup' }));
+        expect(boxed).toHaveLength(0);
+    });
+
+    it('a shift + drag inside a nested Pan & Zoom draws no box in this one', () => {
+        const { gestures, viewport, boxed, previews } = setup();
+        const inner = new FakeEl('mustry-pz-viewport', new FakeEl('mustry-pz-content', viewport));
+        drag(gestures, viewport, [200, 150], [400, 300], { target: new FakeEl('some-view-child', inner) });
+        expect(previews).toHaveLength(0);
+        expect(boxed).toHaveLength(0);
     });
 });

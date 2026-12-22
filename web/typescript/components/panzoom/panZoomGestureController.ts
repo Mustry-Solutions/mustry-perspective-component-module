@@ -2,7 +2,8 @@
 // in-flight pan/pinch (one finger/button pans past a threshold so clicks inside
 // the embedded view survive; a second touch upgrades the gesture to a pinch;
 // lifting back to one finger continues as a pan), plus wheel and double-click
-// zoom, and box zoom (shift + mouse drag draws a rectangle to fly to). Geometry and the release decision are pure functions in panZoomLogic.ts;
+// zoom, and box zoom (shift + mouse drag draws a rectangle to fly to).
+// Geometry and the release decision are pure functions in panZoomLogic.ts;
 // viewport changes flow back through PzGestureHost (the same architecture as the
 // calendar's calendarGestureController). Unlike the calendar/timeline gestures,
 // these are CONTINUOUS — every move applies a viewport rather than previewing a
@@ -136,11 +137,21 @@ export class PanZoomGestureController {
             return;
         }
         const el = this.el;
-        if (!el || this.box) {
-            return;   // during a box zoom other pointers are ignored
+        if (!el) {
+            return;
+        }
+        if (this.box) {
+            if (e.pointerType !== 'mouse') {
+                return;   // during a box zoom other pointers are ignored
+            }
+            // A mouse can't press twice without a release: this box's release was
+            // lost (alt-tab, an OS menu mid-drag), so drop it and start afresh.
+            this.endBox();
         }
         // Mouse only: a touch or pen drag pans even with a keyboard's shift held.
-        if (e.pointerType === 'mouse' && e.shiftKey && gestureAllowed('boxZoom', this.host.env())) {
+        // A Pan & Zoom nested in the embedded view draws its own box.
+        if (e.pointerType === 'mouse' && e.shiftKey && gestureAllowed('boxZoom', this.host.env())
+            && (e.target as Element).closest('.mustry-pz-viewport') === el) {
             this.startBox(e, el);
             return;
         }
@@ -219,6 +230,10 @@ export class PanZoomGestureController {
 
     private moveBox(ev: PointerEvent, el: HTMLElement): void {
         const box = this.box!;
+        if (ev.buttons === 0) {
+            this.endBox();   // the button is up: its release never reached us
+            return;
+        }
         const pt = this.local(el, ev.clientX, ev.clientY);
         if (!box.drawing && Math.hypot(pt.x - box.start.x, pt.y - box.start.y) > DRAG_THRESHOLD_PX) {
             box.drawing = true;
@@ -269,20 +284,24 @@ export class PanZoomGestureController {
         return box;
     }
 
-    /** Escape cancels the box; the release that follows does nothing. Only a
-     *  drawn box takes the key, so Escape still closes a popup after a plain
-     *  shift-press. Capture phase so it gets there before the popup does. */
+    /** Escape cancels a drawn box: it disappears and the release that follows
+     *  does nothing but swallow its click. Before the threshold there is no box
+     *  yet, so the press is simply dropped (no rectangle, no swallowed click)
+     *  and the key is left alone: Escape still closes a popup after a plain
+     *  shift-press. Capture phase so a drawn box gets the key before a popup. */
     private onBoxKey = (e: KeyboardEvent): void => {
         const box = this.box;
         if (e.key !== 'Escape' || !box || box.cancelled) {
             return;
         }
-        box.cancelled = true;
-        if (box.drawing) {
-            e.stopPropagation();
-            e.preventDefault();
-            this.host.boxPreview(null);
+        if (!box.drawing) {
+            this.endBox();
+            return;
         }
+        box.cancelled = true;
+        e.stopPropagation();
+        e.preventDefault();
+        this.host.boxPreview(null);
     };
 
     private onPointerMove = (ev: PointerEvent): void => {
