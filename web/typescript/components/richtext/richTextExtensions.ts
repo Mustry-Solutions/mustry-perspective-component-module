@@ -2,20 +2,22 @@
 // configured limits. Kept apart from the controller because none of it needs a
 // DOM: the schema the features produce, and the plugins' behaviour, are tested
 // under plain node.
-import { Attributes, Extension, Extensions, getChangedRanges, mergeAttributes } from '@tiptap/core';
+import { Attributes, Extension, Extensions, getChangedRanges, getStyleProperty, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { TaskItem, TaskList } from '@tiptap/extension-list';
-import { FontFamily, TextStyle } from '@tiptap/extension-text-style';
+import { Color, FontFamily, TextStyle } from '@tiptap/extension-text-style';
+import Highlight from '@tiptap/extension-highlight';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import Mention from '@tiptap/extension-mention';
-import { Node as PMNode } from '@tiptap/pm/model';
+import { Node as PMNode, TagParseRule } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import {
     Mentionable, RteFeatures, countChars, imageSrcWithinPolicy, mentionRelabels, pasteTrimRanges, sanitizeUrl
 } from './richTextLogic';
+import { PaletteEntry, RtePalettes, matchPalette } from './paletteLogic';
 
 /** What the extension set (and so the document schema) is built from. */
 export interface RteSchemaOpts {
@@ -29,6 +31,9 @@ export interface RteSchemaOpts {
     maxImageKb: number;
     /** Font families operators may pick; empty = font feature off. */
     fonts: string[];
+    /** The colours text colour and highlight may use (features.color,
+     *  features.highlight). Anything else is dropped on parse. */
+    palette: RtePalettes;
 }
 
 /** The `@` suggestion plugin's key: the controller closes it on blur. */
@@ -76,6 +81,7 @@ export function rteExtensions(
     mentionHooks?: MentionSuggestionHooks
 ): Extensions {
     const f = opts.features;
+    const fontsOn = opts.fonts.length > 0 || !opts.editable;
     return [
         StarterKit.configure({
             // Lean M0 schema: what the features allow, nothing else.
@@ -130,8 +136,12 @@ export function rteExtensions(
         ] : []),
         ...(f.mention ? [mentionNode(mentionHooks)] : []),
         // The font allowlist is an EDITING constraint; a read-only display
-        // renders whatever fonts the saved document carries.
-        ...((opts.fonts.length || !opts.editable) ? [TextStyle, FontFamily] : []),
+        // renders whatever fonts the saved document carries. The colour
+        // palette is not: off-palette colours are dropped in both modes.
+        ...((fontsOn || f.color) ? [paletteTextStyle(fontsOn, f.color ? opts.palette.color : null)] : []),
+        ...(fontsOn ? [FontFamily] : []),
+        ...(f.color ? [paletteColor(opts.palette.color)] : []),
+        ...(f.highlight ? [paletteHighlight(opts.palette.highlight)] : []),
         // CharacterCount is only for limit enforcement while typing.
         // output.charCount is derived from plainTextOf in the component: this
         // extension is absent when unlimited, and even when present it reads
@@ -184,6 +194,99 @@ export function policyImage(maxKb: number) {
             return ['img', attrs];
         }
     }).configure({ inline: false, allowBase64: true });
+}
+
+/**
+ * TextStyle (the `<span style>` mark that carries fonts and text colour),
+ * parsing only a span with a style this schema keeps: a font family when
+ * fonts are on, a palette colour when text colour is on. Stock TextStyle
+ * took any span with a style attribute, so a pasted
+ * `<span style="color: red">` stayed behind as an empty `<span>` after its
+ * colour was dropped. The stock rule still runs first: it copies an outer
+ * span's style onto nested spans, which the check then sees.
+ */
+export function paletteTextStyle(fonts: boolean, colors: PaletteEntry[] | null) {
+    const keeps = (el: HTMLElement): boolean => (fonts && !!getStyleProperty(el, 'font-family'))
+        || (!!colors && matchPalette(getStyleProperty(el, 'color'), colors) !== null);
+    return TextStyle.extend({
+        parseHTML() {
+            return ((this.parent?.() || []) as TagParseRule[]).map((rule) => ({
+                ...rule,
+                getAttrs: (el: HTMLElement) => {
+                    const attrs = rule.getAttrs ? rule.getAttrs(el) : null;
+                    return attrs === false || !keeps(el) ? false : attrs;
+                }
+            }));
+        }
+    });
+}
+
+/**
+ * TipTap's Color, held to the palette: markup can only bring in a colour
+ * the palette lists, stored in the palette's own spelling (matchPalette),
+ * and the style written out is `color: <palette value>` and nothing else.
+ * Whatever else a crafted style attribute declares never reaches the
+ * document. The controller is rebuilt when the palette changes.
+ */
+export function paletteColor(palette: PaletteEntry[]) {
+    return Color.extend({
+        addGlobalAttributes() {
+            return [{
+                types: this.options.types,
+                attributes: {
+                    color: {
+                        default: null,
+                        parseHTML: (el: HTMLElement) => matchPalette(getStyleProperty(el, 'color'), palette),
+                        renderHTML: (attrs: Record<string, unknown>) => {
+                            const c = matchPalette(attrs.color as string | null, palette);
+                            return c ? { style: `color: ${c}` } : {};
+                        }
+                    }
+                }
+            }];
+        }
+    });
+}
+
+/**
+ * TipTap's Highlight (multicolour), held to the highlight palette like
+ * paletteColor: a `<mark>` parses only with a palette colour in its
+ * data-color or background-color, and renders as
+ * `<mark data-color="…" style="background-color: …; color: inherit">`
+ * (TipTap's own form; `color: inherit` overrides the browser's black text on
+ * marks, unreadable on a dark theme). The `==text==` input and paste rules
+ * and the Mod-Shift-H shortcut are off: they set a highlight without a
+ * colour, which the next parse would drop.
+ */
+export function paletteHighlight(palette: PaletteEntry[]) {
+    const pick = (el: HTMLElement): string | null =>
+        matchPalette(el.getAttribute('data-color') || getStyleProperty(el, 'background-color'), palette);
+    return Highlight.extend({
+        addAttributes() {
+            return {
+                color: {
+                    default: null,
+                    parseHTML: pick,
+                    renderHTML: (attrs: Record<string, unknown>) => {
+                        const c = matchPalette(attrs.color as string | null, palette);
+                        return c ? { 'data-color': c, style: `background-color: ${c}; color: inherit` } : {};
+                    }
+                }
+            };
+        },
+        parseHTML() {
+            return [{ tag: 'mark', getAttrs: (el: HTMLElement) => (pick(el) ? null : false) }];
+        },
+        addInputRules() {
+            return [];
+        },
+        addPasteRules() {
+            return [];
+        },
+        addKeyboardShortcuts() {
+            return {};
+        }
+    }).configure({ multicolor: true });
 }
 
 /**

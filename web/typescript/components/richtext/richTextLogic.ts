@@ -23,12 +23,17 @@ export interface RteFeatures {
     /** @mentions: a `mention` node in the schema, and the `@` suggestion
      *  popup while editing. */
     mention: boolean;
+    /** Text colour from the colour palette (config.palette.color). */
+    color: boolean;
+    /** Highlight from the highlight palette (config.palette.highlight). */
+    highlight: boolean;
 }
 
 export const ALL_FEATURES: RteFeatures = {
     bold: true, italic: true, underline: true, strike: true,
     headings: true, bulletList: true, orderedList: true, link: true,
-    table: true, image: true, checklist: true, symbols: true, mention: true
+    table: true, image: true, checklist: true, symbols: true, mention: true,
+    color: true, highlight: true
 };
 
 /**

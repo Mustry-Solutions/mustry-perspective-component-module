@@ -115,7 +115,7 @@ describe('mentionKey: keys while the popup is open', () => {
 // --- the mention node -----------------------------------------------------------
 
 function schemaOpts(over: Partial<RteSchemaOpts> = {}): RteSchemaOpts {
-    return { editable: true, placeholder: '', features: ALL_FEATURES, charLimit: 0, maxImageKb: 100, fonts: [], ...over };
+    return { editable: true, placeholder: '', features: ALL_FEATURES, charLimit: 0, maxImageKb: 100, fonts: [], palette: { color: [], highlight: [] }, ...over };
 }
 
 const schema: Schema = getSchema(rteExtensions(schemaOpts(), () => false));

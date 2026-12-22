@@ -70,7 +70,7 @@ describe('policyImage: config.maxImageKb and the image URL policy on every path 
 const NO_FEATURES = Object.fromEntries(Object.keys(ALL_FEATURES).map((k) => [k, false])) as unknown as RteFeatures;
 
 function schemaOpts(over: Partial<RteSchemaOpts> = {}): RteSchemaOpts {
-    return { editable: true, placeholder: '', features: ALL_FEATURES, charLimit: 0, maxImageKb: 100, fonts: [], ...over };
+    return { editable: true, placeholder: '', features: ALL_FEATURES, charLimit: 0, maxImageKb: 100, fonts: [], palette: { color: [], highlight: [] }, ...over };
 }
 
 const sorted = (o: object): string[] => Object.keys(o).sort();
@@ -87,7 +87,7 @@ describe('rteExtensions: the schema is exactly what the features allow', () => {
 
     it('with every feature on, nothing beyond the features (no code, quotes or rules)', () => {
         const schema = getSchema(rteExtensions(schemaOpts({ fonts: ['Arial'] }), () => false));
-        expect(sorted(schema.marks)).toEqual(['bold', 'italic', 'link', 'strike', 'textStyle', 'underline']);
+        expect(sorted(schema.marks)).toEqual(['bold', 'highlight', 'italic', 'link', 'strike', 'textStyle', 'underline']);
         expect(sorted(schema.nodes)).toEqual([
             'bulletList', 'doc', 'hardBreak', 'heading', 'image', 'listItem', 'mention', 'orderedList', 'paragraph',
             'table', 'tableCell', 'tableHeader', 'tableRow', 'taskItem', 'taskList', 'text'

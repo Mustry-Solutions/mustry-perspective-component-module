@@ -14,6 +14,10 @@ import { RichTextProps, mapRteProps } from './richTextProps';
 import { RteToolbar } from './RteToolbar';
 import { MentionMenu } from './MentionMenu';
 
+/** The palette values the parse rules are built from (names are UI only). */
+const paletteValuesKey = (p: RichTextProps): string =>
+    JSON.stringify([p.palette.color.map((e) => e.value), p.palette.highlight.map((e) => e.value)]);
+
 // Must match RichTextEditor.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.input.richtexteditor';
 
@@ -69,7 +73,8 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         if (schemaFeaturesKey(p.features) !== schemaFeaturesKey(q.features)
             || p.mode !== q.mode || p.placeholder !== q.placeholder
             || p.charLimit !== q.charLimit || p.maxImageKb !== q.maxImageKb
-            || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts)) {
+            || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts)
+            || paletteValuesKey(p) !== paletteValuesKey(q)) {
             const keep = this.state.dirty && this.ctrl ? this.ctrl.getHTML() : p.content;
             this.disposeEditor();
             this.createEditor(keep);
@@ -137,6 +142,7 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
             charLimit: p.charLimit,
             maxImageKb: p.maxImageKb,
             fonts: p.fonts,
+            palette: p.palette,
             onUpdate: this.onUserEdit,
             onSelectionChange: this.onSelectionChange,
             onDocChange: this.emitMentions,
@@ -230,7 +236,7 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
             + (c.isActive('taskList') ? '1' : '0')
             + [1, 2, 3].map((n) => (c.isActive('heading', { level: n }) ? '1' : '0')).join('')
             + (c.canUndo() ? '1' : '0') + (c.canRedo() ? '1' : '0')
-            + '|' + c.currentFont();
+            + '|' + c.currentFont() + '|' + c.currentColor() + '|' + c.currentHighlight();
         if (sig !== this.lastToolbarSig) {
             this.lastToolbarSig = sig;
             this.setState({ toolbarTick: this.state.toolbarTick + 1 });
@@ -326,6 +332,11 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
                         symbolGroups={p.symbolGroups}
                         onInsertText={(t) => this.ctrl && this.ctrl.insertText(t)}
                         onFocusEditor={() => this.ctrl && this.isEditable() && this.ctrl.focus()}
+                        palette={p.palette}
+                        currentColor={this.ctrl ? this.ctrl.currentColor() : ''}
+                        currentHighlight={this.ctrl ? this.ctrl.currentHighlight() : ''}
+                        onColor={(v) => this.ctrl && this.ctrl.setColor(v)}
+                        onHighlight={(v) => this.ctrl && this.ctrl.setHighlight(v)}
                         onSave={this.save}
                         onDiscard={this.discard}
                     />

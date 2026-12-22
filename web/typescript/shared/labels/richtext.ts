@@ -37,6 +37,10 @@ export interface RteLabels extends CommitLabels {
     symbols: string;                  // symbols menu button tooltip / menu name
     mentionList: string;              // the @ popup's accessible name
     mentionEmpty: string;             // the @ popup when nothing matches
+    textColor: string;                // text colour button tooltip / popup name
+    highlight: string;                // highlight button tooltip / popup name
+    removeColor: string;              // text colour popup: back to the theme's text colour
+    removeHighlight: string;          // highlight popup: no highlight
 }
 
 type RteOnly = Omit<RteLabels, keyof CommitLabels>;
@@ -51,7 +55,9 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         image: 'Image', imagePlaceholder: 'https://… (image URL)',
         font: 'Font', fontDefault: 'Default',
         symbols: 'Symbols',
-        mentionList: 'Mention suggestions', mentionEmpty: 'No matches'
+        mentionList: 'Mention suggestions', mentionEmpty: 'No matches',
+        textColor: 'Text colour', highlight: 'Highlight',
+        removeColor: 'Remove colour', removeHighlight: 'Remove highlight'
     },
     fr: {
         bold: 'Gras', italic: 'Italique', underline: 'Souligné', strike: 'Barré',
@@ -62,7 +68,9 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         image: 'Image', imagePlaceholder: "https://… (URL de l'image)",
         font: 'Police', fontDefault: 'Par défaut',
         symbols: 'Symboles',
-        mentionList: 'Suggestions de mention', mentionEmpty: 'Aucun résultat'
+        mentionList: 'Suggestions de mention', mentionEmpty: 'Aucun résultat',
+        textColor: 'Couleur du texte', highlight: 'Surligner',
+        removeColor: 'Supprimer la couleur', removeHighlight: 'Supprimer le surlignage'
     },
     de: {
         bold: 'Fett', italic: 'Kursiv', underline: 'Unterstrichen', strike: 'Durchgestrichen',
@@ -73,7 +81,9 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         image: 'Bild', imagePlaceholder: 'https://… (Bild-URL)',
         font: 'Schriftart', fontDefault: 'Standard',
         symbols: 'Symbole',
-        mentionList: 'Erwähnungsvorschläge', mentionEmpty: 'Keine Treffer'
+        mentionList: 'Erwähnungsvorschläge', mentionEmpty: 'Keine Treffer',
+        textColor: 'Textfarbe', highlight: 'Hervorheben',
+        removeColor: 'Farbe entfernen', removeHighlight: 'Hervorhebung entfernen'
     },
     es: {
         bold: 'Negrita', italic: 'Cursiva', underline: 'Subrayado', strike: 'Tachado',
@@ -84,7 +94,9 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         image: 'Imagen', imagePlaceholder: 'https://… (URL de la imagen)',
         font: 'Fuente', fontDefault: 'Predeterminada',
         symbols: 'Símbolos',
-        mentionList: 'Sugerencias de mención', mentionEmpty: 'Sin resultados'
+        mentionList: 'Sugerencias de mención', mentionEmpty: 'Sin resultados',
+        textColor: 'Color del texto', highlight: 'Resaltar',
+        removeColor: 'Quitar color', removeHighlight: 'Quitar resaltado'
     },
     nl: {
         bold: 'Vet', italic: 'Cursief', underline: 'Onderstreept', strike: 'Doorgestreept',
@@ -95,7 +107,9 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         image: 'Afbeelding', imagePlaceholder: 'https://… (afbeeldings-URL)',
         font: 'Lettertype', fontDefault: 'Standaard',
         symbols: 'Symbolen',
-        mentionList: 'Vermeldingssuggesties', mentionEmpty: 'Geen resultaten'
+        mentionList: 'Vermeldingssuggesties', mentionEmpty: 'Geen resultaten',
+        textColor: 'Tekstkleur', highlight: 'Markeren',
+        removeColor: 'Kleur verwijderen', removeHighlight: 'Markering verwijderen'
     },
     it: {
         bold: 'Grassetto', italic: 'Corsivo', underline: 'Sottolineato', strike: 'Barrato',
@@ -106,7 +120,9 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         image: 'Immagine', imagePlaceholder: 'https://… (URL immagine)',
         font: 'Carattere', fontDefault: 'Predefinito',
         symbols: 'Simboli',
-        mentionList: 'Suggerimenti di menzione', mentionEmpty: 'Nessun risultato'
+        mentionList: 'Suggerimenti di menzione', mentionEmpty: 'Nessun risultato',
+        textColor: 'Colore del testo', highlight: 'Evidenzia',
+        removeColor: 'Rimuovi colore', removeHighlight: 'Rimuovi evidenziazione'
     },
     pt: {
         bold: 'Negrito', italic: 'Itálico', underline: 'Sublinhado', strike: 'Tachado',
@@ -117,7 +133,9 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         image: 'Imagem', imagePlaceholder: 'https://… (URL da imagem)',
         font: 'Fonte', fontDefault: 'Padrão',
         symbols: 'Símbolos',
-        mentionList: 'Sugestões de menção', mentionEmpty: 'Nenhum resultado'
+        mentionList: 'Sugestões de menção', mentionEmpty: 'Nenhum resultado',
+        textColor: 'Cor do texto', highlight: 'Realçar',
+        removeColor: 'Remover cor', removeHighlight: 'Remover realce'
     }
 };
 
@@ -126,4 +144,27 @@ export const EN_RTE_LABELS: RteLabels = { ...commitLabelBase('en'), ...RTE_ONLY.
 /** The rich text editor's default label set for a locale (English when not bundled). */
 export function rteLabelBase(locale: string): RteLabels {
     return { ...commitLabelBase(locale), ...(RTE_ONLY[primaryLang(locale)] || RTE_ONLY.en) };
+}
+
+// --- palette names -----------------------------------------------------------
+// Names of the built-in text colour and highlight swatches (their tooltips and
+// accessible names). Not config.labels keys: an author who wants other names
+// lists the palette in config.palette, with a name per entry.
+
+export type PaletteColorId = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'grey';
+export type PaletteNames = { [K in PaletteColorId]: string };
+
+const PALETTE_NAMES: { [lang: string]: PaletteNames } = {
+    en: { red: 'Red', orange: 'Orange', yellow: 'Yellow', green: 'Green', blue: 'Blue', purple: 'Purple', grey: 'Grey' },
+    fr: { red: 'Rouge', orange: 'Orange', yellow: 'Jaune', green: 'Vert', blue: 'Bleu', purple: 'Violet', grey: 'Gris' },
+    de: { red: 'Rot', orange: 'Orange', yellow: 'Gelb', green: 'Grün', blue: 'Blau', purple: 'Lila', grey: 'Grau' },
+    es: { red: 'Rojo', orange: 'Naranja', yellow: 'Amarillo', green: 'Verde', blue: 'Azul', purple: 'Morado', grey: 'Gris' },
+    nl: { red: 'Rood', orange: 'Oranje', yellow: 'Geel', green: 'Groen', blue: 'Blauw', purple: 'Paars', grey: 'Grijs' },
+    it: { red: 'Rosso', orange: 'Arancione', yellow: 'Giallo', green: 'Verde', blue: 'Blu', purple: 'Viola', grey: 'Grigio' },
+    pt: { red: 'Vermelho', orange: 'Laranja', yellow: 'Amarelo', green: 'Verde', blue: 'Azul', purple: 'Roxo', grey: 'Cinza' }
+};
+
+/** The built-in swatch names for a locale (English when not bundled). */
+export function rtePaletteNames(locale: string): PaletteNames {
+    return PALETTE_NAMES[primaryLang(locale)] || PALETTE_NAMES.en;
 }

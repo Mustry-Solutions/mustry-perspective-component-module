@@ -100,6 +100,16 @@
               "type": "boolean",
               "default": true,
               "description": "@mentions: typing @ lists data.mentionables (nothing opens while that list is empty); a pick becomes a chip. Off: no mention node, so mentions in bound or pasted content show as plain @Label text."
+            },
+            "color": {
+              "type": "boolean",
+              "default": true,
+              "description": "Text colour from config.palette.color (toolbar button with a swatch popup). Off, or a colour not in the palette: the colour is dropped from bound and pasted content, the text stays."
+            },
+            "highlight": {
+              "type": "boolean",
+              "default": true,
+              "description": "Highlight (a <mark> background) from config.palette.highlight. Off, or a colour not in the palette: the highlight is dropped from bound and pasted content, the text stays."
             }
           }
         },
@@ -223,6 +233,22 @@
             "mentionEmpty": {
               "type": "string",
               "description": "@mention suggestion list text when nothing matches."
+            },
+            "textColor": {
+              "type": "string",
+              "description": "Text colour button tooltip and popup name."
+            },
+            "highlight": {
+              "type": "string",
+              "description": "Highlight button tooltip and popup name."
+            },
+            "removeColor": {
+              "type": "string",
+              "description": "Text colour popup entry that removes the colour."
+            },
+            "removeHighlight": {
+              "type": "string",
+              "description": "Highlight popup entry that removes the highlight."
             }
           }
         },
@@ -245,6 +271,51 @@
             "type": "string"
           },
           "default": []
+        },
+        "palette": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The colours operators may use. Each list empty (default) = the built-in palette, made of Perspective theme variables so notes stay readable in light and dark themes. Content in any other colour loses that colour when it is loaded or pasted.",
+          "properties": {
+            "color": {
+              "type": "array",
+              "default": [],
+              "description": "Text colours, in popup order. Built in: red var(--error), orange var(--warning), green var(--success), blue var(--info), purple var(--qual-1), grey var(--neutral-60).",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "A CSS colour, stored in data.content as written: a theme variable such as 'var(--error, #de1b1b)' follows the session's theme; '#c00000' is fixed. Letters, digits, # % . , - _ / + ( ) and spaces only; anything else drops the entry."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Tooltip and accessible name of the swatch. Empty = the built-in name of the same value, else the value."
+                  }
+                }
+              }
+            },
+            "highlight": {
+              "type": "array",
+              "default": [],
+              "description": "Highlight backgrounds, in popup order. Use light or translucent colours so the theme's text stays readable on them. Built in: translucent yellow, orange, red, green and blue.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "value": {
+                    "type": "string",
+                    "description": "A CSS colour, stored in data.content as written: a theme variable such as 'var(--error, #de1b1b)' follows the session's theme; '#c00000' is fixed. Letters, digits, # % . , - _ / + ( ) and spaces only; anything else drops the entry."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Tooltip and accessible name of the swatch. Empty = the built-in name of the same value, else the value."
+                  }
+                }
+              }
+            }
+          }
         },
         "symbols": {
           "type": "object",

@@ -7,6 +7,8 @@ import { CommitControls } from '../../shared/CommitControls';
 import { NamedSymbolGroup } from '../../shared/symbols';
 import { RteFeatures, fillLabel } from './richTextLogic';
 import { SymbolMenu } from './SymbolMenu';
+import { PaletteMenu } from './PaletteMenu';
+import { RtePalettes } from './paletteLogic';
 
 interface RteToolbarProps {
     labels: RteLabels;
@@ -38,6 +40,13 @@ interface RteToolbarProps {
     onInsertText: (text: string) => void;
     /** Focus the editor at its cursor, e.g. when a toolbar menu closes. */
     onFocusEditor: () => void;
+    palette: RtePalettes;
+    /** The selection's text colour and highlight, '' for none. */
+    currentColor: string;
+    currentHighlight: string;
+    /** Apply a palette value to the selection; '' removes it. */
+    onColor: (value: string) => void;
+    onHighlight: (value: string) => void;
     onSave: () => void;
     onDiscard: () => void;
 }
@@ -93,6 +102,30 @@ export function RteToolbar(p: RteToolbarProps): React.ReactElement {
                 <Btn label={labels.strike} active={p.isActive('strike')} disabled={!enabled} onClick={cmd('strike')}>
                     <span style={{ textDecoration: 'line-through' }}>S</span>
                 </Btn>
+            )}
+            {features.color && (
+                <PaletteMenu
+                    kind="color"
+                    label={labels.textColor}
+                    removeLabel={labels.removeColor}
+                    entries={p.palette.color}
+                    current={p.currentColor}
+                    enabled={enabled}
+                    onPick={p.onColor}
+                    onDismiss={p.onFocusEditor}
+                />
+            )}
+            {features.highlight && (
+                <PaletteMenu
+                    kind="highlight"
+                    label={labels.highlight}
+                    removeLabel={labels.removeHighlight}
+                    entries={p.palette.highlight}
+                    current={p.currentHighlight}
+                    enabled={enabled}
+                    onPick={p.onHighlight}
+                    onDismiss={p.onFocusEditor}
+                />
             )}
             {p.fonts.length > 0 && (
                 <select
