@@ -547,7 +547,7 @@ describe('location, url and busy (#270)', () => {
         const e = editorForEvent(ev, none);
         expect(e).toMatchObject({ location: 'Line 3', url: 'https://teams.example.com/join/1' });
         expect(e.carry).toEqual({ busy: false });
-        const spec = editorSaveSpec({ ...e, location: 'Line 4', url: '  https://x.example/  ' }, TZ, none);
+        const spec = editorSaveSpec({ ...e, location: ' Line 4 ', url: '  https://x.example/  ' }, TZ, none);
         expect(spec.event).toMatchObject({ location: 'Line 4', url: 'https://x.example/', busy: false });
     });
 

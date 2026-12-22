@@ -205,7 +205,7 @@ export function editorSaveSpec(
     // write-back never strips them from the row.
     const common = {
         title: ed.title || 'New event', allDay: ed.allDay, category: ed.category,
-        description: ed.description, location: ed.location, url: ed.url.trim(), ...(ed.carry || {})
+        description: ed.description, location: ed.location.trim(), url: ed.url.trim(), ...(ed.carry || {})
     };
 
     if (ed.seriesId && ed.scope === 'occurrence') {
