@@ -1,6 +1,13 @@
 {
-  "custom": {},
+  "custom": {
+    "outLog": ""
+  },
   "params": {},
+  "propConfig": {
+    "custom.outLog": {
+      "persistent": true
+    }
+  },
   "props": {
     "defaultSize": {
       "width": 900,
@@ -85,6 +92,14 @@
           "y": 56,
           "width": 640,
           "height": 420
+        },
+        "propConfig": {
+          "props.output.zoomLevel": {
+            "onChange": {
+              "enabled": true,
+              "script": "\t# Logs every output.zoomLevel value the gateway receives.\n\tlog = self.view.custom.outLog\n\tself.view.custom.outLog = log + ('' if log == '' else ',') + str(currentValue.value)\n"
+            }
+          }
         }
       },
       {
@@ -150,6 +165,35 @@
               "type": "expr",
               "config": {
                 "expression": "'output.zoomLevel = ' + {../pz.props.output.zoomLevel}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "13px"
+          }
+        },
+        "meta": {
+          "name": "outLog"
+        },
+        "position": {
+          "x": 668,
+          "y": 318,
+          "width": 216,
+          "height": 24
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'output log = ' + {view.custom.outLog}"
               }
             }
           }

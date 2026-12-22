@@ -65,6 +65,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     // the minimap's content preview: an inert clone of the embedded view
     private snapshot = new MinimapSnapshot(() => this.contentRef.current);
     private pendingTarget = '';   // state.target pre-set before the first measure
+    private externalMove = false;  // an external state write arrived; fly there after this render
     // the config.zoomLevels step passed to the embedded view
     private zoomLevel = new PzZoomLevel();
 
@@ -111,6 +112,27 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         this.syncZoomLevelOutput();
     }
 
+    /** An EXTERNAL state write (script, binding, sync-group leader), not the echo
+     *  of our own write, animates the viewport to the new target. It is caught
+     *  here, before the render, so the draft can hold the position on screen:
+     *  a render at the destination would hand the embedded view the
+     *  destination's zoom step for a moment before the flight starts.
+     *  getDerivedStateFromProps cannot reach the writer that tells the echo apart. */
+    // eslint-disable-next-line @eslint-react/no-unsafe-component-will-receive-props
+    UNSAFE_componentWillReceiveProps(next: ComponentProps<PanZoomProps>): void {
+        const p = next.props;
+        const q = this.props.props;
+        const changed = Math.abs(p.zoom - q.zoom) > 1e-6
+            || Math.abs(p.center.x - q.center.x) > 0.5
+            || Math.abs(p.center.y - q.center.y) > 0.5;
+        if (changed && !this.sending && !this.writer.received({ zoom: p.zoom, center: p.center })) {
+            this.externalMove = true;
+            if (!this.state.draft) {
+                this.setState({ draft: this.resolveFor(q.zoom, q.center) });
+            }
+        }
+    }
+
     componentDidUpdate(prevProps: ComponentProps<PanZoomProps>): void {
         const p = this.props.props;
         const m = p.minimap, pm = prevProps.props.minimap;
@@ -123,13 +145,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             && Math.abs(p.center.y - d.center.y) < 0.5) {
             this.setState({ draft: null });   // the write echoed back; props lead again
         }
-        // An EXTERNAL state write (script/binding fly-to) — not the echo of our own
-        // gesture write — animates the viewport to the new target.
         const q = prevProps.props;
-        const changed = Math.abs(p.zoom - q.zoom) > 1e-6
-            || Math.abs(p.center.x - q.center.x) > 0.5
-            || Math.abs(p.center.y - q.center.y) > 0.5;
-        if (changed && !this.sending && !this.writer.received({ zoom: p.zoom, center: p.center })) {
+        if (this.externalMove) {
+            this.externalMove = false;
             this.startFly(q);
         }
         // A name written to state.target flies to that POI (and clears the target
