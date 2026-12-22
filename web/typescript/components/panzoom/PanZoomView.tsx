@@ -12,12 +12,14 @@ import {
 import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
     PzPoi, PzPoint, PzStateWriter, PzViewport, clampCenter, clampZoom,
-    contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
+    contentFullyVisible, contentToViewportPt, fitZoom,
     flyStep, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
+import { PoiOverlays } from './PoiOverlays';
+import { poiAlertMarks } from './poiAlertLogic';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
 
@@ -495,33 +497,13 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     // --- POIs -----------------------------------------------------------------------
     /** Flagged POIs: a pulse ring where visible, a clickable edge indicator where not. */
     private renderPoiOverlays(vp: PzViewport): React.ReactNode {
-        const p = this.props.props;
-        if (this.state.viewportW <= 0) {
+        const { viewportW, viewportH } = this.state;
+        if (viewportW <= 0) {
             return null;
         }
-        return p.pois.filter((poi) => poi.flagged).map((poi, i) => {
-            const pt = contentToViewportPt({ x: poi.x, y: poi.y }, vp, this.state.viewportW, this.state.viewportH);
-            // insets keep the whole chip (max-width 120, translate-centered) inside
-            const ind = edgeIndicator(pt, this.state.viewportW, this.state.viewportH, 64, 18);
-            if (ind.onScreen) {
-                return <div key={`mustry-pz-pulse-${i}`} className="mustry-pz-pulse" style={{ left: pt.x, top: pt.y }} />;
-            }
-            return (
-                <button
-                    key={`mustry-pz-ind-${i}`}
-                    type="button"
-                    className="mustry-pz-indicator"
-                    style={{ left: ind.x, top: ind.y }}
-                    title={poi.name}
-                    onClick={() => this.flyToPoi(poi)}
-                >
-                    <svg viewBox="0 0 24 24" style={{ transform: `rotate(${ind.angle}deg)` }} aria-hidden="true">
-                        <path d="M8 5l8 7-8 7z" />
-                    </svg>
-                    <span>{poi.name}</span>
-                </button>
-            );
-        });
+        const marks = poiAlertMarks(this.props.props.pois,
+            (pt) => contentToViewportPt(pt, vp, viewportW, viewportH), viewportW, viewportH);
+        return <PoiOverlays {...marks} labels={this.labels()} onFly={(poi) => this.flyToPoi(poi)} />;
     }
 
     private renderPoiList(): React.ReactNode {

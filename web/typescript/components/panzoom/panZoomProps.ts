@@ -1,4 +1,5 @@
 // Prop-tree -> typed props for the Pan & Zoom View.
+import { priorityIndex } from '../../shared/alarmPriority';
 import { PropReader } from '../../shared/propReader';
 import { PZ_MINIMAP_POSITIONS, PzHome, PzMinimapPosition, PzPoi, PzPoint } from './panZoomLogic';
 
@@ -120,7 +121,10 @@ export function mapPanZoomProps(raw: PropReader): PanZoomProps {
                 x: Number(e && e.x) || 0,
                 y: Number(e && e.y) || 0,
                 zoom: Number(e && e.zoom) || 0,
-                flagged: !!(e && e.flagged)
+                flagged: !!(e && e.flagged),
+                // a name or 0-4: tag alarm bindings give either
+                priority: priorityIndex(e && e.priority, -1),
+                color: typeof (e && e.color) === 'string' ? e.color.trim() : ''
             }))
             .filter((poi: PzPoi) => poi.name !== ''),
         zoom: num('state.zoom', 0),

@@ -128,7 +128,7 @@
       "properties": {
         "pois": {
           "type": "array",
-          "description": "Named fly-to targets in content coordinates. Write a name to state.target (or pick it in the 'Go to…' list) to fly there. Flagged POIs get an edge indicator when off-screen and a pulse ring when visible — bind flagged to alarm state.",
+          "description": "Named fly-to targets in content coordinates. Write a name to state.target (or pick it in the 'Go to…' list) to fly there. Flagged POIs get an edge indicator when off-screen (indicators that would overlap become one, with a count) and a pulse ring when visible. Bind flagged and priority to alarm state.",
           "default": [],
           "items": {
             "type": "object",
@@ -137,7 +137,9 @@
               "x": { "type": "number", "description": "Content x." },
               "y": { "type": "number", "description": "Content y." },
               "zoom": { "type": "number", "description": "Zoom to fly to (0 = keep the current zoom)." },
-              "flagged": { "type": "boolean", "description": "Highlight this POI (edge indicator off-screen, pulse ring on-screen)." }
+              "flagged": { "type": "boolean", "description": "Highlight this POI (edge indicator off-screen, pulse ring on-screen)." },
+              "priority": { "type": ["string", "integer", "null"], "description": "Alarm priority of a flagged POI: Diagnostic, Low, Medium, High or Critical (any case), or 0-4. Colours its marks (--pz-prio-* variables) and ranks it when off-screen indicators group: the most urgent one leads. Unset = the plain flagged look." },
+              "color": { "type": "string", "description": "CSS colour for this POI's marks; overrides the priority colour." }
             }
           }
         }

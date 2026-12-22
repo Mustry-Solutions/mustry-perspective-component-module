@@ -19,6 +19,13 @@ export interface PzLabels {
     fit: string;                      // fit the whole content
     goTo: string;                     // POI list placeholder
     overview: string;                 // minimap aria-label
+    poiGroup: string;                 // grouped edge indicator, '{n}' = count, '{name}' = most urgent POI
+    poiPriority: string;              // edge indicator with a priority, '{name}' = POI or group, '{priority}' = name below
+    diagnostic: string;               // alarm priority names
+    low: string;
+    medium: string;
+    high: string;
+    critical: string;
 }
 
 export const EN_PZ_LABELS: PzLabels = {
@@ -28,15 +35,22 @@ export const EN_PZ_LABELS: PzLabels = {
     fit: 'Fit to view',
     goTo: 'Go to…',
     overview: 'Overview',
+    poiGroup: '{n} flagged, most urgent {name}',
+    poiPriority: '{name}, priority {priority}',
+    diagnostic: 'Diagnostic',
+    low: 'Low',
+    medium: 'Medium',
+    high: 'High',
+    critical: 'Critical',
 };
 
 const PZ_PACKS: { [lang: string]: PzLabels } = {
-    fr: { zoomIn: 'Zoomer', zoomOut: 'Dézoomer', home: 'Réinitialiser la vue', fit: 'Ajuster à la vue', goTo: 'Aller à…', overview: 'Vue d’ensemble' },
-    de: { zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', home: 'Ansicht zurücksetzen', fit: 'Einpassen', goTo: 'Gehe zu…', overview: 'Übersicht' },
-    es: { zoomIn: 'Acercar', zoomOut: 'Alejar', home: 'Restablecer vista', fit: 'Ajustar a la vista', goTo: 'Ir a…', overview: 'Vista general' },
-    nl: { zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen', home: 'Weergave herstellen', fit: 'Passend maken', goTo: 'Ga naar…', overview: 'Overzicht' },
-    it: { zoomIn: 'Ingrandisci', zoomOut: 'Riduci', home: 'Reimposta vista', fit: 'Adatta alla vista', goTo: 'Vai a…', overview: 'Panoramica' },
-    pt: { zoomIn: 'Aproximar', zoomOut: 'Afastar', home: 'Redefinir vista', fit: 'Ajustar à vista', goTo: 'Ir para…', overview: 'Visão geral' },
+    fr: { zoomIn: 'Zoomer', zoomOut: 'Dézoomer', home: 'Réinitialiser la vue', fit: 'Ajuster à la vue', goTo: 'Aller à…', overview: 'Vue d’ensemble', poiGroup: '{n} signalés, le plus urgent {name}', poiPriority: '{name}, priorité {priority}', diagnostic: 'Diagnostic', low: 'Basse', medium: 'Moyenne', high: 'Haute', critical: 'Critique' },
+    de: { zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', home: 'Ansicht zurücksetzen', fit: 'Einpassen', goTo: 'Gehe zu…', overview: 'Übersicht', poiGroup: '{n} markiert, am dringendsten {name}', poiPriority: '{name}, Priorität {priority}', diagnostic: 'Diagnose', low: 'Niedrig', medium: 'Mittel', high: 'Hoch', critical: 'Kritisch' },
+    es: { zoomIn: 'Acercar', zoomOut: 'Alejar', home: 'Restablecer vista', fit: 'Ajustar a la vista', goTo: 'Ir a…', overview: 'Vista general', poiGroup: '{n} marcados, el más urgente {name}', poiPriority: '{name}, prioridad {priority}', diagnostic: 'Diagnóstico', low: 'Baja', medium: 'Media', high: 'Alta', critical: 'Crítica' },
+    nl: { zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen', home: 'Weergave herstellen', fit: 'Passend maken', goTo: 'Ga naar…', overview: 'Overzicht', poiGroup: '{n} gemarkeerd, meest dringend {name}', poiPriority: '{name}, prioriteit {priority}', diagnostic: 'Diagnose', low: 'Laag', medium: 'Middel', high: 'Hoog', critical: 'Kritiek' },
+    it: { zoomIn: 'Ingrandisci', zoomOut: 'Riduci', home: 'Reimposta vista', fit: 'Adatta alla vista', goTo: 'Vai a…', overview: 'Panoramica', poiGroup: '{n} segnalati, il più urgente {name}', poiPriority: '{name}, priorità {priority}', diagnostic: 'Diagnostica', low: 'Bassa', medium: 'Media', high: 'Alta', critical: 'Critica' },
+    pt: { zoomIn: 'Aproximar', zoomOut: 'Afastar', home: 'Redefinir vista', fit: 'Ajustar à vista', goTo: 'Ir para…', overview: 'Visão geral', poiGroup: '{n} sinalizados, o mais urgente {name}', poiPriority: '{name}, prioridade {priority}', diagnostic: 'Diagnóstico', low: 'Baixa', medium: 'Média', high: 'Alta', critical: 'Crítica' },
 };
 
 /** The pan/zoom label pack for a locale (primary subtag; unknown -> English). */
