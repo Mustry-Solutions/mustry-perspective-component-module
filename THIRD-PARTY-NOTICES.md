@@ -6,13 +6,13 @@ The module also builds against Inductive Automation's Perspective SDK (`@inducti
 
 ## License summary
 
-- MIT: 209
+- MIT: 214
 - BSD-2-Clause: 9
 - ISC: 2
 - Python-2.0: 1
 - MIT*: 1
 
-## Components (222)
+## Components (227)
 
 - **@babel/runtime** `7.0.0` — MIT — https://github.com/babel/babel.git#master
 - **@babel/runtime** `7.29.7` — MIT — https://github.com/babel/babel
@@ -27,6 +27,9 @@ The module also builds against Inductive Automation's Perspective SDK (`@inducti
 - **@codemirror/search** `6.7.1` — MIT — git+https://code.haverbeke.berlin/codemirror/search
 - **@codemirror/state** `6.7.1` — MIT — git+https://code.haverbeke.berlin/codemirror/state
 - **@codemirror/view** `6.43.6` — MIT — git+https://code.haverbeke.berlin/codemirror/view
+- **@floating-ui/core** `1.8.1` — MIT — https://github.com/floating-ui/floating-ui
+- **@floating-ui/dom** `1.8.1` — MIT — https://github.com/floating-ui/floating-ui
+- **@floating-ui/utils** `0.2.13` — MIT — https://github.com/floating-ui/floating-ui
 - **@lezer/common** `1.5.2` — MIT — https://github.com/lezer-parser/common
 - **@lezer/highlight** `1.2.3` — MIT — https://github.com/lezer-parser/highlight
 - **@lezer/json** `1.0.3` — MIT — https://github.com/lezer-parser/json
@@ -54,6 +57,7 @@ The module also builds against Inductive Automation's Perspective SDK (`@inducti
 - **@tiptap/extension-italic** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-link** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-list-item** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
+- **@tiptap/extension-mention** `3.35.3` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-ordered-list** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-paragraph** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-placeholder** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
@@ -69,6 +73,7 @@ The module also builds against Inductive Automation's Perspective SDK (`@inducti
 - **@tiptap/extension-underline** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/pm** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/starter-kit** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
+- **@tiptap/suggestion** `3.35.3` — MIT — https://github.com/ueberdosis/tiptap
 - **@types/domhandler** `2.4.1` — MIT — https://github.com/DefinitelyTyped/DefinitelyTyped
 - **@types/linkify-it** `5.0.0` — MIT — https://github.com/DefinitelyTyped/DefinitelyTyped
 - **@types/markdown-it** `14.1.2` — MIT — https://github.com/DefinitelyTyped/DefinitelyTyped

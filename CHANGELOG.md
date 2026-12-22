@@ -15,6 +15,16 @@ deliberate decision, never an accident.
   it off; `config.symbols` extends or replaces the groups. Group names follow
   `config.locale`. It works by touch, mouse and keyboard. The symbol table is
   shared, so the On-Screen Keyboard can offer the same groups later (#285).
+- Rich Text Editor: @mentions. Typing `@` lists the people bound to
+  `data.mentionables` (`[{id, label}]`), filtered as you type, and a pick by
+  keyboard, mouse or touch inserts a chip. `output.mentions` lists the
+  distinct ids in the draft and the `onSave` payload carries the same list,
+  so a save script can notify them. In display mode a chip fires the new
+  `onMentionClick` event. A mention is stored in `data.content` as a span
+  with `data-id` and `data-label` and keeps its label when the id leaves the
+  list. `config.features.mention` (on by default) switches it off. Adds the
+  TipTap Mention extension and suggestion utility (and Floating UI, which
+  the latter uses) to the bundle (#283).
 
 ### Changed
 - The component reference moved out of the README into one page per component
