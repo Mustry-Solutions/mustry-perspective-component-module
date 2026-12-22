@@ -24,6 +24,8 @@ const columnDays = (page: Page) => page.locator('.mustry-cal-tg-col').evaluateAl
 test('week numbers: the ISO week follows the week, day and work week titles (#271)', async ({ page }) => {
     await openTools(page);
     await expect(titleWeek(page)).toHaveText('Week 25');
+    // A separate phrase in the title's accessible name, not run into the date.
+    await expect(page.locator('.mustry-cal-title--btn')).toHaveAccessibleName('Jun 15 – Jun 21, 2026, Week 25');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(titleWeek(page)).toHaveText('Week 26');
     await page.getByRole('button', { name: 'Today', exact: true }).click();

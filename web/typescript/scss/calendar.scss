@@ -49,6 +49,16 @@
         font-weight: 600;
     }
 
+    // Read by screen readers, not shown (e.g. the separator before the week label).
+    .mustry-cal-visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
     // ISO week number after the title (config.showWeekNumbers, week/day views).
     .mustry-cal-weeknum {
         margin-left: 8px;
