@@ -1,0 +1,340 @@
+{
+ "custom": {
+  "seed": "<p>Pump P-7: <span style=\"color: var(--error, #de1b1b)\">leak</span> found, <mark data-color=\"color-mix(in srgb, #ffd400 45%, transparent)\" style=\"background-color: color-mix(in srgb, #ffd400 45%, transparent); color: inherit\">check seal</mark> before restart.</p><p>Pasted: <span style=\"color: #00ff00\">lime</span>, <span style=\"position: fixed; inset: 0; color: var(--success, #038537); background: url(https://evil.example/x.png)\" onclick=\"window.__rtePwned=1\">crafted</span>, <mark>bare mark</mark>, <mark style=\"background-color: yellow\">yellow mark</mark>.</p>",
+  "doc": "<p>Pump P-7: <span style=\"color: var(--error, #de1b1b)\">leak</span> found, <mark data-color=\"color-mix(in srgb, #ffd400 45%, transparent)\" style=\"background-color: color-mix(in srgb, #ffd400 45%, transparent); color: inherit\">check seal</mark> before restart.</p><p>Pasted: <span style=\"color: #00ff00\">lime</span>, <span style=\"position: fixed; inset: 0; color: var(--success, #038537); background: url(https://evil.example/x.png)\" onclick=\"window.__rtePwned=1\">crafted</span>, <mark>bare mark</mark>, <mark style=\"background-color: yellow\">yellow mark</mark>.</p>",
+  "lastSave": "",
+  "colorOn": true,
+  "highlightOn": true
+ },
+ "params": {},
+ "props": {
+  "defaultSize": {
+   "width": 1100,
+   "height": 560
+  }
+ },
+ "root": {
+  "type": "ia.container.coord",
+  "version": 0,
+  "props": {},
+  "meta": {
+   "name": "root"
+  },
+  "children": [
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "Text colour and highlight (#287). Top: the built-in palettes; the seed holds a palette colour and highlight, an off-palette colour, a crafted style and two marks without a palette colour. Save stores the note (shown below). Middle: the same note in display mode. Right: a Dutch editor with its own palette (config.palette).",
+     "style": {
+      "fontSize": "12px"
+     }
+    },
+    "meta": {
+     "name": "help"
+    },
+    "position": {
+     "x": 16,
+     "y": 8,
+     "width": 1060,
+     "height": 44
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit"
+     }
+    },
+    "custom": {},
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.doc"
+       }
+      }
+     },
+     "props.config.features.color": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.colorOn"
+       }
+      }
+     },
+     "props.config.features.highlight": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.highlightOn"
+       }
+      }
+     }
+    },
+    "events": {
+     "component": {
+      "onSave": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# Reference save script: persist the note; the binding round-trips it back.\n\t# event.content holds palette colours only, as the palette writes them.\n\tself.view.custom.doc = event.content\n\tself.view.custom.lastSave = event.content"
+        }
+       }
+      ]
+     }
+    },
+    "meta": {
+     "name": "rteEdit"
+    },
+    "position": {
+     "x": 16,
+     "y": 56,
+     "width": 640,
+     "height": 200
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "display"
+     }
+    },
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.doc"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "rteDisplay"
+    },
+    "position": {
+     "x": 16,
+     "y": 266,
+     "width": 640,
+     "height": 110
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Toggle text colour"
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\tself.view.custom.colorOn = not self.view.custom.colorOn"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "toggleColor"
+    },
+    "position": {
+     "x": 680,
+     "y": 56,
+     "width": 190,
+     "height": 30
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Toggle highlight"
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\tself.view.custom.highlightOn = not self.view.custom.highlightOn"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "toggleHighlight"
+    },
+    "position": {
+     "x": 880,
+     "y": 56,
+     "width": 190,
+     "height": 30
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Dark theme"
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\tself.session.props.theme = 'dark'"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "darkTheme"
+    },
+    "position": {
+     "x": 680,
+     "y": 96,
+     "width": 190,
+     "height": 30
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Light theme"
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\tself.session.props.theme = 'light'"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "lightTheme"
+    },
+    "position": {
+     "x": 880,
+     "y": 96,
+     "width": 190,
+     "height": 30
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px"
+     }
+    },
+    "meta": {
+     "name": "features"
+    },
+    "position": {
+     "x": 680,
+     "y": 136,
+     "width": 400,
+     "height": 30
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "expr",
+       "config": {
+        "expression": "'color=' + {view.custom.colorOn} + ' highlight=' + {view.custom.highlightOn}"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "locale": "nl",
+      "palette": {
+       "color": [
+        {
+         "value": "#C00000",
+         "name": "Alarm"
+        },
+        {
+         "value": "var(--info, #3272d9)"
+        }
+       ],
+       "highlight": [
+        {
+         "value": "rgb(255 230 0 / 40%)",
+         "name": "Marker"
+        }
+       ]
+      }
+     },
+     "data": {
+      "content": "<p><span style=\"color: #C00000\">alarm</span> and <span style=\"color: var(--error, #de1b1b)\">built-in red</span>, <mark data-color=\"rgb(255 230 0 / 40%)\">marker</mark>.</p>"
+     }
+    },
+    "meta": {
+     "name": "rteCustom"
+    },
+    "position": {
+     "x": 680,
+     "y": 180,
+     "width": 400,
+     "height": 196
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px",
+      "fontFamily": "monospace",
+      "alignItems": "flex-start",
+      "whiteSpace": "pre-wrap",
+      "wordBreak": "break-all"
+     }
+    },
+    "meta": {
+     "name": "saved"
+    },
+    "position": {
+     "x": 16,
+     "y": 386,
+     "width": 1064,
+     "height": 150
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "expr",
+       "config": {
+        "expression": "'saved: ' + {view.custom.lastSave}"
+       }
+      }
+     }
+    }
+   }
+  ]
+ }
+}
