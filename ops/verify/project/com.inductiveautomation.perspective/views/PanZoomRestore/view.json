@@ -1,0 +1,172 @@
+{
+  "custom": {
+    "saves": 0,
+    "forgets": 0
+  },
+  "params": {},
+  "props": {
+    "defaultSize": {
+      "width": 1100,
+      "height": 600
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {},
+    "meta": {
+      "name": "root"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "Pan & Zoom per-user restore: every viewport change you make is saved for your user (project script pzViewport, a memory tag per user under [default]PanZoom/Viewports), and the view restores it on startup. Navigate, then open this page in a new session: it opens where you left it.",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "help"
+        },
+        "position": {
+          "x": 16,
+          "y": 4,
+          "width": 1068,
+          "height": 44
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "SynopticDemo",
+            "contentWidth": 0,
+            "contentHeight": 0
+          },
+          "data": {
+            "pois": [
+              {
+                "name": "Tank 101",
+                "x": 330,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Mixer 1",
+                "x": 1150,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Pump 3",
+                "x": 2030,
+                "y": 990,
+                "zoom": 1.5,
+                "flagged": true
+              }
+            ]
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          }
+        },
+        "propConfig": {
+          "props.state": {
+            "onChange": {
+              "enabled": true,
+              "script": "\t# Save only what the user did in the browser (origin 'Browser'), not the\n\t# restore above or a script. The component already debounces its writes.\n\tif str(origin) == 'Browser' and currentValue is not None:\n\t\ts = self.props.state\n\t\tpzViewport.save(self.session.props.auth.user.userName, 'verify-restore', s.zoom, s.center.x, s.center.y)\n\t\tself.view.custom.saves += 1\n"
+            }
+          }
+        },
+        "events": {
+          "system": {
+            "onStartup": {
+              "type": "script",
+              "scope": "G",
+              "config": {
+                "script": "\t# Opens where this user left it: one write of the whole state, so the\n\t# view flies there once instead of zooming and then panning.\n\tsaved = pzViewport.load(self.session.props.auth.user.userName, 'verify-restore')\n\tif saved:\n\t\tself.props.state = {'zoom': saved['zoom'], 'center': saved['center'], 'target': ''}\n"
+              }
+            }
+          }
+        },
+        "meta": {
+          "name": "pz"
+        },
+        "position": {
+          "x": 16,
+          "y": 50,
+          "width": 1068,
+          "height": 470
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "saves"
+        },
+        "position": {
+          "x": 16,
+          "y": 526,
+          "width": 600,
+          "height": 22
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'saves=' + {view.custom.saves} + ' forgets=' + {view.custom.forgets}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Forget my view"
+        },
+        "meta": {
+          "name": "forget"
+        },
+        "position": {
+          "x": 16,
+          "y": 556,
+          "width": 160,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\t# Clears the store only; the next session opens at home.\n\tpzViewport.forget(self.session.props.auth.user.userName, 'verify-restore')\n\tself.view.custom.forgets += 1\n"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
