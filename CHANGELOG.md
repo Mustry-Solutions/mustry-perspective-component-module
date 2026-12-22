@@ -40,6 +40,10 @@ deliberate decision, never an accident.
   outside working hours, and every day off, in week and day view. The shading is
   a hatched tint under background bands, shift lines and events, themable with
   `--cal-offhours-bg` and `--cal-offhours-line` (#271).
+- Calendar: a work week view (`state.view = "workweek"`) shows only the days in
+  `config.workDays`, and `config.showWorkWeek` adds its button to the toolbar.
+  Unlike `showWeekends` it leaves the other views alone and follows any work
+  week. New label `workWeek` (#271).
 
 ### Changed
 - The component reference moved out of the README into one page per component

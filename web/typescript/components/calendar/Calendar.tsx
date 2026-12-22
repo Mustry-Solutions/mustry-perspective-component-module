@@ -29,6 +29,7 @@ import {
     eventsToCsv,
     eventsToIcs,
     weekDays,
+    workWeekDays,
     isoDateTime,
     followTickMs,
     followDisarms,
@@ -511,6 +512,9 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             const dow = d.getDay();
             return [{ iso: fmtDate(d), date: d, isToday: fmtDate(d) === fmtDate(zToday), isWeekend: dow === 0 || dow === 6 }];
         }
+        if (this.props.props.view === 'workweek') {
+            return workWeekDays(this.state.cursor, this.firstDay(), this.props.props.workDays, zToday);
+        }
         return weekDays(this.state.cursor, this.firstDay(), showWeekends, zToday);
     }
 
@@ -685,7 +689,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         const cursor = this.state.cursor;
         const next = view === 'month' ? addMonths(cursor, dir)
             : view === 'day' ? addDays(cursor, dir)
-                : addDays(cursor, dir * 7);   // week + list page by week
+                : addDays(cursor, dir * 7);   // week, work week and list page by week
         this.setState({ cursor: next });
     }
 
@@ -929,6 +933,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 showExport={this.props.props.showExport}
                 showExportIcs={this.props.props.showExportIcs}
                 showSearch={this.props.props.showSearch}
+                showWorkWeek={this.props.props.showWorkWeek}
                 search={this.searchText()}
                 emptyLabel={this.isConfiguredEmpty() ? this.emptyText() : ''}
                 emptyHint={this.emptyHint()}

@@ -3,7 +3,10 @@ import * as React from 'react';
 import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { CalLabels, CalView } from './calendarTypes';
 
-const VIEWS: CalView[] = ['month', 'week', 'day', 'list'];
+const VIEWS: CalView[] = ['month', 'week', 'workweek', 'day', 'list'];
+const VIEW_LABEL: { [v in CalView]: keyof CalLabels } = {
+    month: 'month', week: 'week', workweek: 'workWeek', day: 'day', list: 'list'
+};
 
 interface ToolbarProps {
     title: string;
@@ -14,6 +17,7 @@ interface ToolbarProps {
     showExport: boolean;
     showExportIcs: boolean;
     showSearch: boolean;
+    showWorkWeek: boolean;   // offer the work week view in the switcher
     search: string;       // the search box text (the draft while typing, else state.filter)
     emptyLabel: string;   // shown as a muted badge by the title when no events are configured ('' = hidden)
     emptyHint: string;    // tooltip on that badge — a nutshell of how to use / add events
@@ -32,7 +36,7 @@ interface ToolbarProps {
 
 export function Toolbar(props: ToolbarProps): React.ReactElement {
     const {
-        title, weekLabel, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, search, emptyLabel, emptyHint, followNow, labels,
+        title, weekLabel, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, showWorkWeek, search, emptyLabel, emptyHint, followNow, labels,
         onToggleMini, onSetView, onExport, onExportIcs, onSearch, onToggleFollow, onPrev, onToday, onNext
     } = props;
     return (
@@ -57,14 +61,14 @@ export function Toolbar(props: ToolbarProps): React.ReactElement {
             )}
             {emptyLabel && <span className="mustry-cal-empty-badge" title={emptyHint || emptyLabel}>{emptyLabel}</span>}
             <div className="mustry-cal-views">
-                {VIEWS.map((v) => (
+                {VIEWS.filter((v) => v !== 'workweek' || showWorkWeek).map((v) => (
                     <button
                         type="button"
                         key={v}
                         className={`mustry-cal-view-btn${view === v ? ' mustry-cal-view-btn--active' : ''}`}
                         onClick={() => onSetView(v)}
                     >
-                        {labels[v]}
+                        {labels[VIEW_LABEL[v]]}
                     </button>
                 ))}
             </div>

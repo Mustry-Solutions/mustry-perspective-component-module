@@ -10,6 +10,7 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.showExport).toBe(false);
         expect(p.showExportIcs).toBe(false);
         expect(p.showSearch).toBe(false);
+        expect(p.showWorkWeek).toBe(false);
         expect(p.filter).toBe('');
         expect(p.showLegend).toBe(true);
         expect(p.editable).toBe(false);
@@ -68,6 +69,13 @@ describe('mapCalendarProps (calendar reducer)', () => {
         }));
         expect(p.workHours).toEqual({ startMin: 360, endMin: 1320 });
         expect(p.workDays).toEqual([1, 2, 6]);
+    });
+
+    it('reads the work week toggle and view (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showWorkWeek: true, locale: 'nl' }, state: { view: 'workweek' } }));
+        expect(p.showWorkWeek).toBe(true);
+        expect(p.view).toBe('workweek');
+        expect(p.labels.workWeek).toBe('Werkweek');
     });
 
     it('reads followNow (live follow mode, two-way)', () => {

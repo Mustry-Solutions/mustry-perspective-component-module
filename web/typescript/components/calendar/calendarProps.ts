@@ -63,6 +63,7 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         showExport: tree.readBoolean('config.showExport', false),
         showExportIcs: tree.readBoolean('config.showExportIcs', false),
         showSearch: tree.readBoolean('config.showSearch', false),
+        showWorkWeek: tree.readBoolean('config.showWorkWeek', false),
         showLegend: tree.readBoolean('config.showLegend', true),
         categories: (tree.readArray('config.categories', []) || [])
             .map((c: any) => ({

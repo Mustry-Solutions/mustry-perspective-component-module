@@ -452,6 +452,16 @@ export function displayWeekNumber(day: Date, firstDay: number): number {
     return isoWeek(addDays(startOfWeek(day, firstDay), 3));
 }
 
+/** The work week view's columns: the days of the week containing `cursor` that
+ *  are in `workDays` (Date.getDay() indexes), in week order. config.showWeekends
+ *  doesn't apply: workDays alone decides, so a Sunday to Thursday or a six-day
+ *  week shows as configured. */
+export function workWeekDays(
+    cursor: Date, firstDay: number, workDays: ReadonlyArray<number>, todayDate: Date = today()
+): DayCol[] {
+    return weekDays(cursor, firstDay, true, todayDate).filter((c) => workDays.indexOf(c.date.getDay()) >= 0);
+}
+
 /** Format minutes-from-midnight as zero-padded "HH:mm". */
 export function hhmm(min: number): string {
     const h = Math.floor(min / 60);

@@ -12,7 +12,7 @@ export type { Category, CalLabels };
 
 import type { WeekStart } from '../../shared/dateUtils';
 export type { WeekStart };
-export type CalView = 'month' | 'week' | 'day' | 'list';
+export type CalView = 'month' | 'week' | 'workweek' | 'day' | 'list';
 export type GestureMode = 'move' | 'resize' | 'create';
 
 // --- layout constants ---
@@ -35,6 +35,7 @@ export interface CalendarProps {
     showExport: boolean;
     showExportIcs: boolean;
     showSearch: boolean;   // toolbar search box writing state.filter
+    showWorkWeek: boolean; // toolbar view switcher offers the work week view
     categories: Category[];
     showLegend: boolean;
     emptyMessage: string;   // shown in the header (and list) when no events are configured; '' = hidden
