@@ -863,33 +863,50 @@ test('calendar: in a window too small for the popover, the event keeps every cli
     await openLinks(page);
     await page.getByRole('button', { name: 'Day', exact: true }).click();
     await expect(page.locator('.mustry-cal-tg-col')).toHaveCount(1);
-    const ev = page.locator('.mustry-cal-tg-event', { hasText: 'Line review' });
+    // Six hours tall: taller than the window, so no spot around it is free.
+    const ev = page.locator('.mustry-cal-tg-event', { hasText: 'Long run' });
     await ev.scrollIntoViewIfNeeded();
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    await ev.hover();
+    // A time-grid scroll hides the popover: let the scrolling settle, then move the
+    // mouse onto the visible part directly (hover() would scroll to the far centre).
+    let box = (await ev.boundingBox())!;
+    await expect.poll(async () => {
+        const now = (await ev.boundingBox())!;
+        const same = now.y === box.y && now.x === box.x;
+        box = now;
+        return same;
+    }).toBe(true);
+    const vp = page.viewportSize()!;
+    await page.mouse.move(box.x + Math.min(box.width, vp.width - box.x) / 2,
+        Math.max(box.y, 0) + (Math.min(box.y + box.height, vp.height) - Math.max(box.y, 0)) / 2);
     await expect(page.locator('.mustry-cal-popover')).toBeVisible();
+    // The popover had to land on the event, Join row included: the case under test.
+    await expect(page.locator('.mustry-cal-popover-link--inert')).toHaveCount(1);
 
-    const hits = await ev.evaluate((el) => {
+    // The Join row sits on the event: the point under it must be the event's.
+    const row = (await page.locator('.mustry-cal-popover-link').boundingBox())!;
+    const at = { x: row.x + row.width / 2, y: row.y + row.height / 2 };
+    const under = await page.evaluate(({ x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        const owner = hit && hit.closest('.mustry-cal-tg-event, .mustry-cal-popover');
+        return owner ? owner.className : '';
+    }, at);
+    expect(under, 'the Join row must not take the event\'s pointer').toContain('mustry-cal-tg-event');
+
+    // And nowhere else on the event either (6 px grid over its visible part).
+    const onPopover = await ev.evaluate((el) => {
         const r = el.getBoundingClientRect();
-        const left = Math.max(r.left, 0) + 2;
-        const right = Math.min(r.right, window.innerWidth) - 2;
-        const top = Math.max(r.top, 0) + 2;
-        const bottom = Math.min(r.bottom, window.innerHeight) - 2;
-        let onPopover = 0;
-        let sampled = 0;
-        for (let x = left; x <= right; x += (right - left) / 10) {
-            for (let y = top; y <= bottom; y += (bottom - top) / 6) {
-                sampled++;
+        let n = 0;
+        for (let x = Math.max(r.left, 0) + 2; x < Math.min(r.right, window.innerWidth) - 2; x += 6) {
+            for (let y = Math.max(r.top, 0) + 2; y < Math.min(r.bottom, window.innerHeight) - 2; y += 6) {
                 const hit = document.elementFromPoint(x, y);
                 if (hit && hit.closest('.mustry-cal-popover')) {
-                    onPopover++;
+                    n++;
                 }
             }
         }
-        return { onPopover, sampled };
+        return n;
     });
-    expect(hits.sampled).toBeGreaterThan(20);
-    expect(hits.onPopover, 'no point of the event may land on the popover').toBe(0);
-    await ev.click();
+    expect(onPopover, 'no point of the event may land on the popover').toBe(0);
+    await page.mouse.click(at.x, at.y);
     await expect(page.locator('.mustry-cal-editor')).toBeVisible();
 });
