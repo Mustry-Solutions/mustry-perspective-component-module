@@ -1,7 +1,7 @@
 // Shared types + layout constants for the Calendar component and its sub-views.
 // Category / CalLabels / ENTER_MS moved to the shared layer; re-exported here so
 // the calendar's files keep one type hub.
-import { CalEvent } from './calendarLogic';
+import { CalEvent, CalendarDef } from './calendarLogic';
 import { ResizeEdge } from './calendarGestureLogic';
 import { Category } from '../../shared/types';
 import { CalLabels } from '../../shared/labelPacks';
@@ -61,6 +61,8 @@ export interface CalendarProps {
     followNow: boolean;    // live follow mode (two-way: the toolbar's Live toggle writes it back)
     filter: string;        // search filter (two-way: the toolbar search box writes it back)
     hiddenCategories: string[];   // legend filter (two-way: the prop is the source of truth; legend clicks write it back)
+    hiddenCalendars: string[];    // calendar list filter (two-way, like hiddenCategories)
+    calendars: CalendarDef[];     // data.calendars: colour, visibility and read-only per calendar ([] = no calendars, as before)
     labels: CalLabels;
     events: CalEvent[];
     // Recurring event definitions, kept separate so they can be bound to a small,
@@ -108,6 +110,7 @@ export interface Editor {
     end: string;
     allDay: boolean;
     category: string;   // category id ('' = none); the category supplies the colour
+    calendarId: string; // calendar id ('' = none: only when no calendars are configured, or carried as bound)
     description: string;
     location: string;
     url: string;        // stored as typed; the Join link renders only for http(s)

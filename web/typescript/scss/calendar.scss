@@ -1039,6 +1039,28 @@
         border-radius: 3px;
         transition: background 0.15s ease;
     }
+
+    // Calendar list (data.calendars): its own group before the categories.
+    .mustry-cal-legend-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+    }
+
+    .mustry-cal-legend-group--cats {
+        padding-left: 12px;
+        border-left: 1px solid var(--cal-border);
+    }
+
+    .mustry-cal-legend-caldot { border-radius: 50%; }   // round: a calendar, not a category
+
+    .mustry-cal-legend-lock {
+        flex: 0 0 auto;
+        width: 11px;
+        height: 11px;
+        color: var(--cal-muted);
+    }
 }
 
 // Hover detail popover — portaled to document.body, so it lives at the top level and

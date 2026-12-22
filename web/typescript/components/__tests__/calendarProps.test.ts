@@ -1,4 +1,4 @@
-import { DEFAULT_LABELS, mapCalendarProps } from '../calendar/calendarProps';
+import { DEFAULT_LABELS, mapCalendarProps, parseCalendars } from '../calendar/calendarProps';
 import { stubReader } from './_stubReader';
 
 describe('mapCalendarProps (calendar reducer)', () => {
@@ -247,5 +247,43 @@ describe('mapCalendarProps config.timezone', () => {
     });
     it('reads an id the browser does not know (a Java-only gateway zone) as browser-local', () => {
         expect(mapCalendarProps(stubReader({ config: { timezone: 'GMT+01:00' } })).timezone).toBe('');
+    });
+});
+
+describe('calendars (#272)', () => {
+    it('no calendars by default, nothing hidden', () => {
+        const p = mapCalendarProps(stubReader({}));
+        expect(p.calendars).toEqual([]);
+        expect(p.hiddenCalendars).toEqual([]);
+    });
+
+    it('reads data.calendars, event.calendarId and state.hiddenCalendars', () => {
+        const p = mapCalendarProps(stubReader({
+            data: {
+                calendars: [{ id: 'prod', name: 'Production', color: '#2e86c1', editable: true }],
+                events: [{ id: 'a', title: 'A', start: '2026-06-17', calendarId: 'prod' }, { id: 'b', title: 'B', start: '2026-06-17' }]
+            },
+            state: { hiddenCalendars: ['prod', '', null] }
+        }));
+        expect(p.calendars).toEqual([{ id: 'prod', name: 'Production', color: '#2e86c1', visible: true, editable: true }]);
+        expect(p.events[0].calendarId).toBe('prod');
+        expect(p.events[1].calendarId).toBeUndefined();
+        expect(p.hiddenCalendars).toEqual(['prod']);
+    });
+
+    it('visible and editable read true unless explicitly off, also from a database', () => {
+        const flags = parseCalendars([
+            { id: 'a' },
+            { id: 'b', editable: false, visible: false },
+            { id: 'c', editable: 0, visible: '0' },
+            { id: 'd', editable: 'FALSE', visible: 'false' },
+            { id: 'e', editable: 1, visible: null }
+        ]).map((c) => [c.id, c.visible, c.editable]);
+        expect(flags).toEqual([['a', true, true], ['b', false, false], ['c', false, false], ['d', false, false], ['e', true, true]]);
+    });
+
+    it('drops entries without an id, keeps the first of a repeated id, names default to the id', () => {
+        const cals = parseCalendars([{ name: 'No id' }, null, { id: 'x', editable: false }, { id: 'x', name: 'Again', editable: true }]);
+        expect(cals).toEqual([{ id: 'x', name: 'x', color: '', visible: true, editable: false }]);
     });
 });

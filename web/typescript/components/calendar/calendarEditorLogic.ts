@@ -34,11 +34,14 @@ export function editorDefaults(): Pick<Editor,
 }
 
 /** A fresh editor for a new event on the given range. */
-export function editorForCreate(startIso: string, endIso: string, allDay: boolean, defaultCategory: string): Editor {
+export function editorForCreate(
+    startIso: string, endIso: string, allDay: boolean, defaultCategory: string, defaultCalendar = ''
+): Editor {
     const start = allDay ? startIso.slice(0, 10) : startIso.slice(0, 16);
     const end = allDay ? (endIso || startIso).slice(0, 10) : endIso.slice(0, 16);
     return {
-        id: null, title: '', start, end, allDay, category: defaultCategory, description: '', location: '', url: '',
+        id: null, title: '', start, end, allDay, category: defaultCategory, calendarId: defaultCalendar,
+        description: '', location: '', url: '',
         ...editorDefaults()
     };
 }
@@ -62,6 +65,7 @@ export function editorForEvent(ev: CalEvent, baseEventById: BaseEventLookup): Ed
         end: cut(ev.end || ev.start),
         allDay,
         category: ev.category || '',
+        calendarId: ev.calendarId || '',
         description: ev.description || '',
         location: ev.location || '',
         url: ev.url || '',
@@ -207,6 +211,8 @@ export function editorSaveSpec(
     // write-back never strips them from the row.
     const common = {
         title: ed.title || 'New event', allDay: ed.allDay, category: ed.category,
+        // Only when set, so a calendar without data.calendars sends what it always did.
+        ...(ed.calendarId ? { calendarId: ed.calendarId } : {}),
         description: ed.description, location: ed.location.trim(), url: ed.url.trim(), ...(ed.carry || {})
     };
 
@@ -345,8 +351,9 @@ function changedEvent(ev: CalEvent, over: { start?: string; end?: string }, time
         start: emitWall(over.start ?? ev.start ?? '', allDay, timezone),
         end: emitWall(over.end ?? ev.end ?? '', allDay, timezone),
         allDay,
-        color: ev.color || '',         // raw override only (empty when category-coloured)
+        color: ev.color || '',         // raw override only (empty when category- or calendar-coloured)
         category: ev.category || '',
+        ...(ev.calendarId ? { calendarId: ev.calendarId } : {}),
         description: ev.description || '',
         // Untouched-by-gestures fields ride along so verbatim write-backs keep them.
         ...(ev.status ? { status: ev.status } : {}),

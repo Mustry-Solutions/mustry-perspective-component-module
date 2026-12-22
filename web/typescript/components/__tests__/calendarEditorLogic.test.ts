@@ -3,7 +3,7 @@ import {
     editorDeleteSpec, editorSaveSpec, gestureKeepsOrder, moveResizeSpec, reanchorSeries, toggleAllDayPatch
 } from '../calendar/calendarEditorLogic';
 import { Editor } from '../calendar/calendarTypes';
-import { CalEvent } from '../calendar/calendarLogic';
+import { CalEvent, withCalendarColor } from '../calendar/calendarLogic';
 import { emitWall } from '../../shared/dateUtils';
 import { expandEvents, RRule } from '../../shared/recurrence';
 
@@ -12,7 +12,7 @@ const TZ = 'UTC';
 
 const ed = (o: Partial<Editor> = {}): Editor => ({
     id: null, title: 'Job', start: '2026-06-15T09:00', end: '2026-06-15T10:00', allDay: false,
-    category: '', description: '', location: '', url: '', ...editorDefaults(), ...o
+    category: '', calendarId: '', description: '', location: '', url: '', ...editorDefaults(), ...o
 });
 
 const none = (): CalEvent | undefined => undefined;
@@ -685,5 +685,65 @@ describe('onChange previous (#270)', () => {
             expect(editorDeleteSpec(e, TZ, lookup)!.previous).toEqual(occBefore);
             expect(editorDeleteSpec({ ...e, scope: 'series' }, TZ, lookup)!.previous).toEqual(seriesBefore);
         });
+    });
+});
+
+describe('calendars (#272)', () => {
+    const cals = [{ id: 'prod', name: 'Production', color: '#2e86c1', visible: true, editable: true }];
+    const bound: CalEvent = {
+        id: 'e1', title: 'Run', start: '2026-06-15T09:00:00', end: '2026-06-15T10:00:00', calendarId: 'prod'
+    };
+    // What the grid draws: the bound event with its calendar's colour tag.
+    const drawn = withCalendarColor(bound, cals);
+    const over = { start: '2026-06-16T09:00:00', end: '2026-06-16T10:00:00' };
+
+    it('the drawn calendar colour is never written back by a drag', () => {
+        expect(drawn.__calendarColor).toBe('#2e86c1');   // the grid does draw it
+        for (const spec of [moveResizeSpec('move', drawn, over, TZ), moveResizeSpec('resize', drawn, { end: '2026-06-15T11:00:00' }, TZ)]) {
+            expect(spec.event).toMatchObject({ color: '', calendarId: 'prod' });
+            expect(spec.previous).toMatchObject({ color: '', calendarId: 'prod' });
+            expect(JSON.stringify(spec)).not.toContain('#2e86c1');
+        }
+    });
+
+    it('the drawn calendar colour is never written back by an editor save or delete', () => {
+        const e = editorForEvent(drawn, none);
+        expect(e.carry).toEqual({});
+        expect(e.calendarId).toBe('prod');
+        const save = editorSaveSpec({ ...e, title: 'Run 2' }, TZ, none);
+        expect(save.event).toMatchObject({ calendarId: 'prod' });
+        expect(save.event).not.toHaveProperty('color');
+        expect(JSON.stringify(save)).not.toContain('#2e86c1');
+        expect(JSON.stringify(editorDeleteSpec(e, TZ, none))).not.toContain('#2e86c1');
+    });
+
+    it('an event\'s own colour is still carried as before', () => {
+        const own = withCalendarColor({ ...bound, color: '#000000' }, cals);
+        expect(moveResizeSpec('move', own, over, TZ).event).toMatchObject({ color: '#000000' });
+        expect(editorForEvent(own, none).carry).toEqual({ color: '#000000' });
+    });
+
+    it('a new event takes the default calendar, and moving it to another writes the new calendarId', () => {
+        const e = editorForCreate('2026-06-15T09:00:00', '2026-06-15T10:00:00', false, '', 'prod');
+        expect(e.calendarId).toBe('prod');
+        expect(editorSaveSpec(e, TZ, none, () => 'n').event).toMatchObject({ calendarId: 'prod' });
+        const moved = editorSaveSpec({ ...editorForEvent(drawn, none), calendarId: 'maint' }, TZ, none);
+        expect(moved.event).toMatchObject({ calendarId: 'maint' });
+        expect(moved.previous).toMatchObject({ calendarId: 'prod' });
+    });
+
+    it('a detached occurrence keeps its series\' calendar', () => {
+        const base: CalEvent = { ...bound, id: 's', rrule: { freq: 'daily' } };
+        const occ = withCalendarColor(
+            expandEvents([base], new Date('2026-06-17T00:00:00Z'), new Date('2026-06-18T00:00:00Z'), TZ)[0], cals);
+        const spec = moveResizeSpec('move', occ, { start: '2026-06-17T11:00:00', end: '2026-06-17T12:00:00' }, TZ);
+        expect(spec.event).toMatchObject({ id: 's-x-2026-06-17', calendarId: 'prod', color: '' });
+    });
+
+    it('without calendars no payload gains a calendarId key', () => {
+        const plain: CalEvent = { id: 'p', title: 'P', start: bound.start, end: bound.end };
+        expect(moveResizeSpec('move', plain, over, TZ).event).not.toHaveProperty('calendarId');
+        expect(editorSaveSpec(editorForEvent(plain, none), TZ, none).event).not.toHaveProperty('calendarId');
+        expect(editorSaveSpec(ed(), TZ, none, () => 'n').event).not.toHaveProperty('calendarId');
     });
 });

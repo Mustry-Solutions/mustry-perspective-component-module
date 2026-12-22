@@ -21,6 +21,7 @@ export interface CalEvent extends OccurrenceTag {
     allDay?: boolean;
     color?: string;
     category?: string;     // category id; supplies the colour unless `color` overrides it
+    calendarId?: string;   // data.calendars id: the calendar the event belongs to (colour, visibility, read-only)
     status?: string;       // 'tentative' | 'cancelled' | 'done' — anything else renders normal
     description?: string;  // shown in the hover detail popover
     display?: string;      // 'background' renders a translucent band behind events
@@ -28,6 +29,7 @@ export interface CalEvent extends OccurrenceTag {
     url?: string;          // a link (e.g. a meeting join link); rendered only when http(s)
     busy?: boolean;        // false = free time: drawn faded, TRANSP:TRANSPARENT in .ics; unset = busy
     rrule?: RRule;         // when set, the event recurs (expanded per visible window)
+    __calendarColor?: string;   // drawn copies only (withCalendarColor): never bound, never in a payload
 }
 
 /** The link an event may render: its `url` normalised, but only for http and
@@ -371,6 +373,84 @@ export function filterHiddenCategories(events: CalEvent[], hidden: ReadonlyArray
     }
     const h = new Set(hidden);
     return events.filter((ev) => !(ev.category && h.has(ev.category)));
+}
+
+// --- calendars (data.calendars, state.hiddenCalendars) ---------------------
+
+/** One entry of data.calendars, as the component reads it. */
+export interface CalendarDef {
+    id: string;
+    name: string;
+    color: string;      // '' = none: the event's category colour applies
+    visible: boolean;   // false = left out of the view: no list item, no events, not offered
+    editable: boolean;  // false = read-only: no drag, resize, edit, delete or create
+}
+
+/** The calendar an event names, or undefined when it names none or one not listed. */
+export function calendarOf(calendars: ReadonlyArray<CalendarDef>, ev: { calendarId?: string }): CalendarDef | undefined {
+    return ev.calendarId ? calendars.find((c) => c.id === ev.calendarId) : undefined;
+}
+
+/** Whether the calendars let the user change an event (config.editable still has
+ *  to allow it too). With no calendars configured, every event may be changed, as
+ *  before calendars existed. Otherwise only an event on a listed, editable calendar:
+ *  one naming an unlisted calendar, or none, is view-only (fail closed). */
+export function calendarAllowsEdit(calendars: ReadonlyArray<CalendarDef>, ev: { calendarId?: string }): boolean {
+    if (calendars.length === 0) {
+        return true;
+    }
+    const cal = calendarOf(calendars, ev);
+    return !!cal && cal.editable;
+}
+
+/** The calendars a new or edited event may go to: listed as visible and editable. */
+export function writableCalendars(calendars: ReadonlyArray<CalendarDef>): CalendarDef[] {
+    return calendars.filter((c) => c.visible && c.editable);
+}
+
+/** Whether creating is possible at all: always without calendars; with them, only
+ *  while at least one calendar is writable. */
+export function canCreateEvents(calendars: ReadonlyArray<CalendarDef>): boolean {
+    return calendars.length === 0 || writableCalendars(calendars).length > 0;
+}
+
+/** The calendar the editor picks for a new event: the first writable one the user
+ *  hasn't hidden, else the first writable one, else '' (no calendars). */
+export function defaultCalendarId(calendars: ReadonlyArray<CalendarDef>, hidden: ReadonlyArray<string>): string {
+    const writable = writableCalendars(calendars);
+    const shown = writable.find((c) => hidden.indexOf(c.id) < 0);
+    return shown ? shown.id : writable.length ? writable[0].id : '';
+}
+
+/** The calendars listed in the legend: all but those with visible: false. */
+export function listedCalendars(calendars: ReadonlyArray<CalendarDef>): CalendarDef[] {
+    return calendars.filter((c) => c.visible);
+}
+
+/** Drop the events of hidden calendars: those in `hidden` (state.hiddenCalendars,
+ *  the list's toggles) and those listed with visible: false. An event with no
+ *  calendar, or one that isn't listed, stays (it is drawn view-only). */
+export function filterHiddenCalendars<T extends { calendarId?: string }>(
+    events: T[], calendars: ReadonlyArray<CalendarDef>, hidden: ReadonlyArray<string>
+): T[] {
+    const h = new Set(hidden || []);
+    calendars.forEach((c) => {
+        if (!c.visible) {
+            h.add(c.id);
+        }
+    });
+    if (h.size === 0) {
+        return events;
+    }
+    return events.filter((ev) => !(ev.calendarId && h.has(ev.calendarId)));
+}
+
+/** An event's drawn copy carries its calendar's colour as a tag the styling
+ *  helpers read under an event's own colour. Only the drawn copy: payloads build
+ *  their fields one by one, so the tag is never written back. */
+export function withCalendarColor<T extends CalEvent>(ev: T, calendars: ReadonlyArray<CalendarDef>): T {
+    const cal = calendarOf(calendars, ev);
+    return cal && cal.color ? { ...ev, __calendarColor: cal.color } : ev;
 }
 
 // --- search filter (state.filter, two-way) ------------------------------------

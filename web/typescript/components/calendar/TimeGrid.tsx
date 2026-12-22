@@ -18,7 +18,7 @@ interface TimeGridProps {
     events: CalEvent[];
     locale: string;
     view: CalView;
-    editable: boolean;
+    canEdit: (ev: CalEvent) => boolean;   // config.editable and the event's calendar: drag and resize handles
     dayStartHour: number;
     dayEndHour: number;
     slotMinutes: number;  // grid resolution (divisor of 60); drives gridlines + row height
@@ -45,7 +45,7 @@ interface TimeGridProps {
 
 export function TimeGrid(props: TimeGridProps): React.ReactElement {
     const {
-        cols, events, locale, view, editable, dayStartHour, dayEndHour, slotMinutes, shifts, workHours, workDays, nowMinutes, preview, categories,
+        cols, events, locale, view, canEdit, dayStartHour, dayEndHour, slotMinutes, shifts, workHours, workDays, nowMinutes, preview, categories,
         labels, scrollRef, enterClass, hoverProps, onEventClick, onStartCreate, onStartMove, onStartResize, onScroll,
         opensEditor, dayStopIso, onDayStop, onColumnKey
     } = props;
@@ -196,6 +196,7 @@ export function TimeGrid(props: TimeGridProps): React.ReactElement {
                                 }
                                 const top = ((it.startMin - winStart) / 60) * hourPx;
                                 const height = ((it.endMin - it.startMin) / 60) * hourPx;
+                                const editable = canEdit(ev);
                                 const movable = editable && !it.continuesUp && !it.continuesDown;
                                 const cls = ['mustry-cal-tg-event'];
                                 if (movable) { cls.push('mustry-cal-tg-event--draggable'); }

@@ -5,8 +5,11 @@ import {
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
-    isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent
+    isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent,
+    CalendarDef, calendarAllowsEdit, writableCalendars, canCreateEvents, defaultCalendarId, listedCalendars,
+    filterHiddenCalendars, withCalendarColor
 } from '../calendar/calendarLogic';
+import { resolveColor } from '../../shared/eventColor';
 import { expandEvents } from '../../shared/recurrence';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -1091,5 +1094,80 @@ describe('workdayStart / workdayEnd schema patterns (#271)', () => {
             expect([v, endRe.test(v)]).toEqual([v, v.trim() === '' || parseWorkHours('00:00', v) !== null]);
         }
         expect(endRe.test('00:00')).toBe(true);   // a valid time; only the pair 00:00 to 00:00 is empty
+    });
+});
+
+describe('calendars (data.calendars, #272)', () => {
+    const cal = (id: string, o: Partial<CalendarDef> = {}): CalendarDef =>
+        ({ id, name: id, color: '', visible: true, editable: true, ...o });
+    const prod = cal('prod', { color: '#2e86c1' });
+    const hol = cal('hol', { color: '#27ae60', editable: false });
+    const shifts = cal('shifts', { visible: false });
+    const cals = [prod, hol, shifts];
+    const ev = (id: string, calendarId?: string, o: Partial<CalEvent> = {}): CalEvent =>
+        ({ id, title: id, start: '2026-06-17T09:00:00', end: '2026-06-17T10:00:00', ...(calendarId ? { calendarId } : {}), ...o });
+
+    it('without calendars every event may be changed, with or without a calendarId', () => {
+        expect(calendarAllowsEdit([], ev('a'))).toBe(true);
+        expect(calendarAllowsEdit([], ev('a', 'anything'))).toBe(true);
+    });
+
+    it('with calendars only an event on a listed, editable calendar may be changed (fail closed)', () => {
+        expect(calendarAllowsEdit(cals, ev('a', 'prod'))).toBe(true);
+        expect(calendarAllowsEdit(cals, ev('a', 'hol'))).toBe(false);       // read-only
+        expect(calendarAllowsEdit(cals, ev('a', 'ghost'))).toBe(false);     // not listed
+        expect(calendarAllowsEdit(cals, ev('a'))).toBe(false);              // no calendar
+    });
+
+    it('offers only visible, editable calendars, and creating stops when there are none', () => {
+        expect(writableCalendars(cals).map((c) => c.id)).toEqual(['prod']);
+        expect(canCreateEvents(cals)).toBe(true);
+        expect(canCreateEvents([hol, cal('x', { editable: false })])).toBe(false);
+        expect(canCreateEvents([shifts])).toBe(false);   // writable but not in this view
+        expect(canCreateEvents([])).toBe(true);
+    });
+
+    it('a new event goes to the first writable calendar the user has not hidden', () => {
+        const two = [hol, cal('a'), cal('b')];
+        expect(defaultCalendarId(two, [])).toBe('a');
+        expect(defaultCalendarId(two, ['a'])).toBe('b');
+        expect(defaultCalendarId(two, ['a', 'b'])).toBe('a');   // all hidden: still a writable one
+        expect(defaultCalendarId([hol], [])).toBe('');
+        expect(defaultCalendarId([], [])).toBe('');
+    });
+
+    it('the legend lists every calendar except visible: false', () => {
+        expect(listedCalendars(cals).map((c) => c.id)).toEqual(['prod', 'hol']);
+    });
+
+    it('hides the events of toggled-off and visible: false calendars, never those on no or an unlisted calendar', () => {
+        const evs = [ev('1', 'prod'), ev('2', 'hol'), ev('3', 'shifts'), ev('4', 'ghost'), ev('5')];
+        expect(filterHiddenCalendars(evs, cals, []).map((e) => e.id)).toEqual(['1', '2', '4', '5']);
+        expect(filterHiddenCalendars(evs, cals, ['hol']).map((e) => e.id)).toEqual(['1', '4', '5']);
+        expect(filterHiddenCalendars(evs, [], [])).toBe(evs);   // nothing hidden -> untouched
+        // A recurring series hides with its calendar, so none of its occurrences is drawn.
+        const series = ev('s', 'hol', { rrule: { freq: 'daily' } });
+        const shown = filterHiddenCalendars([series], cals, ['hol']);
+        expect(expandEvents(shown, new Date(2026, 5, 15), new Date(2026, 5, 22))).toEqual([]);
+    });
+
+    it('colour: the event\'s own colour, then its calendar\'s, then its category\'s', () => {
+        const categories = [{ id: 'maint', label: 'Maintenance', color: '#c0392b' }];
+        const drawn = (e: CalEvent) => resolveColor(categories, withCalendarColor(e, cals));
+        expect(drawn(ev('a', 'prod', { category: 'maint', color: '#000000' }))).toBe('#000000');
+        expect(drawn(ev('a', 'prod', { category: 'maint' }))).toBe('#2e86c1');
+        expect(drawn(ev('a', 'shifts', { category: 'maint' }))).toBe('#c0392b');   // calendar without a colour
+        expect(drawn(ev('a', 'ghost', { category: 'maint' }))).toBe('#c0392b');
+        expect(drawn(ev('a', 'prod'))).toBe('#2e86c1');
+    });
+
+    it('tags only the drawn copy, never the bound event', () => {
+        const bound = ev('a', 'prod');
+        const drawn = withCalendarColor(bound, cals);
+        expect(drawn.__calendarColor).toBe('#2e86c1');
+        expect(bound).not.toHaveProperty('__calendarColor');
+        expect(drawn.color).toBeUndefined();
+        const plain = ev('b', 'ghost');
+        expect(withCalendarColor(plain, cals)).toBe(plain);
     });
 });

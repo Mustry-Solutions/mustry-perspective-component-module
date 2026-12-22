@@ -13,11 +13,15 @@ export function categoryColor(categories: Category[], id?: string): string | und
     return cat ? cat.color : undefined;
 }
 
-/** Effective colour: explicit `color` > category colour > neutral grey (if categories
- *  are in use) > undefined (no categories at all → CSS falls back to the theme accent). */
+/** Effective colour: explicit `color` > the event's calendar colour (calendar only) >
+ *  category colour > neutral grey (if categories are in use) > undefined (no
+ *  categories at all → CSS falls back to the theme accent). */
 export function resolveColor(categories: Category[], ev: Styleable): string | undefined {
     if (ev.color) {
         return ev.color;
+    }
+    if (ev.__calendarColor) {
+        return ev.__calendarColor;
     }
     const c = categoryColor(categories, ev.category);
     if (c) {

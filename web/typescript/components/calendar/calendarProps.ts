@@ -3,7 +3,7 @@
 import { PropReader } from '../../shared/propReader';
 import { knownTimeZone, toWeekStart } from '../../shared/dateUtils';
 import { CalendarProps, CalLabels, CalView, Category } from './calendarTypes';
-import { CalEvent, parseWorkDays, parseWorkHours } from './calendarLogic';
+import { CalendarDef, CalEvent, parseWorkDays, parseWorkHours } from './calendarLogic';
 import { calendarLabelBase, EN_CALENDAR_LABELS } from '../../shared/labelPacks';
 import { parseShifts } from '../../shared/shifts';
 
@@ -35,6 +35,32 @@ function readBusy(v: unknown): boolean | undefined {
     return !(v === false || v === 0 || v === '0' || String(v).toLowerCase() === 'false');
 }
 
+/** A calendar's visible / editable flag: unset reads true, and only an explicit
+ *  false (or a DB's 0 / 'false') turns it off, as `busy` reads free. */
+function readOnFlag(v: unknown): boolean {
+    return readBusy(v) !== false;
+}
+
+/** data.calendars: entries without an id are dropped, and a repeated id keeps
+ *  its first entry, so one id never has two answers to "may I edit this?". */
+export function parseCalendars(raw: ReadonlyArray<unknown> | null | undefined): CalendarDef[] {
+    const out: CalendarDef[] = [];
+    (raw || []).forEach((c: any) => {
+        const id = String((c && c.id) ?? '');
+        if (!id || out.some((d) => d.id === id)) {
+            return;
+        }
+        out.push({
+            id,
+            name: String((c && (c.name ?? c.id)) ?? ''),
+            color: String((c && c.color) || ''),
+            visible: readOnFlag(c && c.visible),
+            editable: readOnFlag(c && c.editable)
+        });
+    });
+    return out;
+}
+
 function mapEvent(e: any): CalEvent {
     return {
         id: String((e && e.id) || ''),
@@ -44,6 +70,7 @@ function mapEvent(e: any): CalEvent {
         allDay: !!(e && e.allDay),
         color: e && e.color ? String(e.color) : undefined,
         category: e && e.category ? String(e.category) : undefined,
+        calendarId: e && e.calendarId ? String(e.calendarId) : undefined,
         status: e && e.status ? String(e.status) : undefined,
         description: e && e.description ? String(e.description) : undefined,
         display: e && e.display ? String(e.display) : undefined,
@@ -100,6 +127,10 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         hiddenCategories: (tree.readArray('state.hiddenCategories', []) || [])
             .map((id: any) => String(id ?? ''))
             .filter((id: string) => id),
+        hiddenCalendars: (tree.readArray('state.hiddenCalendars', []) || [])
+            .map((id: any) => String(id ?? ''))
+            .filter((id: string) => id),
+        calendars: parseCalendars(tree.readArray('data.calendars', [])),
         labels: mapLabels(tree, locale),
         events: (tree.readArray('data.events', []) || []).map(mapEvent),
         recurringEvents: (tree.readArray('data.recurringEvents', []) || []).map(mapEvent)

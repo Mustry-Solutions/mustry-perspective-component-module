@@ -6,12 +6,13 @@ import { gapHintVars, intlFormat } from '../../shared/dateUtils';
 import { fillLabel } from '../../shared/labels/common';
 import { CalLabels, Category, Editor } from './calendarTypes';
 import { BaseEventLookup, editorGapWall, editorProblem } from './calendarEditorLogic';
-import { safeEventUrl } from './calendarLogic';
+import { CalendarDef, safeEventUrl } from './calendarLogic';
 import { UNCATEGORIZED_COLOR } from '../../shared/eventStyle';
 
 interface EventEditorProps {
     editor: Editor;
     categories: Category[];
+    calendars: CalendarDef[];   // the writable calendars an event may be saved to ([] = no calendar field)
     timezone: string;   // display zone; shown as a hint since datetime-local is browser-local
     baseEventById: BaseEventLookup;   // a whole-series edit is checked on the series' own date
     locale: string;     // for the weekly weekday initials
@@ -24,7 +25,7 @@ interface EventEditorProps {
 }
 
 export function EventEditor(props: EventEditorProps): React.ReactElement {
-    const { editor: ed, categories, timezone, baseEventById, locale, labels, onUpdate, onToggleAllDay, onCancel, onSave, onDelete } = props;
+    const { editor: ed, categories, calendars, timezone, baseEventById, locale, labels, onUpdate, onToggleAllDay, onCancel, onSave, onDelete } = props;
     const dtType = ed.allDay ? 'date' : 'datetime-local';
     const isEdit = ed.id !== null;
     const problem = editorProblem(ed, timezone, baseEventById);   // non-null blocks Save
@@ -32,6 +33,7 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
     const selCat = (categories || []).find((c) => c.id === ed.category);
     const catColor = (selCat && selCat.color) || UNCATEGORIZED_COLOR;
     const link = safeEventUrl(ed.url);
+    const selCal = calendars.find((c) => c.id === ed.calendarId);
 
     // Recurrence UI state. Editing one occurrence of a series shows an apply-to choice;
     // the repeat rule is only editable when acting on the whole series (or a non-series event).
@@ -171,6 +173,25 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
                             </label>
                         </div>
                     </div>
+                )}
+                {calendars.length > 0 && (
+                    // Only writable calendars: a read-only one is never offered, and
+                    // there is no "none" (an event on no calendar would be view-only).
+                    <label className="mustry-cal-editor-field">
+                        <span>{labels.calendar}</span>
+                        <div className="mustry-cal-editor-catrow">
+                            <span className="mustry-cal-editor-cat-dot" style={{ background: (selCal && selCal.color) || UNCATEGORIZED_COLOR }} />
+                            <select
+                                className="mustry-cal-editor-select mustry-cal-editor-calendar"
+                                value={ed.calendarId}
+                                onChange={(e) => onUpdate({ calendarId: e.target.value })}
+                            >
+                                {calendars.map((c) => (
+                                    <option key={c.id} value={c.id}>{c.name}</option>
+                                ))}
+                            </select>
+                        </div>
+                    </label>
                 )}
                 {(categories || []).length > 0 && (
                     <label className="mustry-cal-editor-field">

@@ -14,4 +14,7 @@ export interface Styleable {
     color?: string;      // explicit colour override
     category?: string;   // category id (supplies colour/icon unless color overrides)
     status?: string;     // 'tentative' | 'cancelled' | 'done' — anything else = normal
+    // The calendar's colour (data.calendars), set by the calendar component on the
+    // copies it draws and never on bound data, so no payload can carry it back.
+    __calendarColor?: string;
 }
