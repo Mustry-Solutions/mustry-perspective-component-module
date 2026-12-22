@@ -4,7 +4,8 @@ import {
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
-    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap, CalEvent
+    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
+    isoWeek, displayWeekNumber, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -847,5 +848,84 @@ describe('intersectBox / boxesOverlap (#270)', () => {
     it('overlap needs shared area: touching edges do not count', () => {
         expect(boxesOverlap(box(0, 0, 10, 10), box(5, 5, 15, 15))).toBe(true);
         expect(boxesOverlap(box(0, 0, 10, 10), box(10, 0, 20, 10))).toBe(false);
+    });
+});
+
+describe('isoWeek (#271)', () => {
+    const wk = (y: number, m: number, d: number): number => isoWeek(new Date(y, m - 1, d));
+
+    it('numbers an ordinary mid-year week', () => {
+        expect(wk(2026, 6, 15)).toBe(25);   // Monday
+        expect(wk(2026, 6, 17)).toBe(25);
+        expect(wk(2026, 6, 21)).toBe(25);   // Sunday ends the ISO week
+        expect(wk(2026, 6, 22)).toBe(26);
+    });
+
+    it('gives a 53-week year its week 53, across New Year (2026 starts on a Thursday)', () => {
+        expect(wk(2026, 1, 1)).toBe(1);
+        expect(wk(2025, 12, 29)).toBe(1);    // the Monday before belongs to 2026-W01
+        expect(wk(2026, 12, 27)).toBe(52);
+        expect(wk(2026, 12, 28)).toBe(53);
+        expect(wk(2026, 12, 31)).toBe(53);
+        expect(wk(2027, 1, 3)).toBe(53);     // Sunday: still 2026-W53
+        expect(wk(2027, 1, 4)).toBe(1);
+    });
+
+    it('handles the leap 53-week year 2020 and the 2032 one', () => {
+        expect(wk(2020, 12, 31)).toBe(53);
+        expect(wk(2021, 1, 1)).toBe(53);
+        expect(wk(2021, 1, 3)).toBe(53);
+        expect(wk(2021, 1, 4)).toBe(1);
+        expect(wk(2032, 12, 31)).toBe(53);
+    });
+
+    it('ends a 52-week year on week 52 and lets early January days belong to it', () => {
+        expect(wk(2027, 12, 31)).toBe(52);
+        expect(wk(2028, 1, 2)).toBe(52);     // Sunday 2 Jan 2028 is 2027-W52
+        expect(wk(2028, 1, 3)).toBe(1);
+        expect(wk(2023, 1, 1)).toBe(52);     // Sunday 1 Jan 2023 is 2022-W52
+        expect(wk(2023, 1, 2)).toBe(1);
+    });
+
+    it('puts late December days in week 1 of the next year', () => {
+        expect(wk(2024, 12, 29)).toBe(52);   // Sunday
+        expect(wk(2024, 12, 30)).toBe(1);    // Monday 30 Dec 2024 is 2025-W01
+        expect(wk(2024, 12, 31)).toBe(1);
+        expect(wk(2019, 12, 30)).toBe(1);
+    });
+});
+
+describe('displayWeekNumber (#271)', () => {
+    const at = (y: number, m: number, d: number): Date => new Date(y, m - 1, d);
+
+    it('is plain ISO for a Monday start, whichever day of the week is asked', () => {
+        for (let d = 15; d <= 21; d++) {
+            expect(displayWeekNumber(at(2026, 6, d), 1)).toBe(25);
+        }
+    });
+
+    it('gives a Sunday-start week the ISO week of its Monday to Saturday, not of its Sunday', () => {
+        // Sun 14 Jun 2026 is in ISO week 24, Mon 15 to Sat 20 in week 25.
+        expect(isoWeek(at(2026, 6, 14))).toBe(24);
+        expect(displayWeekNumber(at(2026, 6, 14), 0)).toBe(25);
+        expect(displayWeekNumber(at(2026, 6, 20), 0)).toBe(25);
+    });
+
+    it('takes the ISO week holding most of the days for other week starts', () => {
+        // Sat 13 to Fri 19 Jun 2026: two days in week 24, five in week 25.
+        expect(displayWeekNumber(at(2026, 6, 13), 6)).toBe(25);
+        // Thu 11 to Wed 17 Jun 2026: four days in week 24, three in week 25.
+        expect(displayWeekNumber(at(2026, 6, 11), 4)).toBe(24);
+        expect(displayWeekNumber(at(2026, 6, 17), 4)).toBe(24);
+    });
+
+    it('crosses New Year with a Sunday start', () => {
+        // Sun 27 Dec 2026 (W52) to Sat 2 Jan 2027 (W53): six days in W53.
+        expect(displayWeekNumber(at(2026, 12, 27), 0)).toBe(53);
+        expect(displayWeekNumber(at(2027, 1, 2), 0)).toBe(53);
+        // Sun 3 Jan 2027 (W53) to Sat 9 Jan (W1).
+        expect(displayWeekNumber(at(2027, 1, 3), 0)).toBe(1);
+        // Sun 29 Dec 2024 (W52) to Sat 4 Jan 2025 (2025-W01).
+        expect(displayWeekNumber(at(2024, 12, 29), 0)).toBe(1);
     });
 });

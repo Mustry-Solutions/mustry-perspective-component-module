@@ -11,6 +11,7 @@ interface MonthViewProps {
     events: CalEvent[];
     locale: string;
     monthCap: number;
+    weekNumbers: number[] | null;   // ISO week number per row (config.showWeekNumbers); null = no gutter
     categories: Category[];
     labels: CalLabels;
     weeksRef: React.RefObject<HTMLDivElement>;
@@ -30,7 +31,7 @@ interface MonthViewProps {
 
 export function MonthView(props: MonthViewProps): React.ReactElement {
     const {
-        grid, events, locale, monthCap, categories, labels, weeksRef, editable, opensEditor, dragEventId, dropDayIso, dayStopIso,
+        grid, events, locale, monthCap, weekNumbers, categories, labels, weeksRef, editable, opensEditor, dragEventId, dropDayIso, dayStopIso,
         enterClass, hoverProps, onDayClick, onDayStop, openDayPop, onEventClick, onStartMove
     } = props;
     const wdFmt = intlFormat(locale, { weekday: 'short' });
@@ -60,7 +61,7 @@ export function MonthView(props: MonthViewProps): React.ReactElement {
     };
 
     return (
-        <div className="mustry-cal-body mustry-cal-anim-view" key="month" style={{ ['--cal-cols' as keyof React.CSSProperties]: grid.weeks[0].length } as React.CSSProperties}>
+        <div className={`mustry-cal-body mustry-cal-anim-view${weekNumbers ? ' mustry-cal-body--weeknums' : ''}`} key="month" style={{ ['--cal-cols' as keyof React.CSSProperties]: grid.weeks[0].length } as React.CSSProperties}>
             <div className="mustry-cal-weekdays">
                 {grid.weeks[0].map((c) => <div className="mustry-cal-weekday" key={c.iso}>{wdFmt.format(c.date)}</div>)}
             </div>
@@ -73,6 +74,11 @@ export function MonthView(props: MonthViewProps): React.ReactElement {
                     const moreRow = Math.max(1, monthCap);   // reserved "+N more" row (1-based)
                     return (
                         <div className="mustry-cal-week" key={wi}>
+                            {weekNumbers && (
+                                <div className="mustry-cal-weeknum-cell" title={labels.weekNumber.replace('{n}', String(weekNumbers[wi]))}>
+                                    {weekNumbers[wi]}
+                                </div>
+                            )}
                             {week.map(dayCell)}
                             <div className="mustry-cal-week-bars">
                                 {visible.map((seg, i) => (

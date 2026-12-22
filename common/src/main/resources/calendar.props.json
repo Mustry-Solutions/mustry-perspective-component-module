@@ -18,6 +18,7 @@
         "locale": "",
         "timezone": "",
         "showWeekends": true,
+        "showWeekNumbers": false,
         "dayStartHour": 0,
         "dayEndHour": 24,
         "slotMinutes": 60,
@@ -94,6 +95,11 @@
           "type": "boolean",
           "default": true,
           "description": "When false, Saturday and Sunday columns are hidden."
+        },
+        "showWeekNumbers": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show ISO 8601 week numbers: in the toolbar title of the week and day views and down the left of the month view. Always ISO numbering (weeks start on Monday, week 1 holds the first Thursday), whatever weekStart is. A week that starts on another day spans two ISO weeks and shows the one holding most of its days (for a Sunday start, the week of its Monday)."
         },
         "dayStartHour": {
           "type": "number",
@@ -425,6 +431,10 @@
             "free": {
               "type": "string",
               "description": "Hover popover: note shown on an event with busy = false."
+            },
+            "weekNumber": {
+              "type": "string",
+              "description": "ISO week number in the week/day toolbar title and the tooltip of the month view week numbers; {n} = the number."
             },
             "save": {
               "type": "string",

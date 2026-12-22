@@ -27,6 +27,10 @@ deliberate decision, never an accident.
   on create), so a write-back script can keep an audit trail or check its stored
   row before writing. For a recurring series it is the series ("All events") or
   the occurrence as shown ("This event") (#270).
+- Calendar: `config.showWeekNumbers` shows ISO 8601 week numbers after the week
+  and day view title and down the left of the month view. A week that starts on
+  another day than Monday shows the ISO week holding most of its days. New label
+  `weekNumber` (#271).
 
 ### Changed
 - The component reference moved out of the README into one page per component

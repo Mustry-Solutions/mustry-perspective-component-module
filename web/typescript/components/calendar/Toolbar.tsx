@@ -7,6 +7,7 @@ const VIEWS: CalView[] = ['month', 'week', 'day', 'list'];
 
 interface ToolbarProps {
     title: string;
+    weekLabel: string;    // ISO week number shown after the title ('' = hidden)
     view: CalView;
     showMiniNav: boolean;
     miniOpen: boolean;
@@ -28,7 +29,7 @@ interface ToolbarProps {
 
 export function Toolbar(props: ToolbarProps): React.ReactElement {
     const {
-        title, view, showMiniNav, miniOpen, showExport, showExportIcs, emptyLabel, emptyHint, followNow, labels,
+        title, weekLabel, view, showMiniNav, miniOpen, showExport, showExportIcs, emptyLabel, emptyHint, followNow, labels,
         onToggleMini, onSetView, onExport, onExportIcs, onToggleFollow, onPrev, onToday, onNext
     } = props;
     return (
@@ -42,10 +43,14 @@ export function Toolbar(props: ToolbarProps): React.ReactElement {
                     aria-expanded={miniOpen}
                 >
                     {title}
+                    {weekLabel && <span className="mustry-cal-weeknum">{weekLabel}</span>}
                     <span className="mustry-cal-title-caret" aria-hidden="true">▾</span>
                 </button>
             ) : (
-                <div className="mustry-cal-title">{title}</div>
+                <div className="mustry-cal-title">
+                    {title}
+                    {weekLabel && <span className="mustry-cal-weeknum">{weekLabel}</span>}
+                </div>
             )}
             {emptyLabel && <span className="mustry-cal-empty-badge" title={emptyHint || emptyLabel}>{emptyLabel}</span>}
             <div className="mustry-cal-views">

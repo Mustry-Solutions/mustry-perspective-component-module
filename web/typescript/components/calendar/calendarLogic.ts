@@ -413,6 +413,27 @@ export function weekDays(
     return cols;
 }
 
+// --- ISO 8601 week numbers (config.showWeekNumbers) ----------------------------
+
+/** ISO 8601 week number (1-53) of a calendar date: weeks run Monday to Sunday and
+ *  week 1 is the one holding the year's first Thursday. Counted on the date's
+ *  wall fields in UTC, so a DST change inside the year can't skew the day count. */
+export function isoWeek(date: Date): number {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dow = d.getUTCDay() || 7;            // Monday = 1 .. Sunday = 7
+    d.setUTCDate(d.getUTCDate() + 4 - dow);    // the Thursday of the same ISO week
+    const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
+    return Math.floor((d.getTime() - jan1) / 86400000 / 7) + 1;
+}
+
+/** The ISO week number shown for the displayed week that holds `day`, whatever
+ *  `firstDay` (config.weekStart) is. A week that doesn't start on Monday spans two
+ *  ISO weeks; it shows the one holding most of its days, which is always the ISO
+ *  week of its fourth day (for a Monday start, the Thursday: plain ISO). */
+export function displayWeekNumber(day: Date, firstDay: number): number {
+    return isoWeek(addDays(startOfWeek(day, firstDay), 3));
+}
+
 /** Format minutes-from-midnight as zero-padded "HH:mm". */
 export function hhmm(min: number): string {
     const h = Math.floor(min / 60);

@@ -38,6 +38,8 @@ import {
     toggleHiddenCategory,
     filterHiddenCategories,
     visibleRangeMs,
+    isoWeek,
+    displayWeekNumber,
     safeEventUrl,
     intersectBox,
     Box,
@@ -832,6 +834,16 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return `${dm.format(a)} – ${dmy.format(b)}`;
     }
 
+    /** The ISO week shown after the title in week/day view ('' = off or month/list). */
+    private weekLabel(): string {
+        const p = this.props.props;
+        if (!p.showWeekNumbers || p.view === 'month' || p.view === 'list') {
+            return '';
+        }
+        const n = p.view === 'day' ? isoWeek(this.state.cursor) : displayWeekNumber(this.state.cursor, this.firstDay());
+        return p.labels.weekNumber.replace('{n}', String(n));
+    }
+
     private renderList(): React.ReactNode {
         return (
             <ListView
@@ -872,6 +884,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return (
             <Toolbar
                 title={this.title()}
+                weekLabel={this.weekLabel()}
                 view={this.props.props.view}
                 showMiniNav={this.props.props.showMiniNav}
                 miniOpen={!!this.state.mini}
@@ -897,12 +910,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     private renderMonth(): React.ReactNode {
         const p = this.state.preview;
         const monthDrag = p && p.surface === 'month' ? p : null;
+        const grid = this.monthGrid();
         return (
             <MonthView
-                grid={this.monthGrid()}
+                grid={grid}
                 events={this.visibleEvents()}
                 locale={this.props.props.locale}
                 monthCap={this.state.monthCap}
+                weekNumbers={this.props.props.showWeekNumbers
+                    ? grid.weeks.map((week) => displayWeekNumber(week[0].date, this.firstDay())) : null}
                 categories={this.props.props.categories}
                 labels={this.props.props.labels}
                 weeksRef={this.weeksRef}
