@@ -636,6 +636,19 @@ describe('onChange previous (#270)', () => {
             expect(spec.previous).toEqual(occBefore);
         });
 
+        it('"All events" on a series stored in a DST gap reports its stored time, as event does (#297)', () => {
+            const BX = 'Europe/Brussels';
+            const gap: CalEvent = {
+                id: 'g', title: 'Gap', start: '2027-03-28T02:30:00', end: '2027-03-28T03:30:00', rrule: { freq: 'daily' }
+            };
+            const e = editorForEvent(
+                occOf('g', '2027-03-29', { title: 'Gap', start: '2027-03-29T02:30:00', end: '2027-03-29T03:30:00' }), () => gap
+            );
+            const spec = editorSaveSpec({ ...e, scope: 'series', title: 'Renamed' }, BX, () => gap);
+            expect(spec.event).toMatchObject({ start: '2027-03-28T02:30:00', end: '2027-03-28T03:30:00+02:00' });
+            expect(spec.previous).toMatchObject({ title: 'Gap', start: '2027-03-28T02:30:00', end: '2027-03-28T03:30:00+02:00' });
+        });
+
         it('deleting "This event" or "All events" reports what is removed', () => {
             const e = editorForEvent(occ, lookup);
             expect(editorDeleteSpec(e, TZ, lookup)!.previous).toEqual(occBefore);

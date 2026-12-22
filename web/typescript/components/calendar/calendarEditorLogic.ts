@@ -317,9 +317,19 @@ function zonedEvent(ev: CalEvent, timezone: string): CalEvent {
 }
 
 /** An event as onChange's `previous` reports it: the fields a gesture's `event`
- *  carries, with times in the same form, plus the rule of a series. */
+ *  carries, with times in the same form, plus the rule of a series. A time a
+ *  DST gap skips stays as written, as a whole-series save keeps it (#297):
+ *  resolving it would report a time the event never had. */
 export function eventSnapshot(ev: CalEvent, timezone: string): object {
-    return { ...changedEvent(ev, {}, timezone), ...(ev.rrule ? { rrule: ev.rrule } : {}) };
+    const allDay = !!ev.allDay;
+    const wall = (v: string | undefined): string =>
+        (v && !allDay && wallInGap(v, timezone) ? v : emitWall(v ?? '', allDay, timezone));
+    return {
+        ...changedEvent(ev, {}, timezone),
+        start: wall(ev.start),
+        end: wall(ev.end),
+        ...(ev.rrule ? { rrule: ev.rrule } : {})
+    };
 }
 
 /** A complete event object (incl. category/notes, raw colour) with start/end overrides applied — for onChange. */
