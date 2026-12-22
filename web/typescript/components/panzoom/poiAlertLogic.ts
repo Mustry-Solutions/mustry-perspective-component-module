@@ -137,11 +137,13 @@ export interface PzAlertLabels {
  *  its name alone, as before priorities existed. */
 export function edgeMarkLabel(mark: Pick<PzEdgeMark, 'poi' | 'count'>, labels: PzAlertLabels): string {
     let text = mark.count > 1
-        ? labels.poiGroup.replace('{n}', String(mark.count)).replace('{name}', mark.poi.name)
+        // function replacements: a name with $' or $& must not be read as a pattern
+        ? labels.poiGroup.replace('{n}', String(mark.count)).replace('{name}', () => mark.poi.name)
         : mark.poi.name;
     const pr = mark.poi.priority;
     if (pr >= 0 && pr < PRIORITIES.length) {
-        text = labels.poiPriority.replace('{name}', text).replace('{priority}', labels[PRIORITIES[pr]]);
+        const name = text;
+        text = labels.poiPriority.replace('{name}', () => name).replace('{priority}', () => labels[PRIORITIES[pr]]);
     }
     return text;
 }

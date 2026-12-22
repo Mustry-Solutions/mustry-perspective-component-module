@@ -127,6 +127,10 @@ describe('edgeMarkLabel', () => {
         expect(edgeMarkLabel({ poi: poi('Pump 3', 0, 0), count: 2 }, EN_PZ_LABELS))
             .toBe('2 flagged, most urgent Pump 3');
     });
+    it('a name with $ patterns is taken literally', () => {
+        expect(edgeMarkLabel({ poi: poi("V$'1 $&", 0, 0, { priority: 4 }), count: 2 }, EN_PZ_LABELS))
+            .toBe("2 flagged, most urgent V$'1 $&, priority Critical");
+    });
     it('every locale pack has the templates and priority names', () => {
         for (const lang of ['fr', 'de', 'es', 'nl', 'it', 'pt']) {
             const L = pzLabelBase(lang);
