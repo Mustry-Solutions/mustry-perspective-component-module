@@ -4,7 +4,7 @@ import {
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
-    visibleRangeMs, monthTabStop, monthArrowTarget, CalEvent
+    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -763,5 +763,37 @@ describe('week/day column create buttons (#250)', () => {
         expect(colArrowTarget(cols, '2026-06-18', 'ArrowRight')).toBe('2026-06-18');
         expect(colArrowTarget(cols, '2026-06-16', 'ArrowDown')).toBeNull();
         expect(colArrowTarget(cols, '2026-06-16', 'Enter')).toBeNull();
+    });
+});
+
+describe('safeEventUrl (#270)', () => {
+    it('allows http and https, normalised', () => {
+        expect(safeEventUrl('https://teams.example.com/l/meetup-join/19%3a1')).toBe('https://teams.example.com/l/meetup-join/19%3a1');
+        expect(safeEventUrl('  HTTP://Example.COM/a b ')).toBe('http://example.com/a%20b');
+    });
+
+    it('refuses every other scheme, however it is spelled', () => {
+        for (const url of [
+            'javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)',
+            'data:text/html,<script>alert(1)</script>', 'vbscript:x', 'file:///C:/secret.txt',
+            'mailto:ops@example.com', 'msteams://join', 'ftp://example.com/x'
+        ]) {
+            expect(safeEventUrl(url)).toBeNull();
+        }
+    });
+
+    it('refuses relative and empty values', () => {
+        for (const url of ['/plant/line3', 'example.com', '//example.com/x', '', undefined]) {
+            expect(safeEventUrl(url)).toBeNull();
+        }
+    });
+});
+
+describe('busyClass (#270)', () => {
+    const ev = (busy?: boolean): CalEvent => ({ id: '1', title: 'T', start: '2026-06-17', busy });
+    it('fades only an event marked free', () => {
+        expect(busyClass(ev(false))).toBe(' mustry-cal-ev--free');
+        expect(busyClass(ev(true))).toBe('');
+        expect(busyClass(ev(undefined))).toBe('');
     });
 });

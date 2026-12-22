@@ -5,7 +5,7 @@
 // returned ChangeSpec and closes the editor.
 import { CalEvent, RRule } from './calendarLogic';
 import {
-    emitWall, firstGapWall, reanchorSeries, seriesShiftDays, SeriesWrite, seriesWrite, toEpochMs, wallInGap, writtenRangeProblem
+    emitWall, firstGapWall, instantToZonedIso, reanchorSeries, seriesShiftDays, SeriesWrite, seriesWrite, toEpochMs, wallInGap, writtenRangeProblem
 } from '../../shared/dateUtils';
 import { occurrenceOf, shiftRule } from '../../shared/recurrence';
 import { Editor } from './calendarTypes';
@@ -16,6 +16,7 @@ export { reanchorSeries };   // shared with the timeline; re-exported for caller
 export interface ChangeSpec {
     action: 'create' | 'edit' | 'delete' | 'move' | 'resize';
     event: object;
+    previous?: object;   // the event before the change (see eventSnapshot); unset on create
     extra?: { scope?: 'series' | 'occurrence'; seriesId?: string; occurrenceDate?: string | null };
 }
 
@@ -36,7 +37,10 @@ export function editorDefaults(): Pick<Editor,
 export function editorForCreate(startIso: string, endIso: string, allDay: boolean, defaultCategory: string): Editor {
     const start = allDay ? startIso.slice(0, 10) : startIso.slice(0, 16);
     const end = allDay ? (endIso || startIso).slice(0, 10) : endIso.slice(0, 16);
-    return { id: null, title: '', start, end, allDay, category: defaultCategory, description: '', ...editorDefaults() };
+    return {
+        id: null, title: '', start, end, allDay, category: defaultCategory, description: '', location: '', url: '',
+        ...editorDefaults()
+    };
 }
 
 /** An editor pre-filled from an existing event, to edit it in place. For a recurring
@@ -58,11 +62,15 @@ export function editorForEvent(ev: CalEvent, baseEventById: BaseEventLookup): Ed
         allDay,
         category: ev.category || '',
         description: ev.description || '',
+        location: ev.location || '',
+        url: ev.url || '',
         carry: {
             ...(ev.color ? { color: ev.color } : {}),
             ...(ev.status ? { status: ev.status } : {}),
-            ...(ev.display ? { display: ev.display } : {})
+            ...(ev.display ? { display: ev.display } : {}),
+            ...(ev.busy !== undefined ? { busy: ev.busy } : {})
         },
+        opened: ev,
         repeatFreq: rr ? rr.freq : '',
         repeatInterval: rr && rr.interval ? rr.interval : 1,
         repeatByweekday: rr && rr.byweekday ? rr.byweekday.slice() : [],
@@ -197,18 +205,20 @@ export function editorSaveSpec(
     // write-back never strips them from the row.
     const common = {
         title: ed.title || 'New event', allDay: ed.allDay, category: ed.category,
-        description: ed.description, ...(ed.carry || {})
+        description: ed.description, location: ed.location, url: ed.url.trim(), ...(ed.carry || {})
     };
 
     if (ed.seriesId && ed.scope === 'occurrence') {
+        const id = `${ed.seriesId}-x-${ed.occurrenceDate}`;
         return {
             action: 'edit',
             event: {
-                id: `${ed.seriesId}-x-${ed.occurrenceDate}`,
+                id,
                 ...common,
                 start: emitWall(norm(ed.start), ed.allDay, timezone),
                 end: emitWall(norm(ed.end), ed.allDay, timezone)
             },
+            ...previousOf(ed, timezone, baseEventById),
             extra: { scope: 'occurrence', seriesId: ed.seriesId, occurrenceDate: ed.occurrenceDate }
         };
     }
@@ -230,6 +240,7 @@ export function editorSaveSpec(
                 end: keep(w.end, base && base.end),
                 rrule: rr || null   // null = recurrence removed from the series
             },
+            ...previousOf(ed, timezone, baseEventById),
             extra: { scope: 'series', seriesId: ed.seriesId }
         };
     }
@@ -243,29 +254,72 @@ export function editorSaveSpec(
             start: emitWall(norm(ed.start), ed.allDay, timezone),
             end: emitWall(norm(ed.end), ed.allDay, timezone),
             rrule: rr || null
-        }
+        },
+        ...(isEdit ? previousOf(ed, timezone, baseEventById) : {})
     };
 }
 
 /** Decide what deleting from the editor should fire (null = nothing to delete). */
-export function editorDeleteSpec(ed: Editor): ChangeSpec | null {
+export function editorDeleteSpec(
+    ed: Editor, timezone = '', baseEventById: BaseEventLookup = () => undefined
+): ChangeSpec | null {
     if (ed.id === null) {
         return null;
     }
+    const previous = previousOf(ed, timezone, baseEventById);
     // One occurrence of a series -> EXDATE (and drop any override for that date).
     if (ed.seriesId && ed.scope === 'occurrence') {
         return {
             action: 'delete',
             event: { id: `${ed.seriesId}-x-${ed.occurrenceDate}` },
+            ...previous,
             extra: { scope: 'occurrence', seriesId: ed.seriesId, occurrenceDate: ed.occurrenceDate }
         };
     }
     // Whole series.
     if (ed.seriesId && ed.scope === 'series') {
-        return { action: 'delete', event: { id: ed.seriesId }, extra: { scope: 'series', seriesId: ed.seriesId } };
+        return {
+            action: 'delete', event: { id: ed.seriesId }, ...previous, extra: { scope: 'series', seriesId: ed.seriesId }
+        };
     }
     // Plain standalone delete.
-    return { action: 'delete', event: { id: ed.id, title: ed.title || '' } };
+    return { action: 'delete', event: { id: ed.id, title: ed.title || '' }, ...previous };
+}
+
+/**
+ * onChange's `previous` for an editor save or delete, as `{ previous }` ({} when
+ * there is nothing to report). It describes the same row `event` does, before
+ * the change: "All events" = the series as bound (with its rule); "This event" =
+ * the occurrence as it was shown, under the override id `event` carries; a
+ * standalone event = the event as it was opened. The editor's own fields are
+ * never used: they already hold the user's edits.
+ */
+function previousOf(ed: Editor, timezone: string, baseEventById: BaseEventLookup): { previous?: object } {
+    if (ed.seriesId && ed.scope === 'series') {
+        const base = baseEventById(ed.seriesId);
+        return base ? { previous: eventSnapshot(zonedEvent(base, timezone), timezone) } : {};
+    }
+    if (!ed.opened) {
+        return {};
+    }
+    const id = ed.seriesId ? `${ed.seriesId}-x-${ed.occurrenceDate}` : ed.opened.id;
+    return { previous: eventSnapshot({ ...ed.opened, id }, timezone) };
+}
+
+/** A bound (raw) event with its instants read as wall times in the zone, the
+ *  way the grid shows it; what eventSnapshot expects. */
+function zonedEvent(ev: CalEvent, timezone: string): CalEvent {
+    return {
+        ...ev,
+        start: instantToZonedIso(ev.start, timezone),
+        end: ev.end != null ? instantToZonedIso(ev.end, timezone) : undefined
+    };
+}
+
+/** An event as onChange's `previous` reports it: the fields a gesture's `event`
+ *  carries, with times in the same form, plus the rule of a series. */
+export function eventSnapshot(ev: CalEvent, timezone: string): object {
+    return { ...changedEvent(ev, {}, timezone), ...(ev.rrule ? { rrule: ev.rrule } : {}) };
 }
 
 /** A complete event object (incl. category/notes, raw colour) with start/end overrides applied — for onChange. */
@@ -282,7 +336,10 @@ function changedEvent(ev: CalEvent, over: { start?: string; end?: string }, time
         description: ev.description || '',
         // Untouched-by-gestures fields ride along so verbatim write-backs keep them.
         ...(ev.status ? { status: ev.status } : {}),
-        ...(ev.display ? { display: ev.display } : {})
+        ...(ev.display ? { display: ev.display } : {}),
+        ...(ev.location ? { location: ev.location } : {}),
+        ...(ev.url ? { url: ev.url } : {}),
+        ...(ev.busy !== undefined ? { busy: ev.busy } : {})
     };
 }
 
@@ -311,14 +368,18 @@ export function moveResizeSpec(
     over: { start?: string; end?: string },
     timezone: string
 ): ChangeSpec {
+    // `previous` is the same event before the drag: for an occurrence, as it was
+    // shown, under the override id the change creates.
     const occ = occurrenceOf(ev);
     if (occ) {
         const { seriesId, occurrenceDate } = occ;
+        const target = { ...ev, id: `${seriesId}-x-${occurrenceDate}` };
         return {
             action,
-            event: changedEvent({ ...ev, id: `${seriesId}-x-${occurrenceDate}` }, over, timezone),
+            event: changedEvent(target, over, timezone),
+            previous: eventSnapshot(target, timezone),
             extra: { scope: 'occurrence', seriesId, occurrenceDate }
         };
     }
-    return { action, event: changedEvent(ev, over, timezone) };
+    return { action, event: changedEvent(ev, over, timezone), previous: eventSnapshot(ev, timezone) };
 }

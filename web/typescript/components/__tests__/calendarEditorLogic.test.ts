@@ -12,7 +12,7 @@ const TZ = 'UTC';
 
 const ed = (o: Partial<Editor> = {}): Editor => ({
     id: null, title: 'Job', start: '2026-06-15T09:00', end: '2026-06-15T10:00', allDay: false,
-    category: '', description: '', ...editorDefaults(), ...o
+    category: '', description: '', location: '', url: '', ...editorDefaults(), ...o
 });
 
 const none = (): CalEvent | undefined => undefined;
@@ -534,5 +534,112 @@ describe('a series that starts in a DST gap (#297)', () => {
         const noEnd: CalEvent = { ...base, end: undefined };
         const e = { ...opened('2026-03-09'), scope: 'series' as const };
         expect(editorProblem(e, NY, () => noEnd)).toBe('gap');
+    });
+});
+
+describe('location, url and busy (#270)', () => {
+    const ev: CalEvent = {
+        id: 'e1', title: 'Review', start: '2026-06-15T09:00:00', end: '2026-06-15T10:00:00',
+        location: 'Line 3', url: 'https://teams.example.com/join/1', busy: false
+    };
+
+    it('the editor opens with them and save writes them back, busy carried untouched', () => {
+        const e = editorForEvent(ev, none);
+        expect(e).toMatchObject({ location: 'Line 3', url: 'https://teams.example.com/join/1' });
+        expect(e.carry).toEqual({ busy: false });
+        const spec = editorSaveSpec({ ...e, location: 'Line 4', url: '  https://x.example/  ' }, TZ, none);
+        expect(spec.event).toMatchObject({ location: 'Line 4', url: 'https://x.example/', busy: false });
+    });
+
+    it('clearing them in the editor writes empty strings, so a merging write-back clears them too', () => {
+        const spec = editorSaveSpec({ ...editorForEvent(ev, none), location: '', url: '' }, TZ, none);
+        expect(spec.event).toMatchObject({ location: '', url: '' });
+    });
+
+    it('a drag carries them; an event without them gains no keys', () => {
+        const over = { start: '2026-06-16T09:00:00', end: '2026-06-16T10:00:00' };
+        expect(moveResizeSpec('move', ev, over, TZ).event)
+            .toMatchObject({ location: 'Line 3', url: 'https://teams.example.com/join/1', busy: false });
+        const plain = moveResizeSpec('move', { id: 'p', title: 'P', start: ev.start, end: ev.end }, over, TZ).event;
+        expect(plain).not.toHaveProperty('location');
+        expect(plain).not.toHaveProperty('url');
+        expect(plain).not.toHaveProperty('busy');
+    });
+});
+
+describe('onChange previous (#270)', () => {
+    const ev: CalEvent = {
+        id: 'e1', title: 'Old title', start: '2026-06-15T09:00:00', end: '2026-06-15T10:00:00',
+        category: 'ops', location: 'Line 3'
+    };
+    const before = {
+        id: 'e1', title: 'Old title', start: '2026-06-15T09:00:00+00:00', end: '2026-06-15T10:00:00+00:00',
+        allDay: false, color: '', category: 'ops', description: '', location: 'Line 3'
+    };
+
+    it('create has no previous', () => {
+        const spec = editorSaveSpec(ed(), TZ, none, () => 'new');
+        expect(spec.action).toBe('create');
+        expect(spec).not.toHaveProperty('previous');
+    });
+
+    it('a standalone edit reports the event as opened, not the edited fields', () => {
+        const e = editorForEvent(ev, none);
+        const spec = editorSaveSpec({ ...e, title: 'New title', start: '2026-06-15T11:00', end: '2026-06-15T12:00' }, TZ, none);
+        expect(spec.event).toMatchObject({ title: 'New title', start: '2026-06-15T11:00:00+00:00' });
+        expect(spec.previous).toEqual(before);
+    });
+
+    it('a move and a resize report the event before the drag', () => {
+        expect(moveResizeSpec('move', ev, { start: '2026-06-16T09:00:00', end: '2026-06-16T10:00:00' }, TZ).previous).toEqual(before);
+        expect(moveResizeSpec('resize', ev, { end: '2026-06-15T11:00:00' }, TZ).previous).toEqual(before);
+    });
+
+    it('a standalone delete reports the whole event', () => {
+        expect(editorDeleteSpec(editorForEvent(ev, none), TZ, none)).toEqual({
+            action: 'delete', event: { id: 'e1', title: 'Old title' }, previous: before
+        });
+    });
+
+    describe('recurring', () => {
+        // The series is bound with an absolute start; previous shows it in the event's form.
+        const base: CalEvent = {
+            id: 's', title: 'Standup', start: '2026-06-15T09:00:00Z', end: '2026-06-15T09:15:00Z',
+            rrule: { freq: 'daily', exdate: ['2026-06-16'] }
+        };
+        const lookup = (id: string) => (id === 's' ? base : undefined);
+        const occ = expandEvents([base], new Date('2026-06-17T00:00:00Z'), new Date('2026-06-18T00:00:00Z'), TZ)[0];
+        const occBefore = {
+            id: 's-x-2026-06-17', title: 'Standup', start: '2026-06-17T09:00:00+00:00', end: '2026-06-17T09:15:00+00:00',
+            allDay: false, color: '', category: '', description: ''
+        };
+        const seriesBefore = {
+            id: 's', title: 'Standup', start: '2026-06-15T09:00:00+00:00', end: '2026-06-15T09:15:00+00:00',
+            allDay: false, color: '', category: '', description: '', rrule: { freq: 'daily', exdate: ['2026-06-16'] }
+        };
+
+        it('"This event": the occurrence as shown, under the override id event carries', () => {
+            const e = editorForEvent(occ, lookup);
+            const spec = editorSaveSpec({ ...e, start: '2026-06-17T10:00', end: '2026-06-17T10:15' }, TZ, lookup);
+            expect((spec.event as { id: string }).id).toBe('s-x-2026-06-17');
+            expect(spec.previous).toEqual(occBefore);
+        });
+
+        it('"All events": the series as bound, with its rule', () => {
+            const e = editorForEvent(occ, lookup);
+            const spec = editorSaveSpec({ ...e, scope: 'series', title: 'Daily standup' }, TZ, lookup);
+            expect(spec.previous).toEqual(seriesBefore);
+        });
+
+        it('dragging one occurrence reports it as shown, under the override id', () => {
+            const spec = moveResizeSpec('move', occ, { start: '2026-06-17T11:00:00', end: '2026-06-17T11:15:00' }, TZ);
+            expect(spec.previous).toEqual(occBefore);
+        });
+
+        it('deleting "This event" or "All events" reports what is removed', () => {
+            const e = editorForEvent(occ, lookup);
+            expect(editorDeleteSpec(e, TZ, lookup)!.previous).toEqual(occBefore);
+            expect(editorDeleteSpec({ ...e, scope: 'series' }, TZ, lookup)!.previous).toEqual(seriesBefore);
+        });
     });
 });

@@ -171,6 +171,25 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.events[1].status).toBe('done');
         expect(p.events[2].rrule).toBeUndefined();
     });
+
+    it('maps location, url and busy; only an explicit false (or a DB 0) marks an event free (#270)', () => {
+        const busyOf = (busy: unknown) => mapCalendarProps(stubReader({
+            data: { events: [{ id: '1', start: '2026-06-24', busy }] }
+        })).events[0].busy;
+        const p = mapCalendarProps(stubReader({
+            data: { events: [{ id: '1', start: '2026-06-24', location: 'Line 3', url: 'https://x.example/' }] }
+        }));
+        expect(p.events[0]).toMatchObject({ location: 'Line 3', url: 'https://x.example/', busy: undefined });
+        for (const v of [false, 0, '0', 'false', 'FALSE']) {
+            expect(busyOf(v)).toBe(false);
+        }
+        for (const v of [true, 1, 'true', 'yes']) {
+            expect(busyOf(v)).toBe(true);
+        }
+        for (const v of [undefined, null, '']) {
+            expect(busyOf(v)).toBeUndefined();
+        }
+    });
 });
 
 describe('emptyMessageText (empty-badge localization guard)', () => {

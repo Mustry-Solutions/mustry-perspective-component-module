@@ -968,6 +968,48 @@
         line-height: 1.4;
         white-space: pre-wrap;
     }
+
+    .mustry-cal-popover-location {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .mustry-cal-popover-key {
+        color: var(--cal-muted);
+    }
+
+    .mustry-cal-popover-link {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-top: 6px;
+        font-size: 12px;
+
+        a {
+            flex: 0 0 auto;
+            font-weight: 600;
+            color: var(--cal-accent);
+            text-decoration: none;
+
+            &:hover { text-decoration: underline; }
+        }
+    }
+
+    // The host says where Join goes before anyone clicks it.
+    .mustry-cal-popover-host {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--cal-muted);
+    }
+}
+
+// A popover with a link must take the pointer so the link can be clicked.
+.mustry-cal-popover.mustry-cal-popover--link {
+    pointer-events: auto;
 }
 
 // Mini-month navigator — portaled to document.body, anchored under the title.
@@ -1166,6 +1208,8 @@
     box-sizing: border-box;
     width: 340px;
     max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);   // a repeating event with a location and link outgrows a short screen
+    overflow-y: auto;
     padding: 20px;
     font-family: inherit;
     color: var(--cal-text);
@@ -1216,6 +1260,29 @@
                 box-shadow: 0 0 0 2px var(--cal-today);
             }
         }
+    }
+
+    // Link field with its Join action beside it.
+    .mustry-cal-editor-linkrow {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+
+        .mustry-cal-editor-field { flex: 1 1 auto; min-width: 0; }
+    }
+
+    .mustry-cal-editor-join {
+        flex: 0 0 auto;
+        margin-bottom: 14px;   // line up with the input above the field's bottom margin
+        padding: 5px 10px;
+        font-size: 13px;
+        font-weight: 600;
+        border: 1px solid var(--cal-accent);
+        border-radius: 6px;
+        color: var(--cal-accent);
+        text-decoration: none;
+
+        &:hover { background: color-mix(in srgb, var(--cal-accent) 10%, var(--cal-bg)); }
     }
 
     .mustry-cal-editor-check {
@@ -1482,6 +1549,9 @@
     opacity: 0.9;
     font-style: italic;
 }
+
+// Free time (busy: false): faded, without the strike-through of done/cancelled.
+.mustry-cal-ev--free { opacity: 0.5; }
 
 // Striped fill for tentative chips/bars (not list/popover rows).
 .mustry-calendar .mustry-cal-mbar.mustry-cal-ev--tentative,

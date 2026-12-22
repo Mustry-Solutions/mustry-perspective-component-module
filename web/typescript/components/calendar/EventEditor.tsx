@@ -6,6 +6,7 @@ import { gapHintVars, intlFormat } from '../../shared/dateUtils';
 import { fillLabel } from '../../shared/labels/common';
 import { CalLabels, Category, Editor } from './calendarTypes';
 import { BaseEventLookup, editorGapWall, editorProblem } from './calendarEditorLogic';
+import { safeEventUrl } from './calendarLogic';
 import { UNCATEGORIZED_COLOR } from '../../shared/eventStyle';
 
 interface EventEditorProps {
@@ -30,6 +31,7 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
     const gapWall = problem === 'gap' ? editorGapWall(ed, timezone, baseEventById) : null;
     const selCat = (categories || []).find((c) => c.id === ed.category);
     const catColor = (selCat && selCat.color) || UNCATEGORIZED_COLOR;
+    const link = safeEventUrl(ed.url);
 
     // Recurrence UI state. Editing one occurrence of a series shows an apply-to choice;
     // the repeat rule is only editable when acting on the whole series (or a non-series event).
@@ -194,6 +196,19 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
                         </div>
                     </label>
                 )}
+                <label className="mustry-cal-editor-field">
+                    <span>{labels.location}</span>
+                    <input type="text" value={ed.location} onChange={(e) => onUpdate({ location: e.target.value })} />
+                </label>
+                <div className="mustry-cal-editor-linkrow">
+                    <label className="mustry-cal-editor-field">
+                        <span>{labels.link}</span>
+                        <input type="text" inputMode="url" value={ed.url} onChange={(e) => onUpdate({ url: e.target.value })} />
+                    </label>
+                    {link && (
+                        <a className="mustry-cal-editor-join" href={link} target="_blank" rel="noopener noreferrer">{labels.join}</a>
+                    )}
+                </div>
                 <label className="mustry-cal-editor-field">
                     <span>{labels.notes}</span>
                     <textarea rows={2} value={ed.description} onChange={(e) => onUpdate({ description: e.target.value })} />

@@ -103,6 +103,8 @@ export interface Editor {
     allDay: boolean;
     category: string;   // category id ('' = none); the category supplies the colour
     description: string;
+    location: string;
+    url: string;        // stored as typed; the Join link renders only for http(s)
 
     // --- recurrence (built-in editor) ---
     repeatFreq: '' | 'daily' | 'weekly' | 'monthly' | 'yearly';   // '' = does not repeat
@@ -118,7 +120,11 @@ export interface Editor {
     scope: 'series' | 'occurrence';// apply-to choice (only meaningful when seriesId != null)
 
     /** Fields the editor doesn't edit but the save payload must not drop. */
-    carry?: { color?: string; status?: string; display?: string };
+    carry?: { color?: string; status?: string; display?: string; busy?: boolean };
+
+    /** The event the editor was opened on, as displayed (an occurrence for a
+     *  series): onChange's `previous` is built from it, never from the edited fields. */
+    opened?: CalEvent;
 }
 
 export type { MiniNav } from '../../shared/MiniMonthNav';

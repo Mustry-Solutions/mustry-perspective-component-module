@@ -24,7 +24,30 @@ export interface CalEvent extends OccurrenceTag {
     status?: string;       // 'tentative' | 'cancelled' | 'done' — anything else renders normal
     description?: string;  // shown in the hover detail popover
     display?: string;      // 'background' renders a translucent band behind events
+    location?: string;     // shown in the hover popover and the editor; LOCATION in .ics
+    url?: string;          // a link (e.g. a meeting join link); rendered only when http(s)
+    busy?: boolean;        // false = free time: drawn faded, TRANSP:TRANSPARENT in .ics; unset = busy
     rrule?: RRule;         // when set, the event recurs (expanded per visible window)
+}
+
+/** The link an event may render: its `url` normalised, but only for http and
+ *  https. Any other scheme (javascript:, data:, file:, a relative path) gives
+ *  null, so bound data can never put a script or local file behind a click. */
+export function safeEventUrl(url: string | undefined): string | null {
+    if (!url) {
+        return null;
+    }
+    try {
+        const u = new URL(String(url).trim());
+        return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+    } catch (e) {
+        return null;   // not an absolute URL
+    }
+}
+
+/** Modifier class for an event marked free (busy: false); '' when busy or unset. */
+export function busyClass(ev: CalEvent): string {
+    return ev.busy === false ? ' mustry-cal-ev--free' : '';
 }
 
 /** The ISO day(s) an event occupies (all-day multi-day uses an exclusive end). */
@@ -119,7 +142,9 @@ export function eventsToIcs(
         status: ev.status,
         description: ev.description,
         category: ev.category ? labelOf.get(ev.category) || ev.category : undefined,
-        transparent: ev.display === 'background',
+        location: ev.location,
+        url: safeEventUrl(ev.url) || undefined,
+        transparent: ev.display === 'background' || ev.busy === false,
         rrule: ev.rrule
     }));
     return buildIcs(items, opts);

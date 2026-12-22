@@ -38,6 +38,7 @@ import {
     toggleHiddenCategory,
     filterHiddenCategories,
     visibleRangeMs,
+    safeEventUrl,
     CalendarNav,
     CalEvent,
     DayCol,
@@ -326,12 +327,17 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
      * Fires `onChange` for ANY data mutation (create / edit / delete / move / resize).
      * The spec's `event` is always the resulting event with its final start/end, so a
      * single handler can persist or trigger downstream logic without caring which
-     * gesture produced it. This is the one "the data should change" event; onEventClick /
+     * gesture produced it; `previous` (absent on create) is that event before the
+     * change, for audit trails and conflict checks. This is the one "the data should change" event; onEventClick /
      * onDateClick / onSelect are the "the user did something" intent events.
      */
     private fireSpec(spec: ChangeSpec): void {
         this.enter.edited();
-        this.fireEvent('onChange', { action: spec.action, event: spec.event, ...(spec.extra || {}) });
+        this.fireEvent('onChange', {
+            action: spec.action, event: spec.event,
+            ...(spec.previous ? { previous: spec.previous } : {}),
+            ...(spec.extra || {})
+        });
     }
 
     // --- hover detail popover ---------------------------------------------
@@ -360,6 +366,22 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     };
 
     private onEventLeave = (): void => {
+        const shown = this.state.hover;
+        if (shown && safeEventUrl(shown.event.url)) {
+            // The popover holds a link: give the pointer time to cross the gap
+            // onto it. Entering the popover cancels this (keepHover).
+            this.clearHoverTimer();
+            this.hoverTimer = window.setTimeout(() => this.hideHover(), 300);
+            return;
+        }
+        this.hideHover();
+    };
+
+    private keepHover = (): void => {
+        this.clearHoverTimer();
+    };
+
+    private leavePopover = (): void => {
         this.hideHover();
     };
 
@@ -434,7 +456,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
 
     private editorDelete = (): void => {
         const ed = this.state.editor;
-        const spec = ed ? editorDeleteSpec(ed) : null;
+        const spec = ed ? editorDeleteSpec(ed, this.props.props.timezone, this.lookupBase) : null;
         if (!spec) {
             return;
         }
@@ -884,7 +906,13 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!this.state.hover) {
             return null;
         }
-        return <HoverPopover hover={this.state.hover} locale={this.props.props.locale} categories={this.props.props.categories} labels={this.props.props.labels} />;
+        return (
+            <HoverPopover
+                hover={this.state.hover} locale={this.props.props.locale}
+                categories={this.props.props.categories} labels={this.props.props.labels}
+                onEnter={this.keepHover} onLeave={this.leavePopover}
+            />
+        );
     }
 
     /** The built-in new-event editor popover (centered modal, portaled to body). */

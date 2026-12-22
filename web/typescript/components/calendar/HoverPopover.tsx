@@ -3,7 +3,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { addDays, intlFormat, parseDate } from '../../shared/dateUtils';
-import { isTimed, hhmm, timeMinutes } from './calendarLogic';
+import { isTimed, hhmm, safeEventUrl, timeMinutes } from './calendarLogic';
 import { Category, HoverInfo, DEFAULT_DUR_MIN } from './calendarTypes';
 import { resolveColor, eventIcon } from '../../shared/eventStyle';
 import { CalLabels } from '../../shared/labelPacks';
@@ -13,9 +13,11 @@ interface HoverPopoverProps {
     locale: string;
     categories: Category[];
     labels: CalLabels;
+    onEnter: () => void;   // the pointer reached the popover: keep it open (it may hold a link)
+    onLeave: () => void;
 }
 
-export function HoverPopover({ hover, locale, categories, labels }: HoverPopoverProps): React.ReactElement {
+export function HoverPopover({ hover, locale, categories, labels, onEnter, onLeave }: HoverPopoverProps): React.ReactElement {
     const ev = hover.event;
     const width = 240;
     let left = hover.rect.right + 8;
@@ -54,8 +56,15 @@ export function HoverPopover({ hover, locale, categories, labels }: HoverPopover
             : ev.status === 'done' ? labels.statusDone : '';
     const icon = eventIcon(categories, ev);
     const color = resolveColor(categories, ev);
+    const link = safeEventUrl(ev.url);
     return ReactDOM.createPortal(
-        <div className="mustry-cal-popover" style={{ top, left, width }}>
+        <div
+            // Only a popover with a link takes the pointer; otherwise it stays see-through.
+            className={'mustry-cal-popover' + (link ? ' mustry-cal-popover--link' : '')}
+            style={{ top, left, width }}
+            onMouseEnter={onEnter}
+            onMouseLeave={onLeave}
+        >
             <div className="mustry-cal-popover-title">
                 {icon
                     ? <span className="mustry-cal-ev-icon"><IconRenderer path={icon} color={color || 'currentColor'} /></span>
@@ -63,7 +72,18 @@ export function HoverPopover({ hover, locale, categories, labels }: HoverPopover
                 <span className="mustry-cal-popover-name">{ev.title}</span>
                 {statusLabel ? <span className="mustry-cal-popover-status">{statusLabel}</span> : null}
             </div>
-            <div className="mustry-cal-popover-time">{timeStr}</div>
+            <div className="mustry-cal-popover-time">{ev.busy === false ? `${timeStr} · ${labels.free}` : timeStr}</div>
+            {ev.location ? (
+                <div className="mustry-cal-popover-location">
+                    <span className="mustry-cal-popover-key">{labels.location}</span> {ev.location}
+                </div>
+            ) : null}
+            {link ? (
+                <div className="mustry-cal-popover-link">
+                    <a href={link} target="_blank" rel="noopener noreferrer">{labels.join}</a>
+                    <span className="mustry-cal-popover-host">{new URL(link).host}</span>
+                </div>
+            ) : null}
             {ev.description ? <div className="mustry-cal-popover-desc">{ev.description}</div> : null}
         </div>,
         document.body
