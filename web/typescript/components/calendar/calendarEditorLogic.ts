@@ -53,7 +53,8 @@ export function editorForEvent(ev: CalEvent, baseEventById: BaseEventLookup): Ed
     const occ = occurrenceOf(ev);
     const seriesId = occ ? occ.seriesId : null;
     const occurrenceDate = occ ? occ.occurrenceDate : null;
-    const rr = seriesId ? (baseEventById(seriesId) || {} as CalEvent).rrule : undefined;
+    const series = seriesId ? baseEventById(seriesId) : undefined;
+    const rr = series ? series.rrule : undefined;
     return {
         id: rawId,
         title: ev.title || '',
@@ -289,15 +290,15 @@ export function editorDeleteSpec(
 /**
  * onChange's `previous` for an editor save or delete, as `{ previous }` ({} when
  * there is nothing to report). It describes the same row `event` does, before
- * the change: "All events" = the series as bound (with its rule); "This event" =
- * the occurrence as it was shown, under the override id `event` carries; a
- * standalone event = the event as it was opened. The editor's own fields are
- * never used: they already hold the user's edits.
+ * the change, as it was when the editor opened: "All events" = the series row
+ * (with its rule); "This event" = the occurrence as it was shown, under the
+ * override id `event` carries; a standalone event = the event as it was opened.
+ * The editor's own fields are never used: they already hold the user's edits.
  */
 function previousOf(ed: Editor, timezone: string, baseEventById: BaseEventLookup): { previous?: object } {
     if (ed.seriesId && ed.scope === 'series') {
         const base = baseEventById(ed.seriesId);
-        return base ? { previous: eventSnapshot(zonedEvent(base, timezone), timezone) } : {};
+        return base ? { previous: eventSnapshot(zonedEvent(base, timezone), timezone, true) } : {};
     }
     if (!ed.opened) {
         return {};
@@ -317,13 +318,14 @@ function zonedEvent(ev: CalEvent, timezone: string): CalEvent {
 }
 
 /** An event as onChange's `previous` reports it: the fields a gesture's `event`
- *  carries, with times in the same form, plus the rule of a series. A time a
- *  DST gap skips stays as written, as a whole-series save keeps it (#297):
- *  resolving it would report a time the event never had. */
-export function eventSnapshot(ev: CalEvent, timezone: string): object {
+ *  carries, with times in the same form, plus the rule of a series. For a
+ *  stored series row (`stored`), a time a DST gap skips stays as written, as a
+ *  whole-series save keeps it (#297); anything else (an occurrence, which no
+ *  row holds, or a one-off event) is resolved exactly as `event` is. */
+export function eventSnapshot(ev: CalEvent, timezone: string, stored = false): object {
     const allDay = !!ev.allDay;
     const wall = (v: string | undefined): string =>
-        (v && !allDay && wallInGap(v, timezone) ? v : emitWall(v ?? '', allDay, timezone));
+        (stored && v && !allDay && wallInGap(v, timezone) ? v : emitWall(v ?? '', allDay, timezone));
     return {
         ...changedEvent(ev, {}, timezone),
         start: wall(ev.start),

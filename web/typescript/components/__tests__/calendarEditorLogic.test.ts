@@ -649,6 +649,20 @@ describe('onChange previous (#270)', () => {
             expect(spec.previous).toMatchObject({ title: 'Gap', start: '2027-03-28T02:30:00', end: '2027-03-28T03:30:00+02:00' });
         });
 
+        it('an occurrence on a DST gap day is reported resolved, like event, not as written', () => {
+            const BX = 'Europe/Brussels';
+            const series: CalEvent = {
+                id: 'g', title: 'Gap', start: '2027-03-27T02:30:00', end: '2027-03-27T03:30:00', rrule: { freq: 'daily' }
+            };
+            const onGapDay = occOf('g', '2027-03-28', { title: 'Gap', start: '2027-03-28T02:30:00', end: '2027-03-28T03:30:00' });
+            const drag = moveResizeSpec('move', onGapDay, { start: '2027-03-28T05:00:00', end: '2027-03-28T06:00:00' }, BX);
+            expect(drag.previous).toMatchObject({ start: '2027-03-28T03:30:00+02:00', end: '2027-03-28T03:30:00+02:00' });
+            const e = editorForEvent(onGapDay, () => series);
+            const save = editorSaveSpec({ ...e, title: 'Moved' }, BX, () => series);
+            expect(save.previous).toMatchObject({ start: '2027-03-28T03:30:00+02:00', end: '2027-03-28T03:30:00+02:00' });
+            expect(save.previous).toMatchObject({ start: (save.event as { start: string }).start });
+        });
+
         it('deleting "This event" or "All events" reports what is removed', () => {
             const e = editorForEvent(occ, lookup);
             expect(editorDeleteSpec(e, TZ, lookup)!.previous).toEqual(occBefore);
