@@ -351,8 +351,10 @@ function changedEvent(ev: CalEvent, over: { start?: string; end?: string }, time
         // Untouched-by-gestures fields ride along so verbatim write-backs keep them.
         ...(ev.status ? { status: ev.status } : {}),
         ...(ev.display ? { display: ev.display } : {}),
-        ...(ev.location ? { location: ev.location } : {}),
-        ...(ev.url ? { url: ev.url } : {}),
+        // Always strings, as an editor save writes them, so event and previous
+        // never differ by a missing key versus an empty one.
+        location: ev.location || '',
+        url: ev.url || '',
         ...(ev.busy !== undefined ? { busy: ev.busy } : {})
     };
 }

@@ -330,7 +330,7 @@ describe('moveResizeSpec', () => {
         expect(spec.action).toBe('move');
         expect(spec.extra).toBeUndefined();
         expect(spec.event).toEqual({
-            id: 'e1', title: 'T', allDay: false, color: '', category: 'ops', description: '',
+            id: 'e1', title: 'T', allDay: false, color: '', category: 'ops', description: '', location: '', url: '',
             start: '2026-06-16T11:00:00+00:00', end: '2026-06-16T12:00:00+00:00'
         });
     });
@@ -556,14 +556,21 @@ describe('location, url and busy (#270)', () => {
         expect(spec.event).toMatchObject({ location: '', url: '' });
     });
 
-    it('a drag carries them; an event without them gains no keys', () => {
+    it('a drag carries them; without them, location and url are empty strings (as a save writes) and busy stays unset', () => {
         const over = { start: '2026-06-16T09:00:00', end: '2026-06-16T10:00:00' };
         expect(moveResizeSpec('move', ev, over, TZ).event)
             .toMatchObject({ location: 'Line 3', url: 'https://teams.example.com/join/1', busy: false });
-        const plain = moveResizeSpec('move', { id: 'p', title: 'P', start: ev.start, end: ev.end }, over, TZ).event;
-        expect(plain).not.toHaveProperty('location');
-        expect(plain).not.toHaveProperty('url');
-        expect(plain).not.toHaveProperty('busy');
+        const plain = moveResizeSpec('move', { id: 'p', title: 'P', start: ev.start, end: ev.end }, over, TZ);
+        expect(plain.event).toMatchObject({ location: '', url: '' });
+        expect(plain.event).not.toHaveProperty('busy');
+        expect(plain.previous).toMatchObject({ location: '', url: '' });
+    });
+
+    it('an editor save and its previous agree on empty fields', () => {
+        const plain: CalEvent = { id: 'p', title: 'P', start: ev.start, end: ev.end };
+        const spec = editorSaveSpec({ ...editorForEvent(plain, none), title: 'Q' }, TZ, none);
+        expect(spec.event).toMatchObject({ location: '', url: '' });
+        expect(spec.previous).toMatchObject({ location: '', url: '' });
     });
 });
 
@@ -574,7 +581,7 @@ describe('onChange previous (#270)', () => {
     };
     const before = {
         id: 'e1', title: 'Old title', start: '2026-06-15T09:00:00+00:00', end: '2026-06-15T10:00:00+00:00',
-        allDay: false, color: '', category: 'ops', description: '', location: 'Line 3'
+        allDay: false, color: '', category: 'ops', description: '', location: 'Line 3', url: ''
     };
 
     it('create has no previous', () => {
@@ -611,11 +618,12 @@ describe('onChange previous (#270)', () => {
         const occ = expandEvents([base], new Date('2026-06-17T00:00:00Z'), new Date('2026-06-18T00:00:00Z'), TZ)[0];
         const occBefore = {
             id: 's-x-2026-06-17', title: 'Standup', start: '2026-06-17T09:00:00+00:00', end: '2026-06-17T09:15:00+00:00',
-            allDay: false, color: '', category: '', description: ''
+            allDay: false, color: '', category: '', description: '', location: '', url: ''
         };
         const seriesBefore = {
             id: 's', title: 'Standup', start: '2026-06-15T09:00:00+00:00', end: '2026-06-15T09:15:00+00:00',
-            allDay: false, color: '', category: '', description: '', rrule: { freq: 'daily', exdate: ['2026-06-16'] }
+            allDay: false, color: '', category: '', description: '', location: '', url: '',
+            rrule: { freq: 'daily', exdate: ['2026-06-16'] }
         };
 
         it('"This event": the occurrence as shown, under the override id event carries', () => {
