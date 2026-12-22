@@ -92,12 +92,11 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     protected setEditorDoc(doc: string): void { this.ctrl?.setContent(doc); }
 
     protected deriveOutputs(html: string): Record<string, unknown> {
-        // charCount from the plain-text mirror (same doc argument as
-        // plainText/wordCount) — not TipTap's CharacterCount storage, which is
-        // only mounted when charLimit > 0 and always reads the live draft.
-        // charCountOf uses the limit's own measure (no block separators,
-        // grapheme clusters), so charCount never exceeds charLimit (#162, #163).
-        // A mention counts as one character there, as it does for the limit.
+        // charCount from the same HTML as plainText/wordCount, not TipTap's
+        // CharacterCount storage, which is only mounted when charLimit > 0
+        // and always reads the live draft. charCountOfHtml uses the limit's
+        // own measure (no block separators, grapheme clusters, a mention node
+        // is 1), so charCount never exceeds charLimit (#162, #163).
         const plain = plainTextOf(html);
         return {
             plainText: plain,
@@ -157,7 +156,8 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         if (!this.ctrl) {
             return;
         }
-        const ids = this.ctrl.mentionIds();
+        // Without the feature there is no mention node to find.
+        const ids = this.props.props.features.mention ? this.ctrl.mentionIds() : [];
         const sig = JSON.stringify(ids);
         if (sig !== this.lastMentionsSig) {
             this.lastMentionsSig = sig;
