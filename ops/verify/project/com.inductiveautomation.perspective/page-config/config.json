@@ -60,6 +60,10 @@
    "viewPath": "PanZoomAlarms",
    "viewParams": {}
   },
+  "/panzoom-levels": {
+   "viewPath": "PanZoomLevels",
+   "viewParams": {}
+  },
   "/picker": {
    "viewPath": "Main",
    "viewParams": {}
