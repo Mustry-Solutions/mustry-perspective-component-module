@@ -33,6 +33,8 @@ Releases are driven entirely by an annotated git tag `vX.Y.Z`.
      **plain `x.y.z` tags only** (apart from the beta builds below): other
      prerelease suffixes are rejected because Ignition's `module.xml` version
      parser is numeric-only,
+   - checks that the changelog has a non-empty `[0.2.0]` section and stops
+     before it builds anything if not, so do step 1 before tagging,
    - builds and **signs** the `.modl` (which carries `license.html`, the
      install-time EULA) and verifies the signature landed,
    - builds the branded **user-manual PDF** (`scripts/build_manual_pdf.sh`
@@ -41,8 +43,7 @@ Releases are driven entirely by an annotated git tag `vX.Y.Z`.
      signed `.modl` and the manual PDF, then flips it public — using the
      changelog's `[0.2.0]` section as the notes (`ops/changelog-notes.py`
      folds each `###` entry into a collapsible block titled with its
-     heading). If that section is missing or empty, the workflow stops
-     before it builds anything, so do step 1 before tagging.
+     heading).
 
 4. **Bump the dev version.** In a follow-up PR, set the fallback version in
    `build.gradle.kts` to the next patch as a SNAPSHOT (after `v0.2.0`:
