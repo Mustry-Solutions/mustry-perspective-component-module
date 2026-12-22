@@ -56,6 +56,10 @@
    "viewPath": "PanZoomRestore",
    "viewParams": {}
   },
+  "/panzoom-alarms": {
+   "viewPath": "PanZoomAlarms",
+   "viewParams": {}
+  },
   "/picker": {
    "viewPath": "Main",
    "viewParams": {}

@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { test, expect, openRoute } from './helpers';
 
 test('panzoom: embeds the synoptic and shows the zoom badge', async ({ page }) => {
@@ -364,4 +364,71 @@ test('panzoom restore: a new session opens where the user left it', async ({ bro
     await expect.poll(() => transform(third.page)).not.toBe(left);
     await third.ctx.close();
     expect(errors, 'the sessions must not log errors').toEqual([]);
+});
+
+// --- alarm marks (/panzoom-alarms): each POI binds flagged/priority to
+// view.custom.alarms; the buttons flip it like an alarm would. Colours are the
+// default --pz-prio-* palette in panzoom.scss.
+
+const CRITICAL = 'rgb(255, 77, 79)';
+const MEDIUM = 'rgb(242, 201, 76)';
+const LOW = 'rgb(90, 176, 240)';
+const HIGH = 'rgb(255, 138, 61)';
+
+const background = (el: Locator) =>
+    el.evaluate((e) => getComputedStyle(e).backgroundColor);
+
+test('panzoom alarms: off-screen POIs in one direction share an indicator led by the highest priority', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const indicators = page.locator('.mustry-pz-indicator');
+    // Pump 3/4/5 share one, Silo 2 has its own; Warehouse is not flagged
+    await expect(indicators).toHaveCount(2);
+    const group = page.getByRole('button', { name: '3 flagged, most urgent Pump 4, priority Critical' });
+    await expect(group).toBeVisible();
+    await expect(group.locator('.mustry-pz-indicator__count')).toHaveText('3');
+    expect(await background(group)).toBe(CRITICAL);
+    // the on-screen flagged POI pulses in its own priority colour
+    const pulse = page.locator('.mustry-pz-pulse');
+    await expect(pulse).toHaveCount(1);
+    expect(await pulse.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(MEDIUM);
+});
+
+test('panzoom alarms: clicking a grouped indicator flies to the most urgent POI', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    await page.getByRole('button', { name: /^3 flagged, most urgent Pump 4/ }).click();
+    // Pump 4's POI zoom is 1.5; once there it pulses in the middle of the viewport
+    await expect(page.locator('.mustry-pz-zoom-badge')).toHaveText('150%', { timeout: 10_000 });
+    const vp = (await page.locator('.mustry-pz-viewport').boundingBox())!;
+    const critical = page.locator('.mustry-pz-pulse[style*="--pz-prio-critical"]');
+    await expect(critical).toHaveCount(1);
+    const ring = (await critical.boundingBox())!;
+    expect(Math.abs(ring.x + ring.width / 2 - (vp.x + vp.width / 2))).toBeLessThan(3);
+    expect(Math.abs(ring.y + ring.height / 2 - (vp.y + vp.height / 2))).toBeLessThan(3);
+});
+
+test('panzoom alarms: a priority change recolours the indicator live', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const low = page.getByRole('button', { name: 'Silo 2, priority Low' });
+    await expect(low).toBeVisible();
+    expect(await background(low)).toBe(LOW);
+    await page.getByRole('button', { name: 'Silo 2: Critical' }).click();
+    const critical = page.getByRole('button', { name: 'Silo 2, priority Critical' });
+    await expect(critical).toBeVisible();
+    expect(await background(critical)).toBe(CRITICAL);
+    // the minimap dot follows the same rule
+    const dot = page.locator('.mustry-pz-mini-poi[title="Silo 2"]');
+    expect(await dot.evaluate((e) => getComputedStyle(e, '::after').backgroundColor)).toBe(CRITICAL);
+});
+
+test('panzoom alarms: an unflagged POI shows nothing, and clearing an alarm regroups', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    // Warehouse has priority Critical but is not flagged: no indicator, a plain minimap dot
+    await expect(page.locator('.mustry-pz-indicator', { hasText: 'Warehouse' })).toHaveCount(0);
+    await expect(page.locator('.mustry-pz-mini-poi[title="Warehouse"]')).not.toHaveClass(/--flagged/);
+    // Pump 4 clears: the group falls back to High Pump 3, two left
+    await page.getByRole('button', { name: 'Toggle Pump 4 alarm' }).click();
+    const group = page.getByRole('button', { name: '2 flagged, most urgent Pump 3, priority High' });
+    await expect(group).toBeVisible();
+    expect(await background(group)).toBe(HIGH);
+    await expect(page.locator('.mustry-pz-indicator')).toHaveCount(2);
 });

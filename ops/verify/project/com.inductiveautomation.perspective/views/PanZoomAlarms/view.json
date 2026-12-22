@@ -1,0 +1,340 @@
+{
+  "custom": {
+    "alarms": {
+      "tank101": {
+        "active": true,
+        "priority": "Medium"
+      },
+      "pump3": {
+        "active": true,
+        "priority": "High"
+      },
+      "pump4": {
+        "active": true,
+        "priority": 4
+      },
+      "pump5": {
+        "active": true,
+        "priority": "low"
+      },
+      "silo2": {
+        "active": true,
+        "priority": "Low"
+      }
+    }
+  },
+  "params": {},
+  "props": {
+    "defaultSize": {
+      "width": 900,
+      "height": 540
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {},
+    "meta": {
+      "name": "root"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "Pan & Zoom alarm marks: each POI binds flagged and priority to view.custom.alarms (in a project: the tag's Alarm Metrics). Tank 101 pulses on screen; Pump 3/4/5 sit off screen east and share one indicator led by Critical Pump 4; Silo 2 is alone south-west; Warehouse is not flagged and shows nothing.",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "help"
+        },
+        "position": {
+          "x": 16,
+          "y": 4,
+          "width": 860,
+          "height": 48
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "SynopticDemo",
+            "contentWidth": 0,
+            "contentHeight": 0,
+            "home": {
+              "x": 400,
+              "y": 400,
+              "zoom": 1
+            }
+          },
+          "data": {
+            "pois": [
+              {
+                "name": "Tank 101",
+                "x": 330,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Pump 3",
+                "x": 1900,
+                "y": 400,
+                "zoom": 1.5,
+                "flagged": false
+              },
+              {
+                "name": "Pump 4",
+                "x": 2100,
+                "y": 410,
+                "zoom": 1.5,
+                "flagged": false
+              },
+              {
+                "name": "Pump 5",
+                "x": 1750,
+                "y": 395,
+                "zoom": 1.5,
+                "flagged": false
+              },
+              {
+                "name": "Silo 2",
+                "x": 250,
+                "y": 1300,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Warehouse",
+                "x": 1850,
+                "y": 1300,
+                "zoom": 1.0,
+                "flagged": false,
+                "priority": "Critical"
+              }
+            ]
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          }
+        },
+        "propConfig": {
+          "props.data.pois[0].flagged": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.tank101.active"
+              }
+            }
+          },
+          "props.data.pois[0].priority": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.tank101.priority"
+              }
+            }
+          },
+          "props.data.pois[1].flagged": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.pump3.active"
+              }
+            }
+          },
+          "props.data.pois[1].priority": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.pump3.priority"
+              }
+            }
+          },
+          "props.data.pois[2].flagged": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.pump4.active"
+              }
+            }
+          },
+          "props.data.pois[2].priority": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.pump4.priority"
+              }
+            }
+          },
+          "props.data.pois[3].flagged": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.pump5.active"
+              }
+            }
+          },
+          "props.data.pois[3].priority": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.pump5.priority"
+              }
+            }
+          },
+          "props.data.pois[4].flagged": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.silo2.active"
+              }
+            }
+          },
+          "props.data.pois[4].priority": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.alarms.silo2.priority"
+              }
+            }
+          }
+        },
+        "meta": {
+          "name": "pz"
+        },
+        "position": {
+          "x": 16,
+          "y": 56,
+          "width": 640,
+          "height": 420
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Silo 2: Low"
+        },
+        "meta": {
+          "name": "silo2Low"
+        },
+        "position": {
+          "x": 16,
+          "y": 486,
+          "width": 130,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.view.custom.alarms.silo2.priority = 'Low'\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Silo 2: Critical"
+        },
+        "meta": {
+          "name": "silo2Crit"
+        },
+        "position": {
+          "x": 156,
+          "y": 486,
+          "width": 150,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.view.custom.alarms.silo2.priority = 'Critical'\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Toggle Pump 4 alarm"
+        },
+        "meta": {
+          "name": "pump4Toggle"
+        },
+        "position": {
+          "x": 316,
+          "y": 486,
+          "width": 180,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\ta = self.view.custom.alarms.pump4\n\ta.active = not a.active\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Back to start"
+        },
+        "meta": {
+          "name": "homeBtn"
+        },
+        "position": {
+          "x": 506,
+          "y": 486,
+          "width": 150,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.getSibling('pz').props.state = {'zoom': 1, 'center': {'x': 400, 'y': 400}, 'target': ''}\n"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
