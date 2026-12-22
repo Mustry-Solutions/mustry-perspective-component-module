@@ -5,10 +5,10 @@ import type { Locator, Page } from '@playwright/test';
 // edit instance with the built-in palettes, whose onSave stores the note and
 // shows it in a "saved:" label; the same note in display mode; buttons that
 // toggle config.features.color and .highlight and switch the session theme;
-// and a Dutch editor with its own config.palette. The seed holds a palette
-// colour ("leak"), a palette highlight ("check seal"), an off-palette colour
-// ("lime"), a crafted style with a palette colour ("crafted") and two marks
-// without a palette colour.
+// and a Dutch editor with its own config.palette, which "Drop Alarm" narrows
+// at runtime. The seed holds a palette colour ("leak"), a palette highlight
+// ("check seal"), an off-palette colour ("lime"), a crafted style with a
+// palette colour ("crafted") and two marks without a palette colour.
 
 const ROUTE = '/rte-colour';
 const RED = 'color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))';
@@ -201,6 +201,49 @@ test('richtext colour: config.palette replaces the built-in palette', async ({ p
     await expect(popup(page).getByRole('menuitem', { name: 'Kleur verwijderen' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(popup(page)).toHaveCount(0);
+});
+
+test('richtext colour: a palette change at runtime drops the colours it took out', async ({ page }) => {
+    await open(page);
+    const root = customRoot(page);
+    const pm = root.locator('.ProseMirror');
+    await expect(pm.getByText('alarm', { exact: true })).toHaveAttribute('style', 'color: rgb(192, 0, 0);');
+    await expect(pm.getByText('info', { exact: true })).toHaveAttribute('style', `color: ${BLUE};`);
+    // The button sets config.palette.color to the built-in blue alone.
+    await page.getByRole('button', { name: 'Drop Alarm' }).click();
+    await expect(pm.locator('span[style]')).toHaveCount(1);
+    await expect(pm.getByText('info', { exact: true })).toHaveAttribute('style', `color: ${BLUE};`);
+    await expect(pm).toContainText('alarm, saved alarm and built-in red, info, marker.');
+    // The highlight palette did not change.
+    await expect(pm.locator('mark')).toHaveAttribute('data-color', 'rgb(255 230 0 / 40%)');
+    await root.getByRole('button', { name: 'Tekstkleur' }).click();
+    await expect(popup(page).getByRole('menuitemradio')).toHaveCount(1);
+    await expect(popup(page).getByRole('menuitemradio')).toHaveAccessibleName('Blauw');
+    await page.keyboard.press('Escape');
+});
+
+test('richtext colour: a real paste keeps palette colours and drops the rest', async ({ page }) => {
+    await open(page);
+    await select(editor(page), 'restart');
+    // The paste event a browser fires, with the HTML another page would put
+    // on the clipboard: an off-palette colour, a palette colour with extra
+    // declarations, and a mark with an off-palette background.
+    await editor(page).evaluate((el, green) => {
+        const dt = new DataTransfer();
+        dt.setData('text/html',
+            '<span style="color: red">redpaste</span> ' +
+            `<span style="position: fixed; color: ${green}; background: url(x)">greenpaste</span> ` +
+            '<mark style="background-color: yellow">markpaste</mark>');
+        dt.setData('text/plain', 'redpaste greenpaste markpaste');
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, GREEN);
+    await expect(editor(page)).toContainText('check seal before redpaste greenpaste markpaste');
+    await expect(editor(page).locator('span', { hasText: 'redpaste' })).toHaveCount(0);
+    await expect(editor(page).getByText('greenpaste')).toHaveAttribute('style', `color: ${GREEN};`);
+    await expect(editor(page).locator('mark', { hasText: 'markpaste' })).toHaveCount(0);
+    await save(page);
+    await expect(saved(page)).toContainText(`<span style="color: ${GREEN};">greenpaste</span>`);
+    await expect(saved(page)).not.toContainText('redpaste</span>');
 });
 
 test('richtext colour: the theme variables follow a switch to the dark theme', async ({ page }) => {
