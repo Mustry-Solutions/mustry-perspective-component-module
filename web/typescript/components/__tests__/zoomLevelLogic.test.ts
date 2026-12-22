@@ -65,8 +65,9 @@ describe('PzZoomLevel', () => {
     const base = { machine: 'P3' };
 
     it('merges the step into the params under the configured name', () => {
+        expect(new PzZoomLevel().params(base, levels, 'zoomLevel', 1.5, false))
+            .toEqual({ zoomLevel: 2, machine: 'P3' });
         const z = new PzZoomLevel();
-        expect(z.params(base, levels, 'zoomLevel', 1.5, false)).toEqual({ zoomLevel: 2, machine: 'P3' });
         expect(z.params(base, levels, 'detail', 0.2, false)).toEqual({ detail: 0, machine: 'P3' });
         expect(z.level).toBe(0);
     });
@@ -86,11 +87,24 @@ describe('PzZoomLevel', () => {
         expect(z.params(base, levels, 'zoomLevel', 1.01, true).zoomLevel).toBe(1);
         expect(z.params(base, levels, 'zoomLevel', 1.01, false).zoomLevel).toBe(2);
     });
-    it('with no levels, passes the params through untouched', () => {
+    it('emptying the levels sets the param to null once, then passes the params through', () => {
         const z = new PzZoomLevel();
-        z.params(base, levels, 'zoomLevel', 3, false);
-        expect(z.params(base, [], 'zoomLevel', 3, false)).toBe(base);
+        z.params(base, levels, 'zoomLevel', 1.5, false);
+        expect(z.params(base, [], 'zoomLevel', 1.5, false)).toEqual({ zoomLevel: null, machine: 'P3' });
         expect(z.level).toBe(0);
+        const next = { machine: 'P4' };
+        expect(z.params(next, [], 'zoomLevel', 1.5, false)).toBe(next);
+    });
+    it('renaming the param sets the old name to null once', () => {
+        const z = new PzZoomLevel();
+        z.params(base, levels, 'zoomLevel', 1.5, false);
+        expect(z.params(base, levels, 'detail', 1.5, false)).toEqual({ zoomLevel: null, detail: 2, machine: 'P3' });
+        expect(z.params({ ...base }, levels, 'detail', 1.5, false)).toEqual({ detail: 2, machine: 'P3' });
+    });
+    it('a view that never had levels never gets the param, not even null', () => {
+        const z = new PzZoomLevel();
+        expect(z.params(base, [], 'zoomLevel', 1.5, false)).toBe(base);
+        expect(z.params(base, [], 'detail', 1.5, false)).toBe(base);
     });
     it("the author's own param of the same name wins", () => {
         const z = new PzZoomLevel();

@@ -56,9 +56,9 @@ A zoom exactly on a threshold gets the higher step: at 100% the view above shows
 
 During a two-finger pinch on a touch screen, the step changes only once the zoom is 3% past a threshold: a pinch resting right on a threshold would otherwise flip the detail on and off. When the fingers lift, the step is exact again. The wheel (a trackpad pinch too, which arrives as wheel events), the buttons and flights change it exactly at the threshold.
 
-- `config.zoomLevelParam` renames the param (default `zoomLevel`). The embedded view must define it as an input param. A param of the same name in `config.viewParams` wins over the step.
+- `config.zoomLevelParam` renames the param (default `zoomLevel`). The embedded view must define it as an input param. A param of the same name in `config.viewParams` wins over the step. Renamed at runtime, the old param is set to null once.
 - `output.zoomLevel` holds the same step, for other components to bind to. It is 0 while `config.zoomLevels` is empty.
-- Empty `config.zoomLevels` (the default) sends no param at all: the embedded view keeps its own default.
+- Empty `config.zoomLevels` (the default) sends no param at all: the embedded view keeps its own default. Emptied at runtime, the param is set to null once instead of keeping the last step.
 - POI marks (pulse rings, edge indicators, minimap dots) are drawn by the component, not by the embedded view, so a flagged POI shows at every step. Only what the embedded view itself hides goes away.
 
 Reference: the `/panzoom-levels` route of the verify project (`PanZoomLevels`). Its embedded view counts every value of the param it receives.

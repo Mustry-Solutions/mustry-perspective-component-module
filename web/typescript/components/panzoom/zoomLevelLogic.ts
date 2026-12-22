@@ -46,11 +46,17 @@ export function stickyZoomLevel(prev: number, zoom: number, levels: number[],
 }
 
 /** The params for the embedded view, with the zoom step merged in. Keeps the
- *  step between renders, and returns the same object while nothing changed, so
- *  the embedded view only hears about a crossed threshold. */
+ *  step between renders, so the embedded view only hears about a crossed
+ *  threshold. The same object comes back while neither the step nor `base`
+ *  changed, which saves the View rewriting its inputs between props updates.
+ *  Nothing should rely on that identity beyond it: config.viewParams is
+ *  rebuilt on every props update, and the View then rewrites every input;
+ *  the property tree drops a write of the value it already holds. */
 export class PzZoomLevel {
     private current = -1;
-    private memo: { base: Record<string, unknown>; name: string; level: number;
+    private sentAs: string | null = null;     // the param name the step goes out as
+    private resets = new Set<string>();       // names to set to null once
+    private memo: { base: Record<string, unknown>; name: string | null; level: number;
                     params: Record<string, unknown> } | null = null;
 
     /** The step last computed; 0 when no levels are configured. */
@@ -61,21 +67,40 @@ export class PzZoomLevel {
     /** `moving`: a pinch is under way, so the band applies. Otherwise the step
      *  is exact, so where the view stops decides it, not the way in.
      *  With no levels, `base` comes back as is: no param at all. The author's
-     *  own param of the same name wins. */
+     *  own param of the same name wins. A View only writes the inputs present
+     *  in its params, so a name the step stops going out as (levels emptied,
+     *  param renamed) goes out once as null instead of keeping its last step. */
     params(base: Record<string, unknown>, levels: number[], name: string,
            zoom: number, moving: boolean): Record<string, unknown> {
-        if (levels.length === 0) {
-            this.current = -1;
+        const active = levels.length > 0;
+        const next = active ? name : null;
+        if (this.sentAs !== null && this.sentAs !== next) {
+            this.resets.add(this.sentAs);
+        }
+        if (next !== null) {
+            this.resets.delete(next);
+        }
+        this.sentAs = next;
+        this.current = !active ? -1
+            : moving ? stickyZoomLevel(this.current, zoom, levels) : zoomLevelAt(zoom, levels);
+        const m = this.memo;
+        if (this.resets.size === 0 && m && m.base === base && m.name === next && m.level === this.current) {
+            return m.params;
+        }
+        if (!active && this.resets.size === 0) {
             this.memo = null;
             return base;
         }
-        this.current = moving ? stickyZoomLevel(this.current, zoom, levels) : zoomLevelAt(zoom, levels);
-        const m = this.memo;
-        if (m && m.base === base && m.name === name && m.level === this.current) {
-            return m.params;
+        const ours: Record<string, unknown> = {};
+        this.resets.forEach((n) => {
+            ours[n] = null;
+        });
+        this.resets.clear();
+        if (next !== null) {
+            ours[next] = this.current;
         }
-        const params = { [name]: this.current, ...base };
-        this.memo = { base, name, level: this.current, params };
+        const params = { ...ours, ...base };
+        this.memo = { base, name: next, level: this.current, params };
         return params;
     }
 }
