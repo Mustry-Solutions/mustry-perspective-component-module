@@ -105,7 +105,7 @@ In month view `onDateClick` is also reachable from the keyboard: the grid has on
 | *This event* on a recurring occurrence (edit, delete, or dragging one occurrence) | the occurrence as it was shown, under the same override id `<seriesId>-x-<occurrenceDate>` as `event`, without a rule |
 | *All events* (edit or delete the series) | the series as the component read it from your data, with its `rrule` (times as above) |
 
-The component only passes on the fields it knows (those in the table above), so an extra column on your rows (a version number, say) is not in `previous`.
+The component only passes on the fields it knows (the event fields in the `config.data.events` table under Property reference), so an extra column on your rows (a version number, say) is not in `previous`.
 
 > When the built-in editor is on (`builtInEditor` + `editable`), clicking an event opens the editor instead of firing `onEventClick`, and create/edit/delete all surface through `onChange`.
 
