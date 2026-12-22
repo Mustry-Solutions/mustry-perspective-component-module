@@ -34,6 +34,19 @@ interface ToolbarProps {
     onNext: () => void;
 }
 
+/** The ISO week after the title. In the plain title the hidden ", " keeps it a
+ *  separate phrase when read ("Jun 15 – Jun 21, 2026, Week 25"); on screen the
+ *  margin separates them. The title button names itself with an aria-label
+ *  instead: browsers put a space between its flex items, before the comma. */
+function WeekLabel({ text }: { text: string }): React.ReactElement {
+    return (
+        <>
+            <span className="mustry-cal-visually-hidden">, </span>
+            <span className="mustry-cal-weeknum">{text}</span>
+        </>
+    );
+}
+
 export function Toolbar(props: ToolbarProps): React.ReactElement {
     const {
         title, weekLabel, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, showWorkWeek, search, emptyLabel, emptyHint, followNow, labels,
@@ -48,15 +61,17 @@ export function Toolbar(props: ToolbarProps): React.ReactElement {
                     onClick={onToggleMini}
                     aria-haspopup="true"
                     aria-expanded={miniOpen}
+                    // Starts with the visible text, so voice control still matches it.
+                    aria-label={weekLabel ? `${title}, ${weekLabel}` : undefined}
                 >
                     {title}
-                    {weekLabel && <span className="mustry-cal-weeknum">{weekLabel}</span>}
+                    {weekLabel && <WeekLabel text={weekLabel} />}
                     <span className="mustry-cal-title-caret" aria-hidden="true">▾</span>
                 </button>
             ) : (
                 <div className="mustry-cal-title">
                     {title}
-                    {weekLabel && <span className="mustry-cal-weeknum">{weekLabel}</span>}
+                    {weekLabel && <WeekLabel text={weekLabel} />}
                 </div>
             )}
             {emptyLabel && <span className="mustry-cal-empty-badge" title={emptyHint || emptyLabel}>{emptyLabel}</span>}
