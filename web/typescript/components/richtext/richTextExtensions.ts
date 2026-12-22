@@ -2,7 +2,7 @@
 // configured limits. Kept apart from the controller because none of it needs a
 // DOM: the schema the features produce, and the plugins' behaviour, are tested
 // under plain node.
-import { Extension, Extensions, getChangedRanges, mergeAttributes } from '@tiptap/core';
+import { Attributes, Extension, Extensions, getChangedRanges, mergeAttributes } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
@@ -208,8 +208,12 @@ export function mentionNode(hooks?: MentionSuggestionHooks) {
             }];
         },
         addAttributes() {
+            const parent: Attributes = this.parent?.() || {};
             return {
-                ...this.parent?.(),
+                ...parent,
+                // Trimmed, so ' bob ' in pasted markup is the id 'bob' in
+                // output.mentions and in what the next Save stores.
+                id: { ...parent.id, parseHTML: (el: HTMLElement) => (el.getAttribute('data-id') || '').trim() || null },
                 mentionSuggestionChar: { default: '@', parseHTML: () => '@', rendered: false }
             };
         },

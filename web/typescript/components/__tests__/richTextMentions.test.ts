@@ -164,6 +164,10 @@ describe('the mention node in data.content', () => {
         expect(back).toEqual(node.attrs);
     });
 
+    it('stores the id trimmed, so " bob " reaches output.mentions as "bob"', () => {
+        expect(parse({ 'data-type': 'mention', 'data-id': ' bob ', 'data-label': 'Bob' })).toMatchObject({ id: 'bob' });
+    });
+
     it('keeps the label it was saved with, whoever data.mentionables lists now', () => {
         expect(parse({ 'data-type': 'mention', 'data-id': 'left-the-company', 'data-label': 'Old Name' }))
             .toMatchObject({ id: 'left-the-company', label: 'Old Name' });
