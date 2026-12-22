@@ -22,6 +22,11 @@ deliberate decision, never an accident.
   and day view title and down the left of the month view. A week that starts on
   another day than Monday shows the ISO week holding most of its days. New label
   `weekNumber` (#271).
+- Calendar: a two-way `state.filter` shows only the events whose title,
+  description or location contains the text, and `config.showSearch` adds a
+  toolbar search box that writes it. It combines with the legend filter, and the
+  month "+N more", the day popover and the list view count matches only. New
+  labels `search` and `noMatches` (#271).
 
 ### Changed
 - The component reference moved out of the README into one page per component

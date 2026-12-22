@@ -9,6 +9,8 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.showMiniNav).toBe(true);
         expect(p.showExport).toBe(false);
         expect(p.showExportIcs).toBe(false);
+        expect(p.showSearch).toBe(false);
+        expect(p.filter).toBe('');
         expect(p.showLegend).toBe(true);
         expect(p.editable).toBe(false);
         expect(p.selectable).toBe(false);
@@ -50,6 +52,12 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.showWeekNumbers).toBe(true);
         expect(p.labels.weekNumber).toBe('KW {n}');
         expect(mapCalendarProps(stubReader({})).labels.weekNumber).toBe('Week {n}');
+    });
+
+    it('reads the search box toggle and the two-way filter (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showSearch: true }, state: { filter: 'pump' } }));
+        expect(p.showSearch).toBe(true);
+        expect(p.filter).toBe('pump');
     });
 
     it('reads followNow (live follow mode, two-way)', () => {

@@ -5,7 +5,7 @@ import {
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
-    isoWeek, displayWeekNumber, CalEvent
+    isoWeek, displayWeekNumber, filterEventsByText, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -927,5 +927,60 @@ describe('displayWeekNumber (#271)', () => {
         expect(displayWeekNumber(at(2027, 1, 3), 0)).toBe(1);
         // Sun 29 Dec 2024 (W52) to Sat 4 Jan 2025 (2025-W01).
         expect(displayWeekNumber(at(2024, 12, 29), 0)).toBe(1);
+    });
+});
+
+describe('filterEventsByText (#271)', () => {
+    const evs: CalEvent[] = [
+        { id: 'a', title: 'Pump overhaul', start: '2026-06-17T09:00:00' },
+        { id: 'b', title: 'Standup', start: '2026-06-17T08:00:00', description: 'Daily PUMP status round' },
+        { id: 'c', title: 'Line review', start: '2026-06-18T09:00:00', location: 'Hall 2, Line 3' },
+        { id: 'd', title: 'Audit', start: '2026-06-19', allDay: true },
+        { id: 'bg', title: 'Downtime', start: '2026-06-17T00:00:00', end: '2026-06-17T06:00:00', display: 'background' }
+    ];
+    const ids = (q: string): string[] => filterEventsByText(evs, q).map((e) => e.id);
+
+    it('keeps everything for an empty or blank query', () => {
+        expect(ids('')).toEqual(['a', 'b', 'c', 'd', 'bg']);
+        expect(ids('   ')).toEqual(['a', 'b', 'c', 'd', 'bg']);
+    });
+
+    it('matches the title and the description, ignoring case and surrounding spaces', () => {
+        expect(ids('pump')).toEqual(['a', 'b', 'bg']);
+        expect(ids('  OVERHAUL ')).toEqual(['a', 'bg']);
+    });
+
+    it('matches the location', () => {
+        expect(ids('hall 2')).toEqual(['c', 'bg']);
+    });
+
+    it('matches a phrase as typed, not its words separately', () => {
+        expect(ids('pump review')).toEqual(['bg']);
+    });
+
+    it('keeps background bands for the time grid, even when nothing else matches', () => {
+        expect(ids('zzz')).toEqual(['bg']);
+    });
+
+    it('matches background bands like any event where they show their title', () => {
+        expect(filterEventsByText(evs, 'zzz', false)).toEqual([]);
+        expect(filterEventsByText(evs, 'downtime', false).map((e) => e.id)).toEqual(['bg']);
+        expect(filterEventsByText(evs, '', false)).toHaveLength(5);
+    });
+
+    it('combines with the legend filter: an event must pass both', () => {
+        const tagged = evs.map((e) => (e.id === 'a' ? { ...e, category: 'maint' } : e));
+        const shown = filterEventsByText(filterHiddenCategories(tagged, ['maint']), 'pump').map((e) => e.id);
+        expect(shown).toEqual(['b', 'bg']);
+    });
+
+    it('filters expanded occurrences by their series text', () => {
+        const series: CalEvent = {
+            id: 's', title: 'Shift handover', start: '2026-06-15T06:00:00', end: '2026-06-15T06:30:00',
+            rrule: { freq: 'daily', count: 3 }
+        };
+        const occ = expandEvents([series, evs[3]], new Date(2026, 5, 14), new Date(2026, 5, 21));
+        expect(filterEventsByText(occ, 'handover')).toHaveLength(3);
+        expect(filterEventsByText(occ, 'audit')).toHaveLength(1);
     });
 });

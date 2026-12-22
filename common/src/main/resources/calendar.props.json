@@ -12,6 +12,7 @@
         "showMiniNav": true,
         "showExport": false,
         "showExportIcs": false,
+        "showSearch": false,
         "editable": false,
         "selectable": false,
         "weekStart": "monday",
@@ -67,6 +68,11 @@
           "type": "boolean",
           "default": false,
           "description": "Show a toolbar button that downloads the loaded events as an iCalendar file (calendar-events.ics) for Outlook, Google Calendar and similar apps. Recurring series stay series."
+        },
+        "showSearch": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show a search box in the toolbar. Typing writes state.filter (after a short pause), which hides the events that do not match."
         },
         "weekStart": {
           "enum": [
@@ -436,6 +442,14 @@
               "type": "string",
               "description": "ISO week number in the week/day toolbar title and the tooltip of the month view week numbers; {n} = the number."
             },
+            "search": {
+              "type": "string",
+              "description": "Placeholder and accessible label of the toolbar search box (config.showSearch)."
+            },
+            "noMatches": {
+              "type": "string",
+              "description": "List view text when the search (state.filter) leaves no events in the visible window."
+            },
             "save": {
               "type": "string",
               "description": "Editor: save button (editing)."
@@ -596,7 +610,8 @@
       "default": {
         "view": "month",
         "followNow": false,
-        "hiddenCategories": []
+        "hiddenCategories": [],
+        "filter": ""
       },
       "properties": {
         "view": {
@@ -621,6 +636,11 @@
           "items": {
             "type": "string"
           }
+        },
+        "filter": {
+          "type": "string",
+          "default": "",
+          "description": "Search filter (two-way): only events whose title, description or location contain this text (ignoring case) are shown, in every view. The toolbar search box (config.showSearch) writes it back; pre-set or bind it to open filtered. It combines with hiddenCategories: an event must pass both. Background bands stay in week and day view, where they show no text; in the list and the day popover they are matched like any event. The exports ignore it."
         }
       }
     },

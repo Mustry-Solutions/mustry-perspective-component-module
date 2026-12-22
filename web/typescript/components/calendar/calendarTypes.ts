@@ -34,6 +34,7 @@ export interface CalendarProps {
     showMiniNav: boolean;
     showExport: boolean;
     showExportIcs: boolean;
+    showSearch: boolean;   // toolbar search box writing state.filter
     categories: Category[];
     showLegend: boolean;
     emptyMessage: string;   // shown in the header (and list) when no events are configured; '' = hidden
@@ -55,6 +56,7 @@ export interface CalendarProps {
     scrollToNow: boolean;
     refreshSeconds: number;
     followNow: boolean;    // live follow mode (two-way: the toolbar's Live toggle writes it back)
+    filter: string;        // search filter (two-way: the toolbar search box writes it back)
     hiddenCategories: string[];   // legend filter (two-way: the prop is the source of truth; legend clicks write it back)
     labels: CalLabels;
     events: CalEvent[];
@@ -149,4 +151,5 @@ export interface CalendarState {
     dayPop: DayPop | null;     // month-view "all events for a day" popover
     monthCap: number;          // how many chips fit a month cell (auto-fit; measured at runtime)
     dayStopIso: string;        // day of the last-focused month create button ('' = none yet)
+    filterDraft: string | null;   // search box text not yet written to state.filter (null = the prop leads)
 }
