@@ -353,27 +353,15 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
     };
 }
 
-/** Timer functions, injectable so the debounce is testable without a DOM. */
-export interface PzTimers {
-    set(fn: () => void, ms: number): unknown;
-    clear(id: unknown): void;
-}
-
-const PZ_TIMERS: PzTimers = {
-    set: (fn, ms) => setTimeout(fn, ms),
-    clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>)
-};
-
 /** The viewport's two-way state write. Gestures write through it, debounced
  *  while they last, and it tells the echo of our own write apart from a change
  *  made elsewhere (a script, or another view bound to the same property), so
  *  only the latter animates. The signature rounds like the write does. */
 export class PzStateWriter {
     private last = '';
-    private pending: unknown = null;
+    private pending: ReturnType<typeof setTimeout> | null = null;
 
-    constructor(private readonly send: (vp: PzViewport) => void,
-                private readonly timers: PzTimers = PZ_TIMERS) {}
+    constructor(private readonly send: (vp: PzViewport) => void) {}
 
     private static sig(vp: PzViewport): string {
         return `${vp.zoom.toFixed(4)}|${Math.round(vp.center.x)}|${Math.round(vp.center.y)}`;
@@ -392,7 +380,7 @@ export class PzStateWriter {
             }
         };
         if (delayMs > 0) {
-            this.pending = this.timers.set(flush, delayMs);
+            this.pending = setTimeout(flush, delayMs);
         } else {
             flush();
         }
@@ -419,7 +407,7 @@ export class PzStateWriter {
     /** Drop a pending write. */
     cancel(): void {
         if (this.pending !== null) {
-            this.timers.clear(this.pending);
+            clearTimeout(this.pending);
             this.pending = null;
         }
     }
