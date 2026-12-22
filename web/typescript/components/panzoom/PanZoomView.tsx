@@ -388,6 +388,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         this.animateTo(cur, target);
     }
 
+    /** A POI the operator picked (edge indicator, minimap dot, Go-to list). Kept
+     *  apart from flyToPoi, which state.target writes also use: scripts are never gated. */
+    private pickPoi = (poi: PzPoi): void => {
+        if (gestureAllowed('poi', this.props.props)) {
+            this.flyToPoi(poi);
+        }
+    };
+
     // --- controls -----------------------------------------------------------------
     private zoomStepBy(dir: 1 | -1): void {
         const p = this.props.props;
@@ -498,7 +506,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 preview={p.minimap.preview}
                 pois={p.pois}
                 onPointerDown={this.onMiniPointerDown}
-                onPoiClick={(poi) => this.flyToPoi(poi)}
+                onPoiClick={this.pickPoi}
             />
         );
     }
@@ -524,7 +532,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                     className="mustry-pz-indicator"
                     style={{ left: ind.x, top: ind.y }}
                     title={poi.name}
-                    onClick={() => this.flyToPoi(poi)}
+                    onClick={() => this.pickPoi(poi)}
                 >
                     <svg viewBox="0 0 24 24" style={{ transform: `rotate(${ind.angle}deg)` }} aria-hidden="true">
                         <path d="M8 5l8 7-8 7z" />
@@ -550,7 +558,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 onChange={(e) => {
                     const poi = p.pois.find((x) => x.name === e.target.value);
                     if (poi) {
-                        this.flyToPoi(poi);
+                        this.pickPoi(poi);
                     }
                 }}
             >
