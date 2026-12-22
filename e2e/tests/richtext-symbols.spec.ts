@@ -55,6 +55,22 @@ async function insideWindow(page: Page, loc: Locator): Promise<void> {
     expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(vp.height - 8);
 }
 
+/** Scroll the nearest scrolling container around `loc` to `top`; returns
+ *  how the container's view and `loc` overlap afterwards. */
+async function scrollAround(loc: Locator, top: number): Promise<{ clipped: 'none' | 'partly' | 'fully' }> {
+    return loc.evaluate((el, t) => {
+        let n = el.parentElement;
+        while (n && !(n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY))) {
+            n = n.parentElement;
+        }
+        n!.scrollTop = t;
+        const v = n!.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const clipped = r.bottom <= v.top ? 'fully' : r.top < v.top ? 'partly' : 'none';
+        return { clipped } as { clipped: 'none' | 'partly' | 'fully' };
+    }, top);
+}
+
 /** The element painted at the centre of `loc`, as seen by a tap there. */
 async function hitsItself(loc: Locator): Promise<boolean> {
     return loc.evaluate((el) => {
@@ -274,23 +290,16 @@ test('richtext symbols: the menu closes when a scrolling container hides its but
     await page.setViewportSize({ width: 1280, height: 1100 });
     await openRoute(page, '/rte-symbols', '.mustry-rte');
     const btn = editorWith(page, 'Symbolen').locator('.mustry-rte-btn[aria-label="Symbolen"]');
-    const scrollBy = (y: number) => btn.evaluate((el, top) => {
-        let n = el.parentElement;
-        while (n && !(n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY))) {
-            n = n.parentElement;
-        }
-        n!.scrollTop = top;
-    }, y);
 
     await btn.click();
     await expect(popup(page)).toBeVisible();
     const top0 = (await popup(page).boundingBox())!.y;
-    // A small scroll: the button is still visible, the popup follows it.
-    await scrollBy(20);
+    // A small scroll: the button is still whole, the popup follows it.
+    expect(await scrollAround(btn, 20)).toEqual({ clipped: 'none' });
     await expect.poll(async () => Math.round(top0 - (await popup(page).boundingBox())!.y)).toBe(20);
-    // Scrolled out of the container's view, though still inside the window:
-    // the menu must not float on over the neighbouring components.
-    await scrollBy(250);
+    // The button starts going under the container's edge, though it is still
+    // inside the window: the menu must not hang on over the neighbours.
+    expect(await scrollAround(btn, 50)).toEqual({ clipped: 'partly' });
     const box = (await btn.boundingBox())!;
     expect(box.y).toBeGreaterThan(0);
     expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height);
@@ -308,4 +317,43 @@ test('richtext symbols: the menu follows a window resize and stays inside it', a
         const b = (await popup(page).boundingBox())!;
         return Math.round(b.x + b.width) <= 760 - 8 && Math.round(b.y + b.height) <= 520 - 8 && b.y >= 8;
     }).toBe(true);
+});
+
+test('richtext symbols: a keyboard-opened menu closed by a scroll hands focus back to the editor', async ({ page }) => {
+    await openRoute(page, '/rte-symbols', '.mustry-rte');
+    const rte = editorWith(page, 'Symbolen');
+    const editor = rte.locator('.ProseMirror');
+    const btn = rte.locator('.mustry-rte-btn[aria-label="Symbolen"]');
+    await editor.click();
+    await shiftTabTo(page, btn);
+    await page.keyboard.press('Enter');
+    await expect(popup(page).getByRole('menuitem', { name: 'Graden' })).toBeFocused();
+
+    // Hiding the button closes the menu the user did not close: focus must
+    // not be left on <body>, where the next keys would go nowhere.
+    expect(await scrollAround(btn, 120)).toEqual({ clipped: 'fully' });
+    await expect(popup(page)).toHaveCount(0);
+    await expect(editor).toBeFocused();
+    await page.keyboard.type('Z');
+    await expect(editor).toContainText('Z');
+});
+
+test("richtext symbols: the popup's clicks and keys do not reach the author's scripts on the editor", async ({ page }) => {
+    await openRoute(page, '/rte-symbols', '.mustry-rte');
+    // The French editor has onClick and onKeyDown DOM scripts counting into a label.
+    const count = page.getByText(/^root events:/);
+    await expect(count).toHaveText('root events: 0');
+    const btn = editorWith(page, 'Symboles').locator('.mustry-rte-btn[aria-label="Symboles"]');
+    await btn.click();
+    // Control: the button sits inside the editor, so its click does count.
+    await expect(count).toHaveText('root events: 1');
+
+    const group = popup(page).getByRole('menuitem', { name: 'Ligne 3' });
+    await group.click();
+    await group.press('x');
+    // Close with the button again: the second count arrives after anything
+    // the popup might have sent, so exactly 2 means the popup sent nothing.
+    await btn.click();
+    await expect(popup(page)).toHaveCount(0);
+    await expect(count).toHaveText('root events: 2');
 });

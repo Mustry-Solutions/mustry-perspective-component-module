@@ -1,9 +1,13 @@
 {
  "custom": {
-  "doc": "<p>Motor M-12: running at 98</p>"
+  "doc": "<p>Motor M-12: running at 98</p>",
+  "rootEvents": 0
  },
  "propConfig": {
   "custom.doc": {
+   "persistent": true
+  },
+  "custom.rootEvents": {
    "persistent": true
   }
  },
@@ -94,6 +98,22 @@
         }
        }
       ]
+     },
+     "dom": {
+      "onClick": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# An author's DOM handler on the editor's root: the symbols menu's\n\t# clicks and keys must not reach it (the popup is portalled).\n\tself.view.custom.rootEvents = self.view.custom.rootEvents + 1"
+       }
+      },
+      "onKeyDown": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# An author's DOM handler on the editor's root: the symbols menu's\n\t# clicks and keys must not reach it (the popup is portalled).\n\tself.view.custom.rootEvents = self.view.custom.rootEvents + 1"
+       }
+      }
      }
     },
     "meta": {
@@ -126,6 +146,34 @@
      "y": 300,
      "width": 380,
      "height": 200
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "style": {
+      "fontSize": "12px"
+     }
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "expr",
+       "config": {
+        "expression": "'root events: ' + {view.custom.rootEvents}"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "rootEventsLabel"
+    },
+    "position": {
+     "x": 16,
+     "y": 504,
+     "width": 380,
+     "height": 22
     }
    },
    {
