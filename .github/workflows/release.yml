@@ -104,6 +104,28 @@ jobs:
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
 
+      # Only main went through review and the required checks, and the release
+      # job does not rerun E2E, so a tag on any other commit must not publish.
+      # A beta build too: its notes say it ships what main holds. A dry run
+      # only warns, because it exists to try the pipeline on a branch before
+      # merging, and it never publishes.
+      - name: Check the commit is on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ steps.ver.outputs.publish }}
+        run: |
+          # "identical" or "behind": main already contains the commit. A gh
+          # error ends the step (bash -e), so the check fails closed.
+          on_main="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq '.status')"
+          if [ "$on_main" = "identical" ] || [ "$on_main" = "behind" ]; then
+            echo "$GITHUB_SHA is on main"
+          elif [ "$PUBLISH" = "true" ]; then
+            echo "::error::$GITHUB_SHA is not on main ($on_main). Tag a commit on main."
+            exit 1
+          else
+            echo "::warning::$GITHUB_SHA is not on main ($on_main). A real tag on this commit would stop here."
+          fi
+
       # Only the beta path: the required checks already guard a normal release.
       - name: Check this commit tested this Ignition beta
         if: ${{ steps.ver.outputs.prerelease == 'true' }}

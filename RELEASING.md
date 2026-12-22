@@ -50,8 +50,9 @@ Releases are driven entirely by an annotated git tag `vX.Y.Z`.
    left on the old number would claim to be the release it follows and
    install as a downgrade.
 
-The tag should point at a commit already on `main` (hence already green — the
-release build signs the artifact rather than re-running the e2e gateway).
+The tag must point at a commit already on `main` (hence already green: the
+release build signs the artifact rather than re-running the e2e gateway). The
+workflow stops before it builds anything if the commit isn't on `main`.
 
 Versioning is semver; pre-1.0 the prop schemas may still change (the CI schema
 guard flags removed/renamed keys — see `CHANGELOG.md`).
