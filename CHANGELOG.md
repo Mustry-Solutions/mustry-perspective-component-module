@@ -18,6 +18,11 @@ deliberate decision, never an accident.
   viewport flies to fit it; Escape or a tiny rectangle cancels, and a
   shift-click still reaches the embedded view. `config.zoom.box` (default on)
   and `config.locked` turn it off (#318).
+- Pan & Zoom View: back/forward viewport history. Two buttons in the controls
+  step through the views visited by discrete moves (a POI, `state.target`,
+  home, fit, a minimap jump, double-click, box zoom), like a browser; plain
+  pans and zooms and `state.zoom` / `state.center` writes are not recorded.
+  Keeps the last 50 views; hidden with the other controls when locked (#317).
 
 ### Changed
 - The component reference moved out of the README into one page per component
