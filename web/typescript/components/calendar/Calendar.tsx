@@ -1069,6 +1069,8 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 dayEndHour={this.props.props.dayEndHour}
                 slotMinutes={this.props.props.slotMinutes}
                 shifts={this.props.props.shifts}
+                workHours={this.props.props.workHours}
+                workDays={this.props.props.workDays}
                 nowMinutes={nowMinutesInZone(this.props.props.timezone)}
                 preview={this.state.preview}
                 categories={this.props.props.categories}

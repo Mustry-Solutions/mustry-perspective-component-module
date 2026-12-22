@@ -5,7 +5,7 @@
 import { csvCell } from '../../shared/csv';
 import { buildIcs, IcsOptions } from '../../shared/ics';
 import {
-    addDays, fmtDate, parseDate, startOfWeek, sameDay, pad2, today, toEpochMs
+    addDays, fmtDate, parseDate, startOfWeek, sameDay, pad2, today, toEpochMs, WEEK_START_DAYS, WeekStart
 } from '../../shared/dateUtils';
 import { occurrenceOf, OccurrenceTag, RRule } from '../../shared/recurrence';
 import { DayCell, MonthGrid, buildMonthGrid } from '../../shared/monthGrid';
@@ -618,6 +618,60 @@ export function backgroundBandsForDay(events: CalEvent[], dayIso: string, winSta
         }
     }
     return out;
+}
+
+// --- working hours (config.workdayStart / workdayEnd / workDays) ---------------
+
+/** Monday to Friday, as Date.getDay() indexes: config.workDays when it names no valid day. */
+export const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5];
+
+/** config.workDays (weekday names, as config.weekStart spells them) as sorted
+ *  Date.getDay() indexes (0 = Sunday). Unknown names are dropped; when none is
+ *  left the work week is Monday to Friday, so a typo never empties it. */
+export function parseWorkDays(raw: ReadonlyArray<unknown> | null | undefined): number[] {
+    const days = (raw || [])
+        .map((v) => WEEK_START_DAYS.indexOf(String(v ?? '').toLowerCase() as WeekStart))
+        .filter((d, i, all) => d >= 0 && all.indexOf(d) === i)
+        .sort((a, b) => a - b);
+    return days.length ? days : DEFAULT_WORK_DAYS.slice();
+}
+
+/** The working day as wall minutes: config.workdayStart/End 'HH:mm' (the end may
+ *  be '24:00'), or null when either is unset, malformed or the end isn't after
+ *  the start. Null means no shading at all. */
+export function parseWorkHours(start: string, end: string): { startMin: number; endMin: number } | null {
+    const min = (v: string): number | null => {
+        const m = /^(\d{1,2}):(\d{2})$/.exec((v || '').trim());
+        if (!m) {
+            return null;
+        }
+        const t = Number(m[1]) * 60 + Number(m[2]);
+        return Number(m[2]) < 60 && t <= 24 * 60 ? t : null;
+    };
+    const s = min(start);
+    const e = min(end);
+    return s !== null && e !== null && s < e ? { startMin: s, endMin: e } : null;
+}
+
+/** The parts of one day's visible [winStart, winEnd) minute window that fall
+ *  outside working hours, to be dimmed: the whole window on a day not in
+ *  `workDays`, else the stretch before the start and after the end. None when
+ *  shading is off (`hours` null). */
+export function offHoursBands(
+    dow: number, hours: { startMin: number; endMin: number } | null, workDays: ReadonlyArray<number>,
+    winStart: number, winEnd: number
+): Array<{ startMin: number; endMin: number }> {
+    if (!hours || winEnd <= winStart) {
+        return [];
+    }
+    if (workDays.indexOf(dow) < 0) {
+        return [{ startMin: winStart, endMin: winEnd }];
+    }
+    const bands = [
+        { startMin: winStart, endMin: Math.min(hours.startMin, winEnd) },
+        { startMin: Math.max(hours.endMin, winStart), endMin: winEnd }
+    ];
+    return bands.filter((b) => b.endMin > b.startMin);
 }
 
 // --- month-view keyboard create buttons (one Tab stop, arrows move it) --------

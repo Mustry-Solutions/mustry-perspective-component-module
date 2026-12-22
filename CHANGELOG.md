@@ -27,6 +27,10 @@ deliberate decision, never an accident.
   toolbar search box that writes it. It combines with the legend filter, and the
   month "+N more", the day popover and the list view count matches only. New
   labels `search` and `noMatches` (#271).
+- Calendar: `config.workdayStart`, `workdayEnd` and `workDays` dim the time
+  outside working hours, and every day off, in week and day view. The shading is
+  a hatched tint under background bands, shift lines and events, themable with
+  `--cal-offhours-bg` and `--cal-offhours-line` (#271).
 
 ### Changed
 - The component reference moved out of the README into one page per component

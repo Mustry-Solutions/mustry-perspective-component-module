@@ -52,6 +52,8 @@ export interface CalendarProps {
     dayEndHour: number;
     slotMinutes: number;   // week/day grid resolution + snapping (a divisor of 60: 60/30/15/10/5)
     shifts: ShiftDef[];    // week/day: labelled boundary lines at each shift's start time
+    workHours: { startMin: number; endMin: number } | null;   // week/day: working day as wall minutes (null = no shading)
+    workDays: number[];    // working days as Date.getDay() indexes (shading; never empty)
     scrollToHour: number;
     scrollToNow: boolean;
     refreshSeconds: number;

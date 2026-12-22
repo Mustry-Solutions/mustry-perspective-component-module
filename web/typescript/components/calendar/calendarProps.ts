@@ -3,7 +3,7 @@
 import { PropReader } from '../../shared/propReader';
 import { knownTimeZone, toWeekStart } from '../../shared/dateUtils';
 import { CalendarProps, CalLabels, CalView, Category } from './calendarTypes';
-import { CalEvent } from './calendarLogic';
+import { CalEvent, parseWorkDays, parseWorkHours } from './calendarLogic';
 import { calendarLabelBase, EN_CALENDAR_LABELS } from '../../shared/labelPacks';
 import { parseShifts } from '../../shared/shifts';
 
@@ -89,6 +89,8 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         dayEndHour: tree.readNumber('config.dayEndHour', 24),
         slotMinutes: ((v) => (Number.isFinite(v) && v >= 5 && v <= 60 && 60 % v === 0 ? v : 60))(tree.readNumber('config.slotMinutes', 60)),
         shifts: parseShifts(tree.readArray('config.shifts', [])),
+        workHours: parseWorkHours(tree.readString('config.workdayStart', ''), tree.readString('config.workdayEnd', '')),
+        workDays: parseWorkDays(tree.readArray('config.workDays', [])),
         scrollToHour: tree.readNumber('config.scrollToHour', 7),
         scrollToNow: tree.readBoolean('config.scrollToNow', false),
         refreshSeconds: tree.readNumber('config.refreshSeconds', 0),
