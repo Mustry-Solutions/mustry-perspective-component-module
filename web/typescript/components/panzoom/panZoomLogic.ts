@@ -402,6 +402,13 @@ export class PzStateWriter {
         return false;
     }
 
+    /** True when writing `a` would put `b` in the state: the same values once
+     *  rounded like the write. A draft that matches its state has landed; a
+     *  stricter test leaves drafts behind whose write was skipped as a repeat. */
+    static matches(a: PzViewport, b: PzViewport): boolean {
+        return PzStateWriter.sig(a) === PzStateWriter.sig(b);
+    }
+
     /** Make the next write go out even if it repeats the last one. */
     forget(): void {
         this.last = '';

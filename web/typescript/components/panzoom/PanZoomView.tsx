@@ -140,9 +140,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.syncSnapshot();
         }
         const d = this.state.draft;
-        if (d && !this.flyRaf && Math.abs(p.zoom - d.zoom) < 1e-6
-            && Math.abs(p.center.x - d.center.x) < 0.5
-            && Math.abs(p.center.y - d.center.y) < 0.5) {
+        if (d && !this.flyRaf && PzStateWriter.matches(d, { zoom: p.zoom, center: p.center })) {
             this.setState({ draft: null });   // the write echoed back; props lead again
         }
         const q = prevProps.props;
@@ -609,9 +607,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const vp = this.vp();
         const t = viewTransform(vp, this.state.viewportW, this.state.viewportH);
         const mountPath = `${store.view.mountPath}.pz${store.addressPath.join('_')}`;
-        // a draft means a gesture or animation is live: the hysteresis band applies
+        // the hysteresis band is for a pinch, the one input that can rest on a threshold
         const params = this.zoomStepReady()
-            ? this.zoomLevel.params(p.viewParams, p.zoomLevels, p.zoomLevelParam, vp.zoom, this.state.draft !== null)
+            ? this.zoomLevel.params(p.viewParams, p.zoomLevels, p.zoomLevelParam, vp.zoom, this.gestures.pinching)
             : p.viewParams;
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>

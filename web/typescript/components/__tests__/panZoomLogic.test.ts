@@ -427,3 +427,18 @@ describe('PzStateWriter', () => {
         expect(sent).toHaveLength(2);
     });
 });
+
+describe('PzStateWriter.matches', () => {
+    const at = (zoom: number, x: number, y: number) => ({ zoom, center: { x, y } });
+    it('a draft matches the state its write would give', () => {
+        // a pinch ending at 1.01004 after a write at 1.01002: the last write is
+        // skipped as a repeat, so the state stays 1.01002 and the draft must land
+        expect(PzStateWriter.matches(at(1.01004, 100, 200), at(1.01002, 100, 200))).toBe(true);
+        // centers are written rounded: 100.5 goes out as 101
+        expect(PzStateWriter.matches(at(1, 100.5, 199.6), at(1, 101, 200))).toBe(true);
+    });
+    it('a real difference does not match', () => {
+        expect(PzStateWriter.matches(at(1.0101, 100, 200), at(1.01, 100, 200))).toBe(false);
+        expect(PzStateWriter.matches(at(1, 100, 200), at(1, 102, 200))).toBe(false);
+    });
+});

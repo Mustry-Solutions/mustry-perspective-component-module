@@ -54,7 +54,7 @@ The param is a step, not the zoom: 0 below the first threshold, then one more fr
 
 A zoom exactly on a threshold gets the higher step: at 100% the view above shows step 2. The thresholds are sorted and duplicates dropped, and entries that are not positive numbers are ignored. The component sends the param only when the step changes, so wheel ticks and drags inside one step do not touch the embedded view. Crossing thresholds during a fly-to or an inertia glide changes it on the way.
 
-While the zoom is moving (a pinch, the wheel, a fly-to), the step changes only once the zoom is 3% past a threshold. A pinch resting right on a threshold would otherwise flip the detail on and off. When the view stops, the step is exact again.
+During a two-finger pinch on a touch screen, the step changes only once the zoom is 3% past a threshold: a pinch resting right on a threshold would otherwise flip the detail on and off. When the fingers lift, the step is exact again. The wheel (a trackpad pinch too, which arrives as wheel events), the buttons and flights change it exactly at the threshold.
 
 - `config.zoomLevelParam` renames the param (default `zoomLevel`). The embedded view must define it as an input param. A param of the same name in `config.viewParams` wins over the step.
 - `output.zoomLevel` holds the same step, for other components to bind to. It is 0 while `config.zoomLevels` is empty.

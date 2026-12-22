@@ -1,9 +1,9 @@
 // Declutter by zoom level: turn the zoom into a step number for the embedded
 // view. Pure logic (node-tested, no DOM).
 
-/** How far past a threshold a live gesture or animation must go before the step
- *  changes, as a fraction of the threshold. Without it a pinch resting on a
- *  threshold flips the step, and re-renders the embedded view, on every jitter. */
+/** How far past a threshold a pinch must go before the step changes, as a
+ *  fraction of the threshold. Without it a pinch resting on a threshold flips
+ *  the step, and re-renders the embedded view, on every jitter. */
 export const PZ_ZOOM_LEVEL_BAND = 0.03;
 
 /** config.zoomLevels as thresholds: positive finite numbers (numeric strings
@@ -58,8 +58,8 @@ export class PzZoomLevel {
         return Math.max(0, this.current);
     }
 
-    /** `moving`: a gesture or animation is live, so the band applies. At rest
-     *  the step is exact, so where the view stops decides it, not the way in.
+    /** `moving`: a pinch is under way, so the band applies. Otherwise the step
+     *  is exact, so where the view stops decides it, not the way in.
      *  With no levels, `base` comes back as is: no param at all. The author's
      *  own param of the same name wins. */
     params(base: Record<string, unknown>, levels: number[], name: string,
