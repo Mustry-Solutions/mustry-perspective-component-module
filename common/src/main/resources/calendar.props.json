@@ -152,11 +152,13 @@
         "workdayStart": {
           "type": "string",
           "default": "",
+          "pattern": "^\\s*(([01]?[0-9]|2[0-3]):[0-5][0-9])?\\s*$",
           "description": "Week/Day views: start of the working day as a zone-local wall time HH:mm (e.g. 07:30). With workdayEnd set too, the time outside working hours, and the whole of every day not in workDays, is dimmed. Empty = no shading."
         },
         "workdayEnd": {
           "type": "string",
           "default": "",
+          "pattern": "^\\s*(([01]?[0-9]|2[0-3]):[0-5][0-9]|24:00)?\\s*$",
           "description": "Week/Day views: end of the working day as a zone-local wall time HH:mm (24:00 allowed), after workdayStart. Empty = no shading."
         },
         "workDays": {
