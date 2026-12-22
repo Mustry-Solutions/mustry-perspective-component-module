@@ -13,7 +13,7 @@ import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
     PzPoi, PzPoint, PzViewport, clampCenter, clampZoom,
     contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
-    flyStep, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
+    flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
@@ -70,7 +70,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             const c = this.cs();
             return {
                 minZoom: p.minZoom, maxZoom: p.maxZoom, zoomStep: p.zoomStep,
-                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom,
+                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom, locked: p.locked,
                 contentW: c.w, contentH: c.h,
                 viewportW: this.state.viewportW, viewportH: this.state.viewportH
             };
@@ -416,7 +416,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private onMiniPointerDown = (e: React.PointerEvent, scale: number): void => {
         e.stopPropagation();   // never starts a viewport pan
         const el = this.miniRef.current;
-        if (!el || (e.pointerType === 'mouse' && e.button !== 0)
+        if (!el || !gestureAllowed('minimap', this.props.props)
+            || (e.pointerType === 'mouse' && e.button !== 0)
             || (e.target instanceof Element && e.target.closest('.mustry-pz-mini-poi'))) {
             return;   // a POI dot flies there on click instead
         }
@@ -472,7 +473,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     private minimapPlacement(): ReturnType<typeof minimapAnchor> {
         const p = this.props.props;
-        return minimapAnchor(p.minimap.position, p.showControls, p.showPoiList && p.pois.length > 0);
+        return minimapAnchor(p.minimap.position, this.controlsShown(), p.showPoiList && p.pois.length > 0);
     }
 
     private renderMinimap(vp: PzViewport): React.ReactNode {
@@ -564,8 +565,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         return pzLabelBase(this.props.props.locale);
     }
 
+    /** Locked hides the controls rather than leaving buttons that do nothing. */
+    private controlsShown(): boolean {
+        const p = this.props.props;
+        return p.showControls && gestureAllowed('controls', p);
+    }
+
     private renderControls(): React.ReactNode {
-        if (!this.props.props.showControls) {
+        if (!this.controlsShown()) {
             return null;
         }
         const L = this.labels();
@@ -595,7 +602,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
                 <div
-                    className="mustry-pz-viewport"
+                    className={`mustry-pz-viewport${p.locked ? ' mustry-pz-locked' : ''}`}
                     ref={this.viewportRef}
                     onPointerDown={this.gestures.pointerDown}
                     onDoubleClick={this.gestures.doubleClick}

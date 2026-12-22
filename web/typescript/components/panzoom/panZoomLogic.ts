@@ -352,3 +352,31 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
         }
     };
 }
+
+/** The user gestures that move the viewport. Script and binding writes to
+ *  state.zoom/center/target are not gestures and are never gated. */
+export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'controls' | 'minimap' | 'poi';
+
+export interface PzGestureFlags {
+    locked: boolean;           // config.locked: a view-only wall display
+    wheelZoom: boolean;
+    doubleClickZoom: boolean;
+}
+
+/** The one place that decides whether a user gesture may move the viewport, so
+ *  every gesture (and any added later) answers to config.locked the same way.
+ *  POI navigation (edge indicators, minimap POI dots, the Go-to list) stays
+ *  allowed when locked: it is a deliberate pick of a named target, not a brush
+ *  against the screen, and the Go-to list has its own switch. */
+export function gestureAllowed(gesture: PzGesture, flags: PzGestureFlags): boolean {
+    switch (gesture) {
+        case 'poi':
+            return true;
+        case 'wheel':
+            return !flags.locked && flags.wheelZoom;
+        case 'doubleClick':
+            return !flags.locked && flags.doubleClickZoom;
+        default:
+            return !flags.locked;
+    }
+}
