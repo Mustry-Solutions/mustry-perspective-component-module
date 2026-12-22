@@ -20,8 +20,8 @@ const PALETTES: RtePalettes = {
     color: resolvePalette('color', [], EN),
     highlight: resolvePalette('highlight', [], EN)
 };
-const RED = 'var(--error, #de1b1b)';
-const YELLOW = 'color-mix(in srgb, #ffd400 45%, transparent)';
+const RED = 'color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))';
+const YELLOW = 'color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa))';
 
 function schema(over: Partial<Omit<RteSchemaOpts, 'features'>> & { features?: Partial<RteFeatures> } = {}): Schema {
     const opts: RteSchemaOpts = {
@@ -78,8 +78,8 @@ describe('safeCssColor: what a palette value may hold', () => {
 describe('matchPalette: only palette colours enter the document', () => {
     it('returns the palette spelling for a match, ignoring case and spacing', () => {
         expect(matchPalette(RED, PALETTES.color)).toBe(RED);
-        expect(matchPalette('VAR(--ERROR,#DE1B1B)', PALETTES.color)).toBe(RED);
-        expect(matchPalette(' var( --error , #de1b1b ) ', PALETTES.color)).toBe(RED);
+        expect(matchPalette('COLOR-MIX(IN SRGB,VAR(--ERROR,#DE1B1B) 60%,VAR(--NEUTRAL-90,#323232))', PALETTES.color)).toBe(RED);
+        expect(matchPalette(' color-mix( in srgb , var( --error , #de1b1b ) 60% , var(--neutral-90, #323232) ) ', PALETTES.color)).toBe(RED);
     });
 
     it('matches the browser\'s spelling of a palette colour, as a saved note holds it', () => {
@@ -97,6 +97,7 @@ describe('matchPalette: only palette colours enter the document', () => {
         expect(matchPalette('red', PALETTES.color)).toBeNull();
         expect(matchPalette('#de1b1b', PALETTES.color)).toBeNull();
         expect(matchPalette('var(--error)', PALETTES.color)).toBeNull();
+        expect(matchPalette('var(--error, #de1b1b)', PALETTES.color)).toBeNull();
         expect(matchPalette(null, PALETTES.color)).toBeNull();
     });
 });
@@ -110,15 +111,17 @@ describe('resolvePalette: config.palette as bound', () => {
     });
 
     it('replaces the built-in palette with the configured entries, in order', () => {
+        const green = BUILT_IN_PALETTES.color[2].value;
+        const blue = BUILT_IN_PALETTES.color[3].value;
         expect(resolvePalette('color', [
             { value: '#c00000', name: 'Alarm' },
-            { value: 'var(--success, #038537)' },
-            'var(--info, #3272d9)',
+            { value: green },
+            blue,
             { value: '#123456' }
         ], EN)).toEqual([
             { value: '#c00000', name: 'Alarm' },
-            { value: 'var(--success, #038537)', name: 'Green' },
-            { value: 'var(--info, #3272d9)', name: 'Blue' },
+            { value: green, name: 'Green' },
+            { value: blue, name: 'Blue' },
             { value: '#123456', name: '#123456' }
         ]);
     });
@@ -152,7 +155,7 @@ describe('text colour in the schema', () => {
     const s = schema();
 
     it('round-trips a palette colour exactly', () => {
-        const attrs = parse(s, 'textStyle', { style: 'color: var(--error, #de1b1b)' });
+        const attrs = parse(s, 'textStyle', { style: `color: ${RED}` });
         expect(attrs).toEqual({ color: RED });
         const [tag, out] = render(s, 'textStyle', attrs as Record<string, unknown>);
         expect(tag).toBe('span');
@@ -161,7 +164,7 @@ describe('text colour in the schema', () => {
     });
 
     it('stores the palette spelling of a colour written differently', () => {
-        expect(parse(s, 'textStyle', { style: 'COLOR:var(--error,#DE1B1B)' })).toEqual({ color: RED });
+        expect(parse(s, 'textStyle', { style: `COLOR:${RED.toUpperCase().replace(/, /g, ',')}` })).toEqual({ color: RED });
     });
 
     it('drops a pasted colour outside the palette, span and all', () => {

@@ -1,7 +1,7 @@
 {
  "custom": {
-  "seed": "<p>Pump P-7: <span style=\"color: var(--error, #de1b1b)\">leak</span> found, <mark data-color=\"color-mix(in srgb, #ffd400 45%, transparent)\" style=\"background-color: color-mix(in srgb, #ffd400 45%, transparent); color: inherit\">check seal</mark> before restart.</p><p>Pasted: <span style=\"color: #00ff00\">lime</span>, <span style=\"position: fixed; inset: 0; color: var(--success, #038537); background: url(https://evil.example/x.png)\" onclick=\"window.__rtePwned=1\">crafted</span>, <mark>bare mark</mark>, <mark style=\"background-color: yellow\">yellow mark</mark>.</p>",
-  "doc": "<p>Pump P-7: <span style=\"color: var(--error, #de1b1b)\">leak</span> found, <mark data-color=\"color-mix(in srgb, #ffd400 45%, transparent)\" style=\"background-color: color-mix(in srgb, #ffd400 45%, transparent); color: inherit\">check seal</mark> before restart.</p><p>Pasted: <span style=\"color: #00ff00\">lime</span>, <span style=\"position: fixed; inset: 0; color: var(--success, #038537); background: url(https://evil.example/x.png)\" onclick=\"window.__rtePwned=1\">crafted</span>, <mark>bare mark</mark>, <mark style=\"background-color: yellow\">yellow mark</mark>.</p>",
+  "seed": "<p>Pump P-7: <span style=\"color: color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))\">leak</span> found, <mark data-color=\"color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa))\" style=\"background-color: color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa)); color: inherit\">check seal</mark> before restart.</p><p>Pasted: <span style=\"color: #00ff00\">lime</span>, <span style=\"position: fixed; inset: 0; color: color-mix(in srgb, var(--success, #038537) 65%, var(--neutral-90, #323232)); background: url(https://evil.example/x.png)\" onclick=\"window.__rtePwned=1\">crafted</span>, <mark>bare mark</mark>, <mark style=\"background-color: yellow\">yellow mark</mark>.</p>",
+  "doc": "<p>Pump P-7: <span style=\"color: color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))\">leak</span> found, <mark data-color=\"color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa))\" style=\"background-color: color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa)); color: inherit\">check seal</mark> before restart.</p><p>Pasted: <span style=\"color: #00ff00\">lime</span>, <span style=\"position: fixed; inset: 0; color: color-mix(in srgb, var(--success, #038537) 65%, var(--neutral-90, #323232)); background: url(https://evil.example/x.png)\" onclick=\"window.__rtePwned=1\">crafted</span>, <mark>bare mark</mark>, <mark style=\"background-color: yellow\">yellow mark</mark>.</p>",
   "lastSave": "",
   "colorOn": true,
   "highlightOn": true
@@ -277,7 +277,7 @@
          "name": "Alarm"
         },
         {
-         "value": "var(--info, #3272d9)"
+         "value": "color-mix(in srgb, var(--info, #3272d9) 65%, var(--neutral-90, #323232))"
         }
        ],
        "highlight": [
@@ -289,7 +289,7 @@
       }
      },
      "data": {
-      "content": "<p><span style=\"color: #C00000\">alarm</span>, <span style=\"color: rgb(192, 0, 0);\">saved alarm</span> and <span style=\"color: var(--error, #de1b1b)\">built-in red</span>, <mark data-color=\"rgb(255 230 0 / 40%)\">marker</mark>.</p>"
+      "content": "<p><span style=\"color: #C00000\">alarm</span>, <span style=\"color: rgb(192, 0, 0);\">saved alarm</span> and <span style=\"color: color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))\">built-in red</span>, <mark data-color=\"rgb(255 230 0 / 40%)\">marker</mark>.</p>"
      }
     },
     "meta": {

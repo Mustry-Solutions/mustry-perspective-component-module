@@ -18,32 +18,36 @@ export interface RtePalettes {
 
 /**
  * The built-in palettes. A stored colour is the CSS value itself, so a note
- * follows the session's theme: `var(--error, …)` is a light-theme red in the
- * light theme and a dark-theme red in the dark one. The fallback after the
- * comma is the stock light theme's value, for a theme without the variable
- * and for the HTML read outside Perspective.
+ * follows the session's theme. Each value mixes a stock theme colour with a
+ * theme neutral, and the fallback inside each var() is the stock light
+ * theme's value, for a theme without the variable and for the HTML read
+ * outside Perspective.
  *
- * Text colours are the stock themes' functional colours, which each theme
- * picks to read on its own background. Highlights are the same colours made
- * translucent, so the tint is light on a light page and dark on a dark one
- * and the text on it keeps the theme's text colour. Yellow has no theme
- * variable, but a translucent yellow works on both.
+ * Text colours are a functional colour (`--error`, `--info`, ...) mixed
+ * toward the theme's text colour (`--neutral-90`): darker on a light theme,
+ * lighter on a dark one, so they gain contrast in both. Highlights are a
+ * colour mixed toward the page background (`--neutral-10`): a light tint on
+ * a light theme, a dark one on a dark theme. The percentages are the
+ * highest that keep every built-in text colour at 4.5:1 or more on the page
+ * and on every built-in highlight, and the theme's text colour on every
+ * highlight, in all six stock themes (richTextPaletteContrast.test.ts).
+ * Yellow has no theme variable; mixed toward the background it works on both.
  */
 export const BUILT_IN_PALETTES: { [K in PaletteKind]: Array<{ id: PaletteColorId; value: string }> } = {
     color: [
-        { id: 'red', value: 'var(--error, #de1b1b)' },
-        { id: 'orange', value: 'var(--warning, #ad5f00)' },
-        { id: 'green', value: 'var(--success, #038537)' },
-        { id: 'blue', value: 'var(--info, #3272d9)' },
-        { id: 'purple', value: 'var(--qual-1, #7d3cbd)' },
-        { id: 'grey', value: 'var(--neutral-60, #767676)' }
+        { id: 'red', value: 'color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))' },
+        { id: 'orange', value: 'color-mix(in srgb, var(--warning, #ad5f00) 65%, var(--neutral-90, #323232))' },
+        { id: 'green', value: 'color-mix(in srgb, var(--success, #038537) 65%, var(--neutral-90, #323232))' },
+        { id: 'blue', value: 'color-mix(in srgb, var(--info, #3272d9) 65%, var(--neutral-90, #323232))' },
+        { id: 'purple', value: 'color-mix(in srgb, var(--qual-1, #7d3cbd) 50%, var(--neutral-90, #323232))' },
+        { id: 'grey', value: 'color-mix(in srgb, var(--neutral-60, #767676) 60%, var(--neutral-90, #323232))' }
     ],
     highlight: [
-        { id: 'yellow', value: 'color-mix(in srgb, #ffd400 45%, transparent)' },
-        { id: 'orange', value: 'color-mix(in srgb, var(--warning, #ad5f00) 30%, transparent)' },
-        { id: 'red', value: 'color-mix(in srgb, var(--error, #de1b1b) 25%, transparent)' },
-        { id: 'green', value: 'color-mix(in srgb, var(--success, #038537) 25%, transparent)' },
-        { id: 'blue', value: 'color-mix(in srgb, var(--info, #3272d9) 30%, transparent)' }
+        { id: 'yellow', value: 'color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa))' },
+        { id: 'orange', value: 'color-mix(in srgb, var(--warning, #ad5f00) 20%, var(--neutral-10, #fafafa))' },
+        { id: 'red', value: 'color-mix(in srgb, var(--error, #de1b1b) 20%, var(--neutral-10, #fafafa))' },
+        { id: 'green', value: 'color-mix(in srgb, var(--success, #038537) 20%, var(--neutral-10, #fafafa))' },
+        { id: 'blue', value: 'color-mix(in srgb, var(--info, #3272d9) 20%, var(--neutral-10, #fafafa))' }
     ]
 };
 

@@ -74,17 +74,21 @@ for i in [unicode(i) for i in event.mentions if unicode(i) in known]:
 
 The colours come from a fixed palette, not a free picker. `config.palette` has two lists, `color` (text) and `highlight` (background), each of `{value, name}`. An empty list (the default) means the built-in palette:
 
-| Name | Text colour (`color`) | Highlight (`highlight`) |
-|---|---|---|
-| Yellow | | `color-mix(in srgb, #ffd400 45%, transparent)` |
-| Red | `var(--error, #de1b1b)` | `color-mix(in srgb, var(--error, #de1b1b) 25%, transparent)` |
-| Orange | `var(--warning, #ad5f00)` | `color-mix(in srgb, var(--warning, #ad5f00) 30%, transparent)` |
-| Green | `var(--success, #038537)` | `color-mix(in srgb, var(--success, #038537) 25%, transparent)` |
-| Blue | `var(--info, #3272d9)` | `color-mix(in srgb, var(--info, #3272d9) 30%, transparent)` |
-| Purple | `var(--qual-1, #7d3cbd)` | |
-| Grey | `var(--neutral-60, #767676)` | |
+Text colours are `color-mix(in srgb, <colour> <p>%, var(--neutral-90, #323232))`, highlights `color-mix(in srgb, <colour> 20%, var(--neutral-10, #fafafa))`:
 
-What `data.content` holds is the browser's spelling of the palette value: a value with a theme variable as written, `<span style="color: var(--error, #de1b1b);">leak</span>`, and a literal colour the way browsers write it (`#C00000` becomes `rgb(192, 0, 0)`), which still matches the palette when the note is loaded again. A highlight also keeps the palette value as written in `data-color`: `<mark data-color="…" style="background-color: …; color: inherit;">check</mark>`. A theme variable resolves in the session's theme, so a note saved in the light theme shows the dark theme's red in the dark theme. The colour after the comma is the stock light theme's value, used by a theme without that variable and wherever the HTML is shown outside Perspective. Highlights are translucent, so the tint is light on a light page and dark on a dark one, and the text on it keeps the theme's text colour. Text and highlight have separate palettes because a colour that reads well as text hides text as a background, and the other way round.
+| Name | Text colour: colour, p | Highlight: colour |
+|---|---|---|
+| Yellow | | `#ffd400` |
+| Red | `var(--error, #de1b1b)`, 60% | `var(--error, #de1b1b)` |
+| Orange | `var(--warning, #ad5f00)`, 65% | `var(--warning, #ad5f00)` |
+| Green | `var(--success, #038537)`, 65% | `var(--success, #038537)` |
+| Blue | `var(--info, #3272d9)`, 65% | `var(--info, #3272d9)` |
+| Purple | `var(--qual-1, #7d3cbd)`, 50% | |
+| Grey | `var(--neutral-60, #767676)`, 60% | |
+
+A text colour is a theme colour mixed toward the theme's text colour, so it is darker on a light theme and lighter on a dark one. A highlight is a colour mixed toward the page background: a light tint on a light theme, a dark one on a dark theme. In all six stock themes (light, dark and their -warm and -cool variants) every built-in text colour reaches 4.5:1 on the page and on every built-in highlight, and the theme's text colour reaches 4.5:1 on every highlight. So "**leak**" in red on yellow stays readable in both. The stock theme colours on their own do not: `--info` is 4.4:1 on the light page and `--qual-1` 4.0:1 on the dark one. A custom theme keeps this only if its colours sit about as far from its background as the stock ones do. Text and highlight have separate palettes because a colour that reads well as text hides text as a background, and the other way round.
+
+What `data.content` holds is the browser's spelling of the palette value. Every built-in value contains a theme variable and is stored as written: `<span style="color: color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232));">leak</span>`. A literal colour is stored the way browsers write it (`#C00000` becomes `rgb(192, 0, 0)`) and still matches the palette when the note is loaded again. A highlight also keeps the palette value as written in `data-color`: `<mark data-color="…" style="background-color: …; color: inherit;">check</mark>`. A theme variable resolves in the session's theme, so a note saved in the light theme shows the dark theme's colours in the dark theme. The colour after the comma in each `var()` is the stock light theme's value, used by a theme without that variable and wherever the HTML is shown outside Perspective.
 
 Your own palette replaces the built-in one:
 

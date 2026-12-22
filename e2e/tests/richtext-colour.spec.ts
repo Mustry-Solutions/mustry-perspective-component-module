@@ -11,10 +11,11 @@ import type { Locator, Page } from '@playwright/test';
 // without a palette colour.
 
 const ROUTE = '/rte-colour';
-const RED = 'var(--error, #de1b1b)';
-const BLUE = 'var(--info, #3272d9)';
-const YELLOW = 'color-mix(in srgb, #ffd400 45%, transparent)';
-const ORANGE_HL = 'color-mix(in srgb, var(--warning, #ad5f00) 30%, transparent)';
+const RED = 'color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))';
+const GREEN = 'color-mix(in srgb, var(--success, #038537) 65%, var(--neutral-90, #323232))';
+const BLUE = 'color-mix(in srgb, var(--info, #3272d9) 65%, var(--neutral-90, #323232))';
+const YELLOW = 'color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa))';
+const ORANGE_HL = 'color-mix(in srgb, var(--warning, #ad5f00) 20%, var(--neutral-10, #fafafa))';
 
 const editRoot = (page: Page): Locator => page.locator('.mustry-rte:not(.mustry-rte--display)').first();
 const editor = (page: Page): Locator => editRoot(page).locator('.ProseMirror');
@@ -58,6 +59,19 @@ async function select(root: Locator, text: string): Promise<void> {
     })).toBe(text);
 }
 
+/** How the browser computes `color` written as `css` (no theme variables),
+ *  to compare with a palette colour resolved in the session's theme. */
+async function probe(page: Page, css: string): Promise<string> {
+    return page.evaluate((c) => {
+        const el = document.createElement('span');
+        el.style.color = c;
+        document.body.appendChild(el);
+        const out = getComputedStyle(el).color;
+        el.remove();
+        return out;
+    }, css);
+}
+
 async function save(page: Page): Promise<void> {
     await editRoot(page).getByRole('button', { name: 'Save' }).click();
     await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
@@ -70,7 +84,7 @@ test('richtext colour: bound content keeps palette colours and drops everything 
         // The browser's spelling of the style: a var() value as written.
         await expect(root.getByText('leak')).toHaveAttribute('style', `color: ${RED};`);
         // A crafted style keeps only its palette colour: no position, no url().
-        await expect(root.getByText('crafted')).toHaveAttribute('style', 'color: var(--success, #038537);');
+        await expect(root.getByText('crafted')).toHaveAttribute('style', `color: ${GREEN};`);
         await expect(root.getByText('crafted')).not.toHaveAttribute('onclick', /.*/);
         // An off-palette colour is dropped, text and all kept.
         await expect(root).toContainText('Pasted: lime, crafted');
@@ -80,8 +94,6 @@ test('richtext colour: bound content keeps palette colours and drops everything 
         await expect(root.locator('mark')).toHaveText('check seal');
         await expect(root.locator('mark')).toHaveAttribute('data-color', YELLOW);
     }
-    // The theme variable resolves: the stock light theme's --error.
-    await expect(editor(page).getByText('leak')).toHaveCSS('color', 'rgb(222, 27, 27)');
     await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __rtePwned?: number }).__rtePwned)).toBeUndefined();
 });
@@ -193,13 +205,15 @@ test('richtext colour: config.palette replaces the built-in palette', async ({ p
 
 test('richtext colour: the theme variables follow a switch to the dark theme', async ({ page }) => {
     await open(page);
+    // The stock light theme's --error mixed toward its text colour.
+    await expect(editor(page).getByText('leak')).toHaveCSS('color', await probe(page, 'color-mix(in srgb, #de1b1b 60%, #323232)'));
     await page.getByRole('button', { name: 'Dark theme' }).click();
-    // The stock dark theme's --error and --success.
-    await expect(editor(page).getByText('leak')).toHaveCSS('color', 'rgb(245, 83, 83)');
-    await expect(display(page).getByText('crafted')).toHaveCSS('color', 'rgb(10, 166, 72)');
+    // The stock dark theme's --error and --success, mixed toward its (light) text colour.
+    await expect(editor(page).getByText('leak')).toHaveCSS('color', await probe(page, 'color-mix(in srgb, #f55353 60%, #f4f4f4)'));
+    await expect(display(page).getByText('crafted')).toHaveCSS('color', await probe(page, 'color-mix(in srgb, #0aa648 65%, #f4f4f4)'));
     // The stored value does not change with the theme.
     await expect(editor(page).getByText('leak')).toHaveAttribute('style', `color: ${RED};`);
     await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
     await page.getByRole('button', { name: 'Light theme' }).click();
-    await expect(editor(page).getByText('leak')).toHaveCSS('color', 'rgb(222, 27, 27)');
+    await expect(editor(page).getByText('leak')).toHaveCSS('color', await probe(page, 'color-mix(in srgb, #de1b1b 60%, #323232)'));
 });

@@ -280,7 +280,7 @@
             "color": {
               "type": "array",
               "default": [],
-              "description": "Text colours, in popup order. Built in: red var(--error), orange var(--warning), green var(--success), blue var(--info), purple var(--qual-1), grey var(--neutral-60).",
+              "description": "Text colours, in popup order. Built in: red, orange, green, blue, purple and grey, each a theme colour (--error, --warning, --success, --info, --qual-1, --neutral-60) mixed toward the theme's text colour so it reads at 4.5:1 or more on the page and on the built-in highlights.",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
@@ -299,7 +299,7 @@
             "highlight": {
               "type": "array",
               "default": [],
-              "description": "Highlight backgrounds, in popup order. Use light or translucent colours so the theme's text stays readable on them. Built in: translucent yellow, orange, red, green and blue.",
+              "description": "Highlight backgrounds, in popup order. Pick colours close to the page background so text stays readable on them. Built in: yellow, orange, red, green and blue, each 20% of the colour mixed into the theme's page background.",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
