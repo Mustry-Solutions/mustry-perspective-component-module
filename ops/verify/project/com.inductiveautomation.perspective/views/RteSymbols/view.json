@@ -1,0 +1,254 @@
+{
+ "custom": {
+  "doc": "<p>Motor M-12: running at 98</p>"
+ },
+ "propConfig": {
+  "custom.doc": {
+   "persistent": true
+  }
+ },
+ "params": {},
+ "props": {
+  "defaultSize": {
+   "width": 1100,
+   "height": 760
+  }
+ },
+ "root": {
+  "type": "ia.container.coord",
+  "version": 0,
+  "props": {},
+  "meta": {
+   "name": "root"
+  },
+  "children": [
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "Symbols menu (#285). Left: a panel-sized editor in French whose config.symbols REPLACES the built-in groups (a built-in id keeps its translated name, a custom group brings its own). The banner below it is a later sibling: the open menu must paint over it and take the taps. Right: config.features.symbols = false, no menu.",
+     "style": {
+      "fontSize": "13px"
+     }
+    },
+    "meta": {
+     "name": "help"
+    },
+    "position": {
+     "x": 16,
+     "y": 10,
+     "width": 880,
+     "height": 40
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "locale": "fr",
+      "symbols": {
+       "mode": "replace",
+       "groups": [
+        {
+         "id": "resistance",
+         "symbols": [
+          "\u03a9",
+          "k\u03a9"
+         ]
+        },
+        {
+         "id": "line3",
+         "name": "Ligne 3",
+         "symbols": [
+          "L3-A",
+          "L3-B",
+          "\u2713"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    "custom": {},
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.doc"
+       }
+      }
+     }
+    },
+    "events": {
+     "component": {
+      "onSave": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# Persist the saved document; the binding round-trips it back.\n\tself.view.custom.doc = event.content"
+        }
+       }
+      ]
+     }
+    },
+    "meta": {
+     "name": "rtePanel"
+    },
+    "position": {
+     "x": 16,
+     "y": 56,
+     "width": 380,
+     "height": 240
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "Later sibling: the menu paints above this banner.",
+     "style": {
+      "fontSize": "12px",
+      "backgroundColor": "#f6d365",
+      "padding": "8px",
+      "alignItems": "flex-start"
+     }
+    },
+    "meta": {
+     "name": "banner"
+    },
+    "position": {
+     "x": 16,
+     "y": 300,
+     "width": 380,
+     "height": 200
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "features": {
+       "symbols": false
+      }
+     }
+    },
+    "custom": {},
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.doc"
+       }
+      }
+     }
+    },
+    "events": {
+     "component": {
+      "onSave": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# Persist the saved document; the binding round-trips it back.\n\tself.view.custom.doc = event.content"
+        }
+       }
+      ]
+     }
+    },
+    "meta": {
+     "name": "rteNoSymbols"
+    },
+    "position": {
+     "x": 420,
+     "y": 56,
+     "width": 660,
+     "height": 240
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "theme",
+     "style": {
+      "fontSize": "11px",
+      "color": "#8a8f98",
+      "textAlign": "right"
+     }
+    },
+    "meta": {
+     "name": "theme_caption"
+    },
+    "position": {
+     "x": 924,
+     "y": 18,
+     "width": 44,
+     "height": 16
+    }
+   },
+   {
+    "type": "ia.input.dropdown",
+    "version": 0,
+    "props": {
+     "options": [
+      {
+       "value": "light",
+       "label": "light"
+      },
+      {
+       "value": "light-warm",
+       "label": "light-warm"
+      },
+      {
+       "value": "light-cool",
+       "label": "light-cool"
+      },
+      {
+       "value": "dark",
+       "label": "dark"
+      },
+      {
+       "value": "dark-warm",
+       "label": "dark-warm"
+      },
+      {
+       "value": "dark-cool",
+       "label": "dark-cool"
+      }
+     ],
+     "allowClear": false
+    },
+    "propConfig": {
+     "props.value": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "session.props.theme"
+       }
+      },
+      "onChange": {
+       "enabled": true,
+       "script": "\tval = currentValue.value if currentValue else None\n\tif val and val != self.session.props.theme:\n\t\tself.session.props.theme = val\n"
+      }
+     }
+    },
+    "meta": {
+     "name": "theme_dropdown"
+    },
+    "position": {
+     "x": 972,
+     "y": 12,
+     "width": 104,
+     "height": 28
+    }
+   }
+  ]
+ }
+}
