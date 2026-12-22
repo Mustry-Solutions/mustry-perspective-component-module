@@ -90,6 +90,8 @@ A text colour is a theme colour mixed toward the theme's text colour, so it is d
 
 What `data.content` holds is the browser's spelling of the palette value. Every built-in value contains a theme variable and is stored as written: `<span style="color: color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232));">leak</span>`. A literal colour is stored the way browsers write it (`#C00000` becomes `rgb(192, 0, 0)`) and still matches the palette when the note is loaded again. A highlight also keeps the palette value as written in `data-color`: `<mark data-color="…" style="background-color: …; color: inherit;">check</mark>`. A theme variable resolves in the session's theme, so a note saved in the light theme shows the dark theme's colours in the dark theme. The colour after the comma in each `var()` is the stock light theme's value, used by a theme without that variable and wherever the HTML is shown outside Perspective.
 
+The built-in values are stored in your notes, so they never change in a module update. If one has to change, the module keeps reading the old value as the new one, and notes saved before keep their colour.
+
 Your own palette replaces the built-in one:
 
 ```json

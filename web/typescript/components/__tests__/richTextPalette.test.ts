@@ -55,6 +55,32 @@ function render(s: Schema, mark: string, attrs: Record<string, unknown>): [strin
     return spec as unknown as [string, Record<string, string>];
 }
 
+describe('BUILT_IN_PALETTES: stored in every note, so they never change', () => {
+    // Spelled out on purpose. A failure here means notes saved with the old
+    // value lose that colour on their next load: keep the old spelling as a
+    // parse alias (see BUILT_IN_PALETTES) instead of editing this list.
+    it('keeps the exact text colour values', () => {
+        expect(BUILT_IN_PALETTES.color).toEqual([
+            { id: 'red', value: 'color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232))' },
+            { id: 'orange', value: 'color-mix(in srgb, var(--warning, #ad5f00) 65%, var(--neutral-90, #323232))' },
+            { id: 'green', value: 'color-mix(in srgb, var(--success, #038537) 65%, var(--neutral-90, #323232))' },
+            { id: 'blue', value: 'color-mix(in srgb, var(--info, #3272d9) 65%, var(--neutral-90, #323232))' },
+            { id: 'purple', value: 'color-mix(in srgb, var(--qual-1, #7d3cbd) 50%, var(--neutral-90, #323232))' },
+            { id: 'grey', value: 'color-mix(in srgb, var(--neutral-60, #767676) 60%, var(--neutral-90, #323232))' }
+        ]);
+    });
+
+    it('keeps the exact highlight values', () => {
+        expect(BUILT_IN_PALETTES.highlight).toEqual([
+            { id: 'yellow', value: 'color-mix(in srgb, #ffd400 20%, var(--neutral-10, #fafafa))' },
+            { id: 'orange', value: 'color-mix(in srgb, var(--warning, #ad5f00) 20%, var(--neutral-10, #fafafa))' },
+            { id: 'red', value: 'color-mix(in srgb, var(--error, #de1b1b) 20%, var(--neutral-10, #fafafa))' },
+            { id: 'green', value: 'color-mix(in srgb, var(--success, #038537) 20%, var(--neutral-10, #fafafa))' },
+            { id: 'blue', value: 'color-mix(in srgb, var(--info, #3272d9) 20%, var(--neutral-10, #fafafa))' }
+        ]);
+    });
+});
+
 describe('safeCssColor: what a palette value may hold', () => {
     it('accepts colour syntax, collapsing whitespace', () => {
         expect(safeCssColor('  #C00000 ')).toBe('#C00000');

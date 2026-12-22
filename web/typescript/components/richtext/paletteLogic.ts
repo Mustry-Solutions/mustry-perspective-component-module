@@ -32,6 +32,15 @@ export interface RtePalettes {
  * and on every built-in highlight, and the theme's text colour on every
  * highlight, in all six stock themes (richTextPaletteContrast.test.ts).
  * Yellow has no theme variable; mixed toward the background it works on both.
+ *
+ * NEVER CHANGE THESE STRINGS. Every note coloured from the built-in palette
+ * stores them in data.content, and matchPalette drops any colour it does not
+ * find in the palette, so a changed value (a new percentage or fallback, a
+ * new variable) strips that colour from every note saved before. To change
+ * a built-in colour after release, keep the old spelling as a parse alias
+ * that matchPalette maps to the new value, and test that a note in the old
+ * spelling loads with the new colour. richTextPalette.test.ts pins the
+ * exact list.
  */
 export const BUILT_IN_PALETTES: { [K in PaletteKind]: Array<{ id: PaletteColorId; value: string }> } = {
     color: [
