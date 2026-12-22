@@ -980,12 +980,15 @@
         color: var(--cal-muted);
     }
 
+    // The Join row alone takes the pointer, so the link can be clicked while the
+    // rest of the popover never blocks the grid under it.
     .mustry-cal-popover-link {
         display: flex;
         align-items: baseline;
         gap: 6px;
         margin-top: 6px;
         font-size: 12px;
+        pointer-events: auto;
 
         a {
             flex: 0 0 auto;
@@ -1005,11 +1008,6 @@
         white-space: nowrap;
         color: var(--cal-muted);
     }
-}
-
-// A popover with a link must take the pointer so the link can be clicked.
-.mustry-cal-popover.mustry-cal-popover--link {
-    pointer-events: auto;
 }
 
 // Mini-month navigator — portaled to document.body, anchored under the title.

@@ -368,10 +368,11 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     private onEventLeave = (): void => {
         const shown = this.state.hover;
         if (shown && safeEventUrl(shown.event.url)) {
-            // The popover holds a link: give the pointer time to cross the gap
-            // onto it. Entering the popover cancels this (keepHover).
+            // The popover holds a link: give the pointer time to reach its Join
+            // row, which can sit below a wide event. Entering the row cancels
+            // this (keepHover).
             this.clearHoverTimer();
-            this.hoverTimer = window.setTimeout(() => this.hideHover(), 300);
+            this.hoverTimer = window.setTimeout(() => this.hideHover(), 500);
             return;
         }
         this.hideHover();

@@ -45,6 +45,46 @@ export function safeEventUrl(url: string | undefined): string | null {
     }
 }
 
+export interface Box { top: number; bottom: number; left: number; right: number }
+
+/**
+ * Where a hover popover of `size` goes for an event at `rect`, inside a
+ * `viewport` (both in viewport pixels): beside the event (right, then left),
+ * else below, else above, each kept `margin` inside the viewport. The first
+ * spot that doesn't cover the event wins; when none is free (an event taller
+ * and wider than the room around it), the one that covers it least. A popover
+ * on its own event would hide the title it describes and, with a link in it,
+ * take the click meant for the event.
+ */
+export function popoverPlacement(
+    rect: Box, size: { width: number; height: number }, viewport: { width: number; height: number },
+    gap = 8, margin = 8
+): { top: number; left: number } {
+    const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+    const maxLeft = viewport.width - size.width - margin;
+    const maxTop = viewport.height - size.height - margin;
+    const sideTop = clamp(rect.top, margin, maxTop);
+    const spots = [
+        { left: clamp(rect.right + gap, margin, maxLeft), top: sideTop },
+        { left: clamp(rect.left - gap - size.width, margin, maxLeft), top: sideTop },
+        { left: clamp(rect.left, margin, maxLeft), top: clamp(rect.bottom + gap, margin, maxTop) },
+        { left: clamp(rect.left, margin, maxLeft), top: clamp(rect.top - gap - size.height, margin, maxTop) }
+    ];
+    const covered = (s: { top: number; left: number }): number =>
+        Math.max(0, Math.min(s.left + size.width, rect.right) - Math.max(s.left, rect.left))
+        * Math.max(0, Math.min(s.top + size.height, rect.bottom) - Math.max(s.top, rect.top));
+    let best = spots[0];
+    for (const spot of spots) {
+        if (covered(spot) === 0) {
+            return spot;
+        }
+        if (covered(spot) < covered(best)) {
+            best = spot;
+        }
+    }
+    return best;
+}
+
 /** Modifier class for an event marked free (busy: false); '' when busy or unset. */
 export function busyClass(ev: CalEvent): string {
     return ev.busy === false ? ' mustry-cal-ev--free' : '';

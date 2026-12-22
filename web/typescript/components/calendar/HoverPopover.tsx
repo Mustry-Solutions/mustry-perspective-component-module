@@ -3,7 +3,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { addDays, intlFormat, parseDate } from '../../shared/dateUtils';
-import { isTimed, hhmm, safeEventUrl, timeMinutes } from './calendarLogic';
+import { isTimed, hhmm, popoverPlacement, safeEventUrl, timeMinutes } from './calendarLogic';
 import { Category, HoverInfo, DEFAULT_DUR_MIN } from './calendarTypes';
 import { resolveColor, eventIcon } from '../../shared/eventStyle';
 import { CalLabels } from '../../shared/labelPacks';
@@ -13,18 +13,56 @@ interface HoverPopoverProps {
     locale: string;
     categories: Category[];
     labels: CalLabels;
-    onEnter: () => void;   // the pointer reached the popover: keep it open (it may hold a link)
+    onEnter: () => void;   // the pointer reached the Join row: keep the popover open
     onLeave: () => void;
 }
 
-export function HoverPopover({ hover, locale, categories, labels, onEnter, onLeave }: HoverPopoverProps): React.ReactElement {
-    const ev = hover.event;
-    const width = 240;
-    let left = hover.rect.right + 8;
-    if (left + width > window.innerWidth - 8) {
-        left = Math.max(8, hover.rect.left - width - 8);
+const WIDTH = 240;
+
+/** Placed after it is measured, so its real height keeps it on screen; hidden
+ *  until then (one layout pass, before the browser paints). */
+export class HoverPopover extends React.Component<HoverPopoverProps, { spot: { top: number; left: number } | null }> {
+    private ref = React.createRef<HTMLDivElement>();
+    state = { spot: null as { top: number; left: number } | null };
+
+    componentDidMount(): void {
+        this.place();
     }
-    const top = Math.max(8, Math.min(hover.rect.top, window.innerHeight - 130));
+
+    componentDidUpdate(prev: HoverPopoverProps): void {
+        if (prev.hover !== this.props.hover) {
+            this.place();
+        }
+    }
+
+    private place(): void {
+        const el = this.ref.current;
+        if (!el) {
+            return;
+        }
+        const spot = popoverPlacement(
+            this.props.hover.rect, { width: WIDTH, height: el.offsetHeight },
+            { width: window.innerWidth, height: window.innerHeight }
+        );
+        const was = this.state.spot;
+        if (!was || spot.top !== was.top || spot.left !== was.left) {
+            this.setState({ spot });
+        }
+    }
+
+    render(): React.ReactElement {
+        const { spot } = this.state;
+        return renderPopover(this.props, this.ref, spot
+            ? { ...spot, width: WIDTH }
+            : { top: 0, left: 0, width: WIDTH, visibility: 'hidden' });
+    }
+}
+
+function renderPopover(
+    { hover, locale, categories, labels, onEnter, onLeave }: HoverPopoverProps,
+    ref: React.RefObject<HTMLDivElement>, style: React.CSSProperties
+): React.ReactElement {
+    const ev = hover.event;
     const dFmt = intlFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' });
     const sDate = parseDate(ev.start);
     const dateStr = sDate ? dFmt.format(sDate) : '';
@@ -58,13 +96,7 @@ export function HoverPopover({ hover, locale, categories, labels, onEnter, onLea
     const color = resolveColor(categories, ev);
     const link = safeEventUrl(ev.url);
     return ReactDOM.createPortal(
-        <div
-            // Only a popover with a link takes the pointer; otherwise it stays see-through.
-            className={'mustry-cal-popover' + (link ? ' mustry-cal-popover--link' : '')}
-            style={{ top, left, width }}
-            onMouseEnter={onEnter}
-            onMouseLeave={onLeave}
-        >
+        <div className="mustry-cal-popover" style={style} ref={ref}>
             <div className="mustry-cal-popover-title">
                 {icon
                     ? <span className="mustry-cal-ev-icon"><IconRenderer path={icon} color={color || 'currentColor'} /></span>
@@ -79,7 +111,9 @@ export function HoverPopover({ hover, locale, categories, labels, onEnter, onLea
                 </div>
             ) : null}
             {link ? (
-                <div className="mustry-cal-popover-link">
+                // The only part that takes the pointer: the rest stays see-through, so
+                // the popover never takes a click, a drag or a wheel meant for the grid.
+                <div className="mustry-cal-popover-link" onMouseEnter={onEnter} onMouseLeave={onLeave}>
                     <a href={link} target="_blank" rel="noopener noreferrer">{labels.join}</a>
                     <span className="mustry-cal-popover-host">{new URL(link).host}</span>
                 </div>

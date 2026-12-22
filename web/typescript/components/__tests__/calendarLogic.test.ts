@@ -4,7 +4,7 @@ import {
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
-    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, CalEvent
+    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -795,5 +795,39 @@ describe('busyClass (#270)', () => {
         expect(busyClass(ev(false))).toBe(' mustry-cal-ev--free');
         expect(busyClass(ev(true))).toBe('');
         expect(busyClass(ev(undefined))).toBe('');
+    });
+});
+
+describe('popoverPlacement (#270)', () => {
+    const size = { width: 240, height: 120 };
+    const vp = { width: 820, height: 800 };
+    const rect = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, right: left + width, bottom: top + height });
+    const covers = (r: ReturnType<typeof rect>, p: { top: number; left: number }) =>
+        p.left < r.right && p.left + size.width > r.left && p.top < r.bottom && p.top + size.height > r.top;
+
+    it('goes right of the event when there is room, else left', () => {
+        expect(popoverPlacement(rect(100, 300, 80, 40), size, vp)).toEqual({ left: 188, top: 300 });
+        expect(popoverPlacement(rect(500, 300, 80, 40), size, vp)).toEqual({ left: 252, top: 300 });
+    });
+
+    it('goes below a wide event, or above it near the bottom, never over it', () => {
+        const wide = rect(70, 328, 602, 42);   // a day-view chip at 820 px
+        expect(popoverPlacement(wide, size, vp)).toEqual({ left: 70, top: 378 });
+        const low = rect(70, 700, 602, 42);
+        expect(popoverPlacement(low, size, vp)).toEqual({ left: 70, top: 572 });
+        expect(covers(wide, popoverPlacement(wide, size, vp))).toBe(false);
+    });
+
+    it('keeps its measured height on screen', () => {
+        const tall = { width: 240, height: 300 };
+        expect(popoverPlacement(rect(100, 700, 80, 40), tall, vp)).toEqual({ left: 188, top: 492 });
+    });
+
+    it('covers the event as little as it can when nothing is free', () => {
+        const huge = rect(20, 20, 780, 760);
+        const spot = popoverPlacement(huge, size, vp);
+        expect(spot.left).toBeGreaterThanOrEqual(8);
+        expect(spot.top + size.height).toBeLessThanOrEqual(792);
     });
 });

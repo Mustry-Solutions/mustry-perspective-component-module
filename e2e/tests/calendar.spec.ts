@@ -807,3 +807,49 @@ test('calendar: the .ics export writes LOCATION, URL and TRANSP, and no unsafe l
     expect(text).toContain('\r\nTRANSP:TRANSPARENT\r\n');
     expect(text).not.toContain('javascript');
 });
+
+// A narrow window leaves no room beside a wide event, so the popover goes below it.
+// It must never cover the event: its title still takes the click (opens the editor),
+// and only the Join row takes the pointer.
+for (const [view, item] of [['Day', '.mustry-cal-tg-event'], ['List', '.mustry-cal-list-event']] as const) {
+    test(`calendar: at 820 px the ${view.toLowerCase()} view popover leaves its event clickable, and Join still works (#270)`, async ({ page }) => {
+        await page.setViewportSize({ width: 820, height: 800 });
+        await page.context().route('https://teams.example.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>joined</p>' }));
+        await openLinks(page);
+        await page.getByRole('button', { name: view, exact: true }).click();
+        const ev = page.locator(item, { hasText: 'Line review' });
+        await ev.scrollIntoViewIfNeeded();
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await ev.hover();
+        const popover = page.locator('.mustry-cal-popover');
+        await expect(popover).toBeVisible();
+
+        const e = (await ev.boundingBox())!;
+        const p = (await popover.boundingBox())!;
+        const overlaps = p.x < e.x + e.width && p.x + p.width > e.x && p.y < e.y + e.height && p.y + p.height > e.y;
+        expect(overlaps, 'the popover must not cover its own event').toBe(false);
+
+        const join = popover.getByRole('link', { name: 'Join' });
+        const j = (await join.boundingBox())!;
+        await page.mouse.move(j.x + j.width / 2, j.y + j.height / 2, { steps: 12 });
+        await page.waitForTimeout(600);
+        await expect(popover).toBeVisible();
+        const [popup] = await Promise.all([page.waitForEvent('popup'), join.click()]);
+        await popup.waitForLoadState();
+        expect(popup.url()).toBe(JOIN_URL);
+        await popup.close();
+
+        // Back on the event with its popover showing: the title takes the click.
+        await ev.hover();
+        await expect(popover).toBeVisible();
+        const title = ev.getByText('Line review');
+        const t = (await title.boundingBox())!;
+        const hit = await page.evaluate(([x, y]) => {
+            const el = document.elementFromPoint(x, y);
+            return el ? !!el.closest('.mustry-cal-popover') : true;
+        }, [t.x + t.width / 2, t.y + t.height / 2]);
+        expect(hit, 'the title must not be under the popover').toBe(false);
+        await title.click();
+        await expect(page.locator('.mustry-cal-editor')).toBeVisible();
+    });
+}
