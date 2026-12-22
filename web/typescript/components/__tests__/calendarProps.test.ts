@@ -20,6 +20,8 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.timezone).toBe('');
         expect(p.showWeekends).toBe(true);
         expect(p.showWeekNumbers).toBe(false);
+        expect(p.workHours).toBeNull();
+        expect(p.workDays).toEqual([1, 2, 3, 4, 5]);
         expect(p.dayStartHour).toBe(0);
         expect(p.dayEndHour).toBe(24);
         expect(p.scrollToHour).toBe(7);
@@ -58,6 +60,14 @@ describe('mapCalendarProps (calendar reducer)', () => {
         const p = mapCalendarProps(stubReader({ config: { showSearch: true }, state: { filter: 'pump' } }));
         expect(p.showSearch).toBe(true);
         expect(p.filter).toBe('pump');
+    });
+
+    it('reads the working hours and days (#271)', () => {
+        const p = mapCalendarProps(stubReader({
+            config: { workdayStart: '06:00', workdayEnd: '22:00', workDays: ['monday', 'tuesday', 'saturday'] }
+        }));
+        expect(p.workHours).toEqual({ startMin: 360, endMin: 1320 });
+        expect(p.workDays).toEqual([1, 2, 6]);
     });
 
     it('reads followNow (live follow mode, two-way)', () => {

@@ -24,6 +24,15 @@
         "dayEndHour": 24,
         "slotMinutes": 60,
         "shifts": [],
+        "workdayStart": "",
+        "workdayEnd": "",
+        "workDays": [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday"
+        ],
         "scrollToHour": 7,
         "scrollToNow": false,
         "refreshSeconds": 0,
@@ -138,6 +147,38 @@
                 "description": "Start of the shift as a zone-local wall time 'HH:mm' (e.g. '06:00')."
               }
             }
+          }
+        },
+        "workdayStart": {
+          "type": "string",
+          "default": "",
+          "description": "Week/Day views: start of the working day as a zone-local wall time HH:mm (e.g. 07:30). With workdayEnd set too, the time outside working hours, and the whole of every day not in workDays, is dimmed. Empty = no shading."
+        },
+        "workdayEnd": {
+          "type": "string",
+          "default": "",
+          "description": "Week/Day views: end of the working day as a zone-local wall time HH:mm (24:00 allowed), after workdayStart. Empty = no shading."
+        },
+        "workDays": {
+          "type": "array",
+          "default": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "description": "The working days, spelled like weekStart. The working-hours shading dims all of every other day. Unknown names are ignored; a list with no valid day means Monday to Friday.",
+          "items": {
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ]
           }
         },
         "scrollToHour": {

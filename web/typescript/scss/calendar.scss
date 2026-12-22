@@ -12,6 +12,8 @@
     --cal-weekend-bg: var(--neutral-20, #f6f7f9);
     --cal-today: color-mix(in srgb, var(--cal-accent) 7%, var(--cal-bg)); // subtle today tint
     --cal-shift-line: color-mix(in srgb, var(--cal-accent) 40%, var(--cal-bg)); // shift boundary lines
+    --cal-offhours-bg: color-mix(in srgb, var(--cal-text) 5%, transparent); // time outside working hours
+    --cal-offhours-line: color-mix(in srgb, var(--cal-text) 9%, transparent);
 }
 
 .mustry-calendar {
@@ -865,6 +867,24 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    // Off-hours shading (config.workdayStart / workdayEnd / workDays): a light
+    // tint with thin diagonal hatching, so it reads apart from the flat background
+    // bands and the dashed shift lines drawn over it. The bottom layer: it comes
+    // first in the column, at the bands' z-index.
+    .mustry-cal-tg-off {
+        position: absolute;
+        left: 0;
+        right: 0;
+        background-color: var(--cal-offhours-bg);
+        background-image: repeating-linear-gradient(
+            -45deg,
+            var(--cal-offhours-line) 0 1px,
+            transparent 1px 7px
+        );
+        pointer-events: none;
+        z-index: 0;
     }
 
     // Background (downtime / availability) bands behind the events.

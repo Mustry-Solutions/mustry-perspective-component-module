@@ -4,7 +4,7 @@ import * as React from 'react';
 import { intlFormat } from '../../shared/dateUtils';
 import {
     CalEvent, DayCol, busyClass, hhmm, isOccurrence, layoutDayEvents, backgroundBandsForDay, layoutWeekSegments,
-    colArrowTarget, colTabStop
+    colArrowTarget, colTabStop, offHoursBands
 } from './calendarLogic';
 import { onCreateButtonKey } from './DayCreateButton';
 import { ResizeEdge, visibleSpan } from './calendarGestureLogic';
@@ -23,6 +23,8 @@ interface TimeGridProps {
     dayEndHour: number;
     slotMinutes: number;  // grid resolution (divisor of 60); drives gridlines + row height
     shifts: ShiftDef[];   // labelled boundary lines at each shift's start time
+    workHours: { startMin: number; endMin: number } | null;   // dims the time outside it (null = off)
+    workDays: number[];   // days off are dimmed whole
     nowMinutes: number;   // minutes-from-midnight of "now" in the display zone
     preview: Preview | null;
     categories: Category[];
@@ -43,7 +45,7 @@ interface TimeGridProps {
 
 export function TimeGrid(props: TimeGridProps): React.ReactElement {
     const {
-        cols, events, locale, view, editable, dayStartHour, dayEndHour, slotMinutes, shifts, nowMinutes, preview, categories,
+        cols, events, locale, view, editable, dayStartHour, dayEndHour, slotMinutes, shifts, workHours, workDays, nowMinutes, preview, categories,
         labels, scrollRef, enterClass, hoverProps, onEventClick, onStartCreate, onStartMove, onStartResize, onScroll,
         opensEditor, dayStopIso, onDayStop, onColumnKey
     } = props;
@@ -168,6 +170,14 @@ export function TimeGrid(props: TimeGridProps): React.ReactElement {
                             style={colBg}
                             onPointerDown={(e) => onStartCreate(c.iso, e)}
                         >
+                            {/* Off-hours shading: the bottom layer, under background bands,
+                                shift lines and events, and pointer-transparent. */}
+                            {offHoursBands(c.date.getDay(), workHours, workDays, winStart, winEnd).map((b) => (
+                                <div
+                                    className="mustry-cal-tg-off" key={`off${b.startMin}`} aria-hidden="true"
+                                    style={{ top: ((b.startMin - winStart) / 60) * hourPx, height: ((b.endMin - b.startMin) / 60) * hourPx }}
+                                />
+                            ))}
                             {backgroundBandsForDay(bgEvents, c.iso, winStart, winEnd).map((b, i) => (
                                 <div
                                     className="mustry-cal-tg-bg"

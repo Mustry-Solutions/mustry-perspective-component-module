@@ -5,7 +5,7 @@ import {
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
-    isoWeek, displayWeekNumber, filterEventsByText, CalEvent
+    isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -982,5 +982,59 @@ describe('filterEventsByText (#271)', () => {
         const occ = expandEvents([series, evs[3]], new Date(2026, 5, 14), new Date(2026, 5, 21));
         expect(filterEventsByText(occ, 'handover')).toHaveLength(3);
         expect(filterEventsByText(occ, 'audit')).toHaveLength(1);
+    });
+});
+
+describe('working hours (#271)', () => {
+    it('reads workDays names as Date.getDay() indexes, sorted and deduplicated', () => {
+        expect(parseWorkDays(['friday', 'monday', 'Monday', 'sunday'])).toEqual([0, 1, 5]);
+        expect(parseWorkDays(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday'])).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('falls back to Monday to Friday when workDays names no valid day', () => {
+        expect(parseWorkDays([])).toEqual([1, 2, 3, 4, 5]);
+        expect(parseWorkDays(undefined)).toEqual([1, 2, 3, 4, 5]);
+        expect(parseWorkDays(['funday', 3, null])).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('reads the working day as wall minutes, with 24:00 allowed as the end', () => {
+        expect(parseWorkHours('07:30', '16:00')).toEqual({ startMin: 450, endMin: 960 });
+        expect(parseWorkHours('6:00', '24:00')).toEqual({ startMin: 360, endMin: 1440 });
+    });
+
+    it('turns shading off for an unset, malformed or empty working day', () => {
+        expect(parseWorkHours('', '')).toBeNull();
+        expect(parseWorkHours('08:00', '')).toBeNull();
+        expect(parseWorkHours('8h', '17:00')).toBeNull();
+        expect(parseWorkHours('08:00', '24:30')).toBeNull();
+        expect(parseWorkHours('08:75', '17:00')).toBeNull();
+        expect(parseWorkHours('17:00', '08:00')).toBeNull();
+        expect(parseWorkHours('08:00', '08:00')).toBeNull();
+    });
+
+    const hours = { startMin: 8 * 60, endMin: 17 * 60 };
+    const week = [1, 2, 3, 4, 5];
+
+    it('dims before the start and after the end of a working day', () => {
+        expect(offHoursBands(3, hours, week, 0, 1440)).toEqual([
+            { startMin: 0, endMin: 480 }, { startMin: 1020, endMin: 1440 }
+        ]);
+    });
+
+    it('dims the whole visible window on a day off', () => {
+        expect(offHoursBands(6, hours, week, 360, 1320)).toEqual([{ startMin: 360, endMin: 1320 }]);
+        expect(offHoursBands(0, hours, [0, 1, 2, 3, 4], 0, 1440)).toEqual([
+            { startMin: 0, endMin: 480 }, { startMin: 1020, endMin: 1440 }
+        ]);
+    });
+
+    it('clips the bands to the visible hours, dropping the ones outside', () => {
+        expect(offHoursBands(1, hours, week, 9 * 60, 20 * 60)).toEqual([{ startMin: 1020, endMin: 1200 }]);
+        expect(offHoursBands(1, hours, week, 6 * 60, 12 * 60)).toEqual([{ startMin: 360, endMin: 480 }]);
+        expect(offHoursBands(1, hours, week, 9 * 60, 16 * 60)).toEqual([]);
+    });
+
+    it('dims nothing when shading is off', () => {
+        expect(offHoursBands(6, null, week, 0, 1440)).toEqual([]);
     });
 });
