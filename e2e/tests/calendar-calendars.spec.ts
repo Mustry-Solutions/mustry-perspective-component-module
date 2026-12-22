@@ -47,6 +47,19 @@ async function writeProp(page: Page, path: string, value: unknown) {
     }, [path, value] as const);
 }
 
+/** Empty the script's log, so each verdict is read on its own. */
+async function clearLog(page: Page) {
+    await page.locator('.mustry-calendar').first().evaluate((el: any) => {
+        const key = Object.keys(el).find((k) => k.startsWith('__reactInternalInstance') || k.startsWith('__reactFiber'))!;
+        let fiber = el[key];
+        while (fiber && !fiber.memoizedProps?.store) {
+            fiber = fiber.return;
+        }
+        fiber.memoizedProps.store.view.custom.write('log', '');
+    });
+    await expect(log(page)).toHaveText('');
+}
+
 async function dragDown(page: Page, title: string, px: number) {
     const box = (await chip(page, title).boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -188,7 +201,12 @@ test('calendars: with every calendar read-only, creating is off (#272)', async (
 });
 
 test('calendars: the reference script refuses crafted writes to read-only calendars (#272)', async ({ page }) => {
+    // Soft checks, so a broken script reports every payload it lets through: allow the time.
+    test.slow();
     await openCalendars(page);
+    // Too short to show its time: its inline style (position, colour) tells if it changed.
+    const coverStyle = await chip(page, 'Holiday cover').getAttribute('style');
+    expect(coverStyle).toContain('top');
     const at = (d: string, h: number) => `${d}T${String(h).padStart(2, '0')}:00:00+00:00`;
     const attacks: Array<[string, unknown]> = [
         // A move of a read-only calendar's event, which the UI never sends.
@@ -200,19 +218,34 @@ test('calendars: the reference script refuses crafted writes to read-only calend
         ['refused create forged', { action: 'create', event: { id: 'forged', title: 'Forged', start: at('2026-06-16', 9), end: at('2026-06-16', 10), calendarId: 'holidays' } }],
         ['refused delete ghost', { action: 'delete', event: { id: 'ghost' } }],
         ['refused delete loose', { action: 'delete', event: { id: 'loose', calendarId: 'production' } }],
-        // Positive control: the same channel and shape, on a writable calendar.
-        ['ok move run-b', { action: 'move', event: { id: 'run-b', title: 'Run B', start: at('2026-06-16', 11), end: at('2026-06-16', 12), calendarId: 'production', color: '#e67e22' } }]
+        // scope/seriesId name a writable series, event.id names the read-only row that gets written.
+        ['refused edit hol-prep', { action: 'edit', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-16', event: { id: 'hol-prep', title: 'Hijacked A', start: at('2026-06-18', 13), end: at('2026-06-18', 15), calendarId: 'maintenance' } }],
+        ['refused edit hol-prep', { action: 'edit', scope: 'series', seriesId: 'line-check', event: { id: 'hol-prep', title: 'Hijacked D', start: at('2026-06-18', 13), end: at('2026-06-18', 15), calendarId: 'maintenance' } }],
+        ['refused create hol-prep', { action: 'create', scope: 'series', seriesId: 'nope', event: { id: 'hol-prep', title: 'Hijacked B', start: at('2026-06-18', 13), end: at('2026-06-18', 15), calendarId: 'production' } }],
+        ['refused delete hol-prep', { action: 'delete', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-16', event: { id: 'hol-prep' } }],
+        ['refused edit hol-prep', { action: 'edit', scope: 'weird', seriesId: 'line-check', event: { id: 'hol-prep', title: 'Hijacked E', calendarId: 'maintenance' } }],
+        // The right override id, but that override is already stored on Holidays.
+        ['refused move line-check-x-2026-06-21', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-21', event: { id: 'line-check-x-2026-06-21', title: 'Hijacked C', start: at('2026-06-21', 8), end: at('2026-06-21', 9), calendarId: 'maintenance' } }],
+        ['refused delete line-check-x-2026-06-21', { action: 'delete', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-21', event: { id: 'line-check-x-2026-06-21' } }],
+        // Positive controls: the same channel and shapes the UI sends, on writable calendars.
+        ['ok move run-b', { action: 'move', event: { id: 'run-b', title: 'Run B', start: at('2026-06-16', 11), end: at('2026-06-16', 12), calendarId: 'production', color: '#e67e22' } }],
+        ['ok move line-check-x-2026-06-16', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-16', event: { id: 'line-check-x-2026-06-16', title: 'Line check', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
+        ['ok delete line-check-x-2026-06-16', { action: 'delete', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-16', event: { id: 'line-check-x-2026-06-16' } }]
     ];
     for (const [verdict, payload] of attacks) {
+        await clearLog(page);
         await fire(page, 'onChange', payload);
-        await expect(log(page), JSON.stringify(payload)).toContainText(`${verdict} `);
+        await expect.soft(log(page), JSON.stringify(payload)).toHaveText(new RegExp(`^${verdict} `));
     }
     // Nothing refused was written: the read-only and view-only events are where they were.
     await expect(chip(page, 'Holiday prep').locator('.mustry-cal-tg-time')).toHaveText('13:00–15:00');
+    await expect(chip(page, 'Holiday cover')).toHaveAttribute('style', coverStyle!);
     await expect(chip(page, 'Hijacked')).toHaveCount(0);
     await expect(chip(page, 'Forged')).toHaveCount(0);
     await expect(chip(page, 'Archived')).toHaveCount(1);
     await expect(chip(page, 'No calendar')).toHaveCount(1);
     expect(await evColor(page, 'Run A')).toBe('#2e86c1');
     await expect(chip(page, 'Run B').locator('.mustry-cal-tg-time')).toHaveText('11:00–12:00');
+    // Line check runs daily except the 21st (Holiday cover); the 16th was moved, then deleted.
+    await expect(chip(page, 'Line check')).toHaveCount(5);
 });

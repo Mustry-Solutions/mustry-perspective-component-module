@@ -82,33 +82,24 @@ self.props.data.events = events
 
 ### `editable` is not access control
 
-Every prop reaches the browser, and a client with a session on the page can send `onChange` with any payload without touching the calendar: any event id, any `calendarId`, any `previous`. `editable: false` only hides the controls. **Your `onChange` script has to authorize every change on the gateway, against your own data, before it writes.** The reference recipe (the approach of the Admin family's `adminAuth`):
+Every prop reaches the browser, and a client with a session on the page can send `onChange` with any payload without touching the calendar: any event id, any `calendarId`, any `scope`, `seriesId` or `previous`. `editable: false` only hides the controls. **Your `onChange` script has to authorize every change on the gateway, against your own data, before it writes.** The rule: **authorize the calendar of every stored row you change, and the calendar it moves to.** The reference recipe (the approach of the Admin family's `adminAuth`):
 
-1. Look the event up in **your stored data** (your table), not in `event` or `previous`: both come from the client. For `scope` `occurrence` or `series`, look up the series row (`seriesId`). A create has no stored row; refuse one whose id already exists.
-2. Collect every calendar the write touches: the stored row's calendar (what it's on now) and, except for a delete, `event.calendarId` (where it would land).
-3. Check those against permissions kept on the gateway (a dict in a project library, or your own table), for the session user's roles. A calendar without a rule is read-only for everyone, and so is an empty `calendarId`. Never read the permissions from the view's props.
-4. Refuse and return before the first write.
+1. Work out which stored rows the change writes or deletes, and refuse a payload that doesn't have a shape the calendar sends. Without `scope`, it is the row `event.id`. With `scope` `series`, it is the series row, and `event.id` must equal `seriesId`. With `scope` `occurrence`, it is the series row (it gets an EXDATE) and the override row, and `event.id` must equal `seriesId + '-x-' + occurrenceDate`. A create has no `scope`, and its id must not exist yet. Refuse any other `scope`. Without this check, a payload can name a writable series for the check and a read-only row as `event.id` for the write.
+2. Read the calendar of each of those rows from **your stored data** (your table), not from `event` or `previous`: both come from the client. Except for a delete, add `event.calendarId`, where the event lands.
+3. Check those calendars against permissions kept on the gateway (a dict in a project library, or your own table), for the session user's roles. A calendar without a rule is read-only for everyone, and so is an empty `calendarId`. Never read the permissions from the view's props.
+4. Refuse and return before the first write, and write only the rows you checked.
 
 ```python
 # onChange, with the calendarAuth project library (ops/verify/project/ignition/script-python/calendarAuth)
-ev = event.event
-stored = myCalendarDb.findEvent(event.seriesId if getattr(event, "scope", None) else ev.id)   # your lookup
-if event.action == "create":
-    if stored is not None:
-        return
-    touched = [getattr(ev, "calendarId", "")]
-else:
-    if stored is None:
-        return
-    touched = [stored["calendarId"]]
-    if event.action != "delete":
-        touched.append(getattr(ev, "calendarId", ""))
-if calendarAuth.refusal(self, touched):
+def find(eid):
+    return myCalendarDb.findEvent(eid)   # your lookup: a dict with "calendarId", or None
+if calendarAuth.changeRefusal(self, event, find):
     return
-# ... now write, as in the one-handler recipe above
+# ... now write event.event.id (for an occurrence, also the EXDATE on event.seriesId),
+# as in the scope-aware recipe
 ```
 
-`calendarAuth.refusal(component, calendarIds)` checks each id against its `CALENDAR_WRITERS` map (`{'production': ['Planner', 'Administrator'], ...}`) and the session user's roles, and logs and returns the reason when it refuses. The `/calendar-calendars` verify view runs the full version (`CalendarCalendars`), and the e2e suite sends it crafted events that the calendar would never send. Like `adminAuth`, the library lets anonymous sessions write from that one sample view only (`DEMO_ANONYMOUS_VIEWS`); delete that in a real project.
+`calendarAuth.changeRefusal(component, event, findRow)` does steps 1 to 3 for the rows the reference script writes. It checks the calendars with `calendarAuth.refusal(component, calendarIds)`, which compares each id with its `CALENDAR_WRITERS` map (`{'production': ['Planner', 'Administrator'], ...}`) and the session user's roles, and logs and returns the reason when it refuses. If your script writes other rows, pass their calendars to `refusal` too. The `/calendar-calendars` verify view runs the full version (`CalendarCalendars`), and the e2e suite sends it crafted events that the calendar would never send. Like `adminAuth`, the library lets anonymous sessions write from that one sample view only (`DEMO_ANONYMOUS_VIEWS`); delete that in a real project.
 
 ## Property reference
 

@@ -134,6 +134,10 @@ resize), including recurring-event **scope**. The payload is
 - `scope = "series"` → the whole series: upsert / delete by `seriesId` (the event carries the rule).
 - `scope = "occurrence"` → one instance: add `occurrenceDate` to the series' `rrule.exdate`, then upsert (edit) or drop (delete) a standalone **override** event.
 
+This recipe trusts the payload, which is fine for a test view. A client can send any
+payload, so a production script authorizes first, against the stored rows: see
+[`editable` is not access control](components/calendar-scheduler.md#editable-is-not-access-control).
+
 ```python
 ev = event.event
 action = event.action
