@@ -13,8 +13,11 @@ guide covers how to build, test, and submit changes.
 
 ## Prerequisites
 
-- **JDK 17** (Temurin), **Node 18+**, **Docker** (for the local dev gateway).
+- **JDK 17** (Temurin), **Node 22**, **Docker** (for the local dev gateway).
   **JDK 25** as well to build for the Ignition 2027 beta (`ops/README.md`).
+- Gradle downloads its own Node, pinned in `web/build.gradle.kts`, and CI uses
+  the same version. Your local Node only runs npm directly (lint, `npm test`,
+  the Playwright suite); match the major version of that pin.
 - The module builds with Gradle (`io.ia.sdk.modl`); the web components are
   React/TypeScript under `web/`.
 
