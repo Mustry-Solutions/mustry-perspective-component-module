@@ -48,8 +48,14 @@ async function select(root: Locator, text: string): Promise<void> {
         }
         throw new Error(`text not found: ${t}`);
     }, text);
-    // ProseMirror reads the DOM selection on selectionchange.
-    await expect.poll(() => root.evaluate(() => String(window.getSelection()))).toBe(text);
+    // ProseMirror takes the DOM selection over on selectionchange, and
+    // ignores it once the editor has lost focus: wait for the editor's own
+    // selection (TipTap keeps the editor on its element) before a toolbar
+    // button takes the focus.
+    await expect.poll(() => root.evaluate((el) => {
+        const ed = (el as unknown as { editor: { state: { selection: { from: number; to: number }; doc: { textBetween(a: number, b: number): string } } } }).editor;
+        return ed.state.doc.textBetween(ed.state.selection.from, ed.state.selection.to);
+    })).toBe(text);
 }
 
 async function save(page: Page): Promise<void> {
