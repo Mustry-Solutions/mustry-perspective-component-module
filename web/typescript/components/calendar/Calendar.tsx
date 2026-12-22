@@ -886,6 +886,13 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return filterEventsByText(this.visibleEvents(), this.searchText(), false);
     }
 
+    /** Whether the window had events that the search alone hid. Only then does
+     *  an empty list say "No events match the search"; with nothing to find, the
+     *  author's empty message (config.emptyMessage) stays. */
+    private searchHidAll(): boolean {
+        return !!this.searchText().trim() && this.windowEvents().unsearched.length > 0;
+    }
+
     private renderList(): React.ReactNode {
         return (
             <ListView
@@ -893,7 +900,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 events={this.rowEvents()}
                 locale={this.props.props.locale}
                 categories={this.props.props.categories}
-                emptyMessage={this.searchText().trim() ? this.props.props.labels.noMatches : this.emptyText()}
+                emptyMessage={this.searchHidAll() ? this.props.props.labels.noMatches : this.emptyText()}
                 labels={this.props.props.labels}
                 enterClass={(ev) => this.enterClass(ev)}
                 hoverProps={(ev) => this.hoverProps(ev)}
@@ -1020,13 +1027,19 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         );
     }
 
-    private visibleEventsMemo: { deps: unknown[]; events: CalEvent[] } | null = null;
+    private visibleEventsMemo: { deps: unknown[]; events: CalEvent[]; unsearched: CalEvent[] } | null = null;
 
     /** The events to render for the current window, with recurring series expanded.
      *  Recomputed only when an input changes, NOT on each hover/preview setState:
      *  a drag re-renders per pointer move, and zone-converting every event each
      *  move made drags stutter on large calendars. */
     private visibleEvents(): CalEvent[] {
+        return this.windowEvents().events;
+    }
+
+    /** `events` (what visibleEvents returns) plus `unsearched`, the same window
+     *  before the search, memoised together. */
+    private windowEvents(): { events: CalEvent[]; unsearched: CalEvent[] } {
         const p = this.props.props;
         const tz = p.timezone;
         const r = this.visibleRange();
@@ -1036,7 +1049,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         const deps: unknown[] = [p.events, p.recurringEvents, p.hiddenCategories, query, tz, s.getTime(), e.getTime()];
         const m = this.visibleEventsMemo;
         if (m && m.deps.every((d, i) => d === deps[i])) {
-            return m.events;
+            return m;
         }
         // Merge the windowed `events` with the always-loaded `recurringEvents` so a windowed
         // query never drops a series (each binding stays trivially correct).
@@ -1056,10 +1069,10 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         // occurrence matches on its series' text. Filtering here, before any layout,
         // makes the month "+N more" count, the day popover and the list show
         // matches only.
-        const events = filterEventsByText(
-            filterHiddenCategories(expandEvents(zoned, s, e, tz), p.hiddenCategories || []), query);
-        this.visibleEventsMemo = { deps, events };
-        return events;
+        const unsearched = filterHiddenCategories(expandEvents(zoned, s, e, tz), p.hiddenCategories || []);
+        const events = filterEventsByText(unsearched, query);
+        this.visibleEventsMemo = { deps, events, unsearched };
+        return this.visibleEventsMemo;
     }
 
     private renderTimeGrid(): React.ReactNode {
