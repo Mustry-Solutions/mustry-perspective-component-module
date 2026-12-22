@@ -1,0 +1,219 @@
+// @mentions (#283): the suggestion filter, the mention node's serialization
+// into data.content and back, and the ids that feed output.mentions and the
+// onSave payload. Plain node, as in richTextExtensions.test.ts: parse rules
+// get a stand-in element (all they read is getAttribute), render goes through
+// the node's toDOM.
+import { getSchema } from '@tiptap/core';
+import { DOMOutputSpec, Node as PMNode, Schema, TagParseRule } from '@tiptap/pm/model';
+import { RteSchemaOpts, rteExtensions } from '../richtext/richTextExtensions';
+import {
+    ALL_FEATURES, MENTION_RESULTS, Mentionable, charCountOfHtml, filterMentionables, mentionIdsOf, mentionKey,
+    plainTextOf, readMentionables
+} from '../richtext/richTextLogic';
+
+const people: Mentionable[] = [
+    { id: 'jpeeters', label: 'Jan Peeters' },
+    { id: 'mvermeer', label: 'Mia Vermeer' },
+    { id: 'jose', label: 'José Álvarez' },
+    { id: 'maint', label: 'Maintenance team' },
+    { id: 'op-7', label: 'Operator 7' }
+];
+const ids = (list: Mentionable[]): string[] => list.map((m) => m.id);
+
+describe('filterMentionables: what the @ popup lists', () => {
+    it('lists everyone, in order, for a bare @', () => {
+        expect(ids(filterMentionables(people, ''))).toEqual(ids(people));
+    });
+
+    it('ignores case and accents', () => {
+        expect(ids(filterMentionables(people, 'JOSE'))).toEqual(['jose']);
+        expect(ids(filterMentionables(people, 'alv'))).toEqual(['jose']);
+    });
+
+    it('ranks a label start over a word start over a substring over an id', () => {
+        const list: Mentionable[] = [
+            { id: 'x1', label: 'Hamid' },         // substring 'mi'
+            { id: 'mi-lead', label: 'Lead' },     // id only
+            { id: 'x2', label: 'Jan Mies' },      // word start
+            { id: 'x3', label: 'Mia' }            // label start
+        ];
+        expect(ids(filterMentionables(list, 'mi'))).toEqual(['x3', 'x2', 'x1', 'mi-lead']);
+    });
+
+    it('finds a later word: "pee" finds Jan Peeters', () => {
+        expect(ids(filterMentionables(people, 'pee'))).toEqual(['jpeeters']);
+    });
+
+    it('keeps the bound order between equal matches', () => {
+        // 'a' starts a word only in 'José Álvarez'; the other four contain it.
+        expect(ids(filterMentionables(people, 'a'))).toEqual(['jose', 'jpeeters', 'mvermeer', 'maint', 'op-7']);
+    });
+
+    it('lists nothing when nothing matches', () => {
+        expect(filterMentionables(people, 'zz')).toEqual([]);
+    });
+
+    it(`lists at most ${MENTION_RESULTS}`, () => {
+        const many = Array.from({ length: 20 }, (_, i) => ({ id: `u${i}`, label: `User ${i}` }));
+        expect(filterMentionables(many, '')).toHaveLength(MENTION_RESULTS);
+        expect(filterMentionables(many, 'user')).toHaveLength(MENTION_RESULTS);
+        expect(filterMentionables(many, 'user', 3)).toHaveLength(3);
+    });
+});
+
+describe('readMentionables: data.mentionables as bound', () => {
+    it('keeps id and label, ignores extra user fields', () => {
+        expect(readMentionables([{ id: 'a', label: 'Ann', email: 'ann@example.com' }])).toEqual([{ id: 'a', label: 'Ann' }]);
+    });
+
+    it('turns numeric ids into strings and falls back to the id for a missing label', () => {
+        expect(readMentionables([{ id: 42 }, { id: 'b', label: '  ' }])).toEqual([
+            { id: '42', label: '42' }, { id: 'b', label: 'b' }
+        ]);
+    });
+
+    it('drops entries without an id and repeated ids', () => {
+        expect(readMentionables([null, 'x', { label: 'No id' }, { id: ' ' }, { id: 'a', label: 'A' }, { id: 'a', label: 'A2' }]))
+            .toEqual([{ id: 'a', label: 'A' }]);
+        expect(readMentionables(undefined)).toEqual([]);
+    });
+});
+
+describe('mentionKey: keys while the popup is open', () => {
+    it('moves with the arrows, wrapping', () => {
+        expect(mentionKey('ArrowDown', 0, 3)).toEqual({ kind: 'move', index: 1 });
+        expect(mentionKey('ArrowDown', 2, 3)).toEqual({ kind: 'move', index: 0 });
+        expect(mentionKey('ArrowUp', 0, 3)).toEqual({ kind: 'move', index: 2 });
+    });
+
+    it('picks with Enter or Tab', () => {
+        expect(mentionKey('Enter', 1, 3)).toEqual({ kind: 'pick' });
+        expect(mentionKey('Tab', 1, 3)).toEqual({ kind: 'pick' });
+    });
+
+    it('leaves every key alone when nothing is listed, so Enter still breaks the line', () => {
+        expect(mentionKey('Enter', 0, 0)).toBeNull();
+        expect(mentionKey('ArrowDown', 0, 0)).toBeNull();
+    });
+
+    it('leaves typing alone', () => {
+        expect(mentionKey('a', 0, 3)).toBeNull();
+        expect(mentionKey(' ', 0, 3)).toBeNull();
+    });
+});
+
+// --- the mention node -----------------------------------------------------------
+
+function schemaOpts(over: Partial<RteSchemaOpts> = {}): RteSchemaOpts {
+    return { editable: true, placeholder: '', features: ALL_FEATURES, charLimit: 0, maxImageKb: 100, fonts: [], ...over };
+}
+
+const schema: Schema = getSchema(rteExtensions(schemaOpts(), () => false));
+
+/** A stand-in <span> with these attributes. */
+function span(attrs: Record<string, string>): HTMLElement {
+    return {
+        getAttribute: (n: string) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null),
+        hasAttribute: (n: string) => Object.prototype.hasOwnProperty.call(attrs, n)
+    } as unknown as HTMLElement;
+}
+
+/** Parse a span the way ProseMirror does: the rule's attrs, or false (not a mention). */
+function parse(attrs: Record<string, string>): Record<string, unknown> | false | null | undefined {
+    const rules = (schema.nodes.mention.spec.parseDOM || []) as TagParseRule[];
+    expect(rules.map((r) => r.tag)).toEqual(['span[data-type="mention"]']);
+    return rules[0].getAttrs ? rules[0].getAttrs(span(attrs)) : rules[0].attrs;
+}
+
+/** What the node serializes to in data.content: [tag, attrs, text]. */
+function render(node: PMNode): [string, Record<string, unknown>, unknown] {
+    return schema.nodes.mention.spec.toDOM!(node) as DOMOutputSpec as unknown as [string, Record<string, unknown>, unknown];
+}
+
+const mention = (id: string, label: string | null = null): PMNode => schema.nodes.mention.create({ id, label });
+const p = (...inline: PMNode[]): PMNode => schema.node('paragraph', null, inline);
+const doc = (...blocks: PMNode[]): PMNode => schema.node('doc', null, blocks);
+
+describe('the mention node in data.content', () => {
+    it('is in the schema only with config.features.mention', () => {
+        expect(schema.nodes.mention).toBeDefined();
+        const off = getSchema(rteExtensions(schemaOpts({ features: { ...ALL_FEATURES, mention: false } }), () => false));
+        expect(off.nodes.mention).toBeUndefined();
+    });
+
+    it('serializes as a span with its id and label as data attributes, and @label as text', () => {
+        expect(render(mention('jpeeters', 'Jan Peeters'))).toEqual([
+            'span', { 'data-type': 'mention', 'data-id': 'jpeeters', 'data-label': 'Jan Peeters' }, '@Jan Peeters'
+        ]);
+    });
+
+    it('round-trips: what it serializes to parses back to the same mention', () => {
+        const node = mention('jpeeters', 'Jan Peeters');
+        const [, attrs] = render(node);
+        const back = parse(attrs as Record<string, string>);
+        expect(back).toEqual(node.attrs);
+    });
+
+    it('keeps the label it was saved with, whoever data.mentionables lists now', () => {
+        expect(parse({ 'data-type': 'mention', 'data-id': 'left-the-company', 'data-label': 'Old Name' }))
+            .toMatchObject({ id: 'left-the-company', label: 'Old Name' });
+    });
+
+    it('renders the id when a mention has no label', () => {
+        expect(render(mention('op-7'))[2]).toBe('@op-7');
+    });
+
+    it('does not parse a span without an id as a mention (its text stays plain text)', () => {
+        expect(parse({ 'data-type': 'mention', 'data-label': 'Ghost' })).toBe(false);
+        expect(parse({ 'data-type': 'mention', 'data-id': '  ' })).toBe(false);
+    });
+
+    it('a crafted span carries only its id and label: no handlers, styles or trigger text', () => {
+        const attrs = parse({
+            'data-type': 'mention', 'data-id': 'x" onmouseover="alert(1)', 'data-label': '<img src=x onerror=alert(1)>',
+            onclick: 'alert(1)', style: 'position:fixed;inset:0', class: 'evil', 'data-mention-suggestion-char': '<script>'
+        }) as Record<string, unknown>;
+        expect(Object.keys(attrs).sort()).toEqual(['id', 'label', 'mentionSuggestionChar']);
+        expect(attrs.mentionSuggestionChar).toBe('@');
+        const [tag, out, text] = render(schema.nodes.mention.create(attrs));
+        expect(tag).toBe('span');
+        expect(Object.keys(out).sort()).toEqual(['data-id', 'data-label', 'data-type']);
+        // A string child of a DOMOutputSpec becomes a text node: the label is
+        // shown as typed, never parsed as markup.
+        expect(text).toBe('@<img src=x onerror=alert(1)>');
+    });
+});
+
+describe('mentionIdsOf: output.mentions and the onSave payload', () => {
+    it('lists each mentioned id once, in document order', () => {
+        const d = doc(
+            p(schema.text('Ask '), mention('mvermeer', 'Mia'), schema.text(' and '), mention('jpeeters', 'Jan')),
+            p(mention('mvermeer', 'Mia'), schema.text(' again'))
+        );
+        expect(mentionIdsOf(d)).toEqual(['mvermeer', 'jpeeters']);
+    });
+
+    it('finds mentions inside lists and tables', () => {
+        const li = schema.node('listItem', null, [p(mention('a', 'A'))]);
+        const cell = schema.node('tableCell', null, [p(mention('b', 'B'))]);
+        const table = schema.node('table', null, [schema.node('tableRow', null, [cell])]);
+        expect(mentionIdsOf(doc(schema.node('bulletList', null, [li]), table))).toEqual(['a', 'b']);
+    });
+
+    it('is empty for a document without mentions', () => {
+        expect(mentionIdsOf(doc(p(schema.text('@not a mention'))))).toEqual([]);
+    });
+});
+
+describe('a mention in the text outputs', () => {
+    const html = '<p>Ask <span data-type="mention" data-id="jpeeters" data-label="Jan Peeters">@Jan Peeters</span> now</p>';
+
+    it('shows as @Label in output.plainText', () => {
+        expect(plainTextOf(html)).toBe('Ask @Jan Peeters now');
+    });
+
+    it('counts as one character, as the charLimit counts it (one node)', () => {
+        expect(charCountOfHtml(html)).toBe('Ask @ now'.length);
+        expect(charCountOfHtml('<p>Ask Jan</p>')).toBe(7);
+    });
+});

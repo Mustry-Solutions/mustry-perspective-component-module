@@ -27,9 +27,12 @@ public class RichTextEditor {
         "/richtexteditor.props.json",
         List.of(
             event("onSave",
-                "Fires when the user saves their edits. Payload: { content (sanitized HTML), plainText, wordCount }. Persist content and rebind data.content — the editor clears its dirty state when the saved content round-trips.",
+                "Fires when the user saves their edits. Payload: { content (sanitized HTML), plainText, wordCount, mentions (the @mentioned ids) }. Persist content and rebind data.content — the editor clears its dirty state when the saved content round-trips.",
                 "/richtexteditor.onsave.event.json"),
             event("onTaskToggle",
                 "DISPLAY mode: fires when an operator toggles a checklist checkbox. Payload matches onSave — persist content and rebind data.content to keep the checked state.",
-                "/richtexteditor.ontasktoggle.event.json")));
+                "/richtexteditor.ontasktoggle.event.json"),
+            event("onMentionClick",
+                "DISPLAY mode: fires when a mention chip is clicked or tapped. Payload: { id, label } as stored in the document.",
+                "/richtexteditor.onmentionclick.event.json")));
 }

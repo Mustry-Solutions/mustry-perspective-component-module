@@ -7,8 +7,10 @@
 // the schema) in richTextExtensions.ts.
 import { Editor } from '@tiptap/core';
 import { Node as PMNode } from '@tiptap/pm/model';
-import { imageSrcWithinPolicy, sanitizeUrl } from './richTextLogic';
-import { RteSchemaOpts, rteExtensions } from './richTextExtensions';
+import { TextSelection } from '@tiptap/pm/state';
+import { Mentionable, imageSrcWithinPolicy, mentionIdsOf, sanitizeUrl } from './richTextLogic';
+import { exitSuggestion } from '@tiptap/suggestion';
+import { MENTION_SUGGESTION_KEY, MentionSuggestionHooks, RteSchemaOpts, rteExtensions } from './richTextExtensions';
 
 export interface RteControllerOpts extends RteSchemaOpts {
     element: HTMLElement;
@@ -18,6 +20,12 @@ export interface RteControllerOpts extends RteSchemaOpts {
     onUpdate: () => void;
     /** Selection or stored-marks changed — the toolbar re-reads active states. */
     onSelectionChange: () => void;
+    /** The document changed, however (typing, a command, new bound content). */
+    onDocChange: () => void;
+    /** The `@` suggestion popup (config.features.mention). */
+    mention: MentionSuggestionHooks;
+    /** A mention clicked or tapped in a read-only editor (display mode). */
+    onMentionClick: (mention: Mentionable) => void;
 }
 
 export class RichTextController {
@@ -31,8 +39,27 @@ export class RichTextController {
             element: opts.element,
             editable: opts.editable,
             content: opts.content,
-            extensions: rteExtensions(opts, (node, checked) => this.applyReadOnlyCheck(node, checked)),
+            extensions: rteExtensions(opts, (node, checked) => this.applyReadOnlyCheck(node, checked), opts.mention),
             editorProps: {
+                // A mention chip. Display mode: a button for the author's
+                // script (open a profile, call someone). Editing: the cursor
+                // goes right after the chip. Left to the browser, the click
+                // put the caret inside the non-editable chip, where typing
+                // went nowhere.
+                handleClickOn: (view, _pos, node, nodePos, _event, direct) => {
+                    if (node.type.name !== 'mention' || !direct) {
+                        return false;
+                    }
+                    if (this.editor.isEditable) {
+                        const after = TextSelection.create(view.state.doc, nodePos + node.nodeSize);
+                        view.dispatch(view.state.tr.setSelection(after));
+                        return true;
+                    }
+                    const id = node.attrs.id === null || node.attrs.id === undefined ? '' : String(node.attrs.id);
+                    const label = node.attrs.label === null || node.attrs.label === undefined ? '' : String(node.attrs.label);
+                    opts.onMentionClick({ id, label: label || id });
+                    return true;
+                },
                 // Pasted image FILES embed as size-capped data URIs; oversized
                 // or non-image pastes fall through to default handling.
                 handlePaste: (_view, e: ClipboardEvent) => {
@@ -59,8 +86,22 @@ export class RichTextController {
                 }
             },
             onUpdate: () => opts.onUpdate(),
+            // Focus left the editor (Tab, another window) with the `@` popup
+            // open: close it, or it would hang over the page with nothing
+            // typing into it. A press on the popup itself keeps the focus.
+            onBlur: () => {
+                const s = MENTION_SUGGESTION_KEY.getState(this.editor.state) as { active?: boolean } | undefined;
+                if (s && s.active) {
+                    exitSuggestion(this.editor.view, MENTION_SUGGESTION_KEY);
+                }
+            },
             onSelectionUpdate: () => opts.onSelectionChange(),
-            onTransaction: () => opts.onSelectionChange()
+            onTransaction: ({ transaction }) => {
+                opts.onSelectionChange();
+                if (transaction.docChanged) {
+                    opts.onDocChange();
+                }
+            }
         });
     }
 
@@ -90,6 +131,11 @@ export class RichTextController {
 
     getHTML(): string {
         return this.editor.getHTML();
+    }
+
+    /** The distinct ids mentioned in the document, in order. */
+    mentionIds(): string[] {
+        return mentionIdsOf(this.editor.state.doc);
     }
 
     /** Replace the document (external/bound content — no user-update event, and

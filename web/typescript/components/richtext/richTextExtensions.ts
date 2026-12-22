@@ -9,9 +9,13 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { FontFamily, TextStyle } from '@tiptap/extension-text-style';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
+import Mention from '@tiptap/extension-mention';
 import { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { RteFeatures, countChars, imageSrcWithinPolicy, pasteTrimRanges, sanitizeUrl } from './richTextLogic';
+import { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
+import {
+    Mentionable, RteFeatures, countChars, imageSrcWithinPolicy, pasteTrimRanges, sanitizeUrl
+} from './richTextLogic';
 
 /** What the extension set (and so the document schema) is built from. */
 export interface RteSchemaOpts {
@@ -27,6 +31,23 @@ export interface RteSchemaOpts {
     fonts: string[];
 }
 
+/** The `@` suggestion plugin's key: the controller closes it on blur. */
+export const MENTION_SUGGESTION_KEY = new PluginKey('mentionSuggestion');
+
+/** How the `@` suggestion popup talks to the component that renders it. */
+export interface MentionSuggestionHooks {
+    /** Whether typing `@` may open the popup now (editable, something to offer). */
+    active: () => boolean;
+    /** The suggestions for the text typed after `@`. */
+    items: (query: string) => Mentionable[];
+    /** The popup opened, or its query or suggestions changed. */
+    show: (props: SuggestionProps<Mentionable, Mentionable>) => void;
+    /** The popup closed: picked, Escape, cursor moved away, editor destroyed. */
+    hide: () => void;
+    /** A key while the popup is open; true when the popup used it. */
+    keyDown: (event: KeyboardEvent) => boolean;
+}
+
 /**
  * The editor's extensions: a feature-constrained schema, where only the
  * allowlisted node and mark types can EXIST in the document. That is the
@@ -39,11 +60,14 @@ export interface RteSchemaOpts {
  * `features.underline` off. Both are configured here, from the features.
  *
  * `onReadOnlyChecked` is the display-mode checklist toggle. It needs the live
- * editor, so the controller supplies it.
+ * editor, so the controller supplies it, as it does `mentionHooks`, the `@`
+ * popup (no popup without them: the mention node alone still parses and
+ * renders mentions).
  */
 export function rteExtensions(
     opts: RteSchemaOpts,
-    onReadOnlyChecked: (node: PMNode, checked: boolean) => boolean
+    onReadOnlyChecked: (node: PMNode, checked: boolean) => boolean,
+    mentionHooks?: MentionSuggestionHooks
 ): Extensions {
     const f = opts.features;
     return [
@@ -98,6 +122,7 @@ export function rteExtensions(
                 onReadOnlyChecked
             })
         ] : []),
+        ...(f.mention ? [mentionNode(mentionHooks)] : []),
         // The font allowlist is an EDITING constraint; a read-only display
         // renders whatever fonts the saved document carries.
         ...((opts.fonts.length || !opts.editable) ? [TextStyle, FontFamily] : []),
@@ -153,6 +178,55 @@ export function policyImage(maxKb: number) {
             return ['img', attrs];
         }
     }).configure({ inline: false, allowBase64: true });
+}
+
+/**
+ * The mention node: TipTap's Mention, serialized as
+ * `<span data-type="mention" data-id="…" data-label="…">@Label</span>` in
+ * data.content. The node is an atom, so it edits as one chip, and the
+ * Backspace after it turns it back into `@` to pick again.
+ *
+ * Bound or pasted markup is untrusted. A span only parses as a mention when
+ * it has a `data-id`; the id and label are read as plain attribute text, every
+ * other attribute is dropped, and the label is rendered as a text node, never
+ * as markup. Without an id the span's text stays as plain text. The trigger
+ * character is fixed to `@`: Mention would otherwise read it from the markup
+ * and render it in front of the label.
+ */
+export function mentionNode(hooks?: MentionSuggestionHooks) {
+    return Mention.extend({
+        parseHTML() {
+            return [{
+                tag: 'span[data-type="mention"]',
+                getAttrs: (el: HTMLElement) => ((el.getAttribute('data-id') || '').trim() ? null : false)
+            }];
+        },
+        addAttributes() {
+            return {
+                ...this.parent?.(),
+                mentionSuggestionChar: { default: '@', parseHTML: () => '@', rendered: false }
+            };
+        }
+    }).configure({
+        suggestion: {
+            char: '@',
+            pluginKey: MENTION_SUGGESTION_KEY,
+            decorationClass: 'mustry-rte-mention-query',
+            // Mention's own allow() is "a mention may go here"; keep it, and
+            // open only when the component has someone to offer and the
+            // operator is typing here: bound content ending in '@word' puts
+            // the cursor after it without anyone in the editor.
+            allow: ({ editor, state, range }) => !!hooks && hooks.active() && editor.view.hasFocus()
+                && !!state.doc.resolve(range.from).parent.type.contentMatch.matchType(state.schema.nodes.mention),
+            items: ({ query }) => (hooks ? hooks.items(query) : []),
+            render: () => ({
+                onStart: (p: SuggestionProps<Mentionable, Mentionable>) => hooks?.show(p),
+                onUpdate: (p: SuggestionProps<Mentionable, Mentionable>) => hooks?.show(p),
+                onExit: () => hooks?.hide(),
+                onKeyDown: ({ event }: SuggestionKeyDownProps) => (hooks ? hooks.keyDown(event) : false)
+            })
+        }
+    });
 }
 
 const docChars = (doc: PMNode): number => countChars(doc.textBetween(0, doc.content.size, undefined, ' '));

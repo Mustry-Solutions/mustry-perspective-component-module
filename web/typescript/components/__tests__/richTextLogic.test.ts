@@ -192,4 +192,8 @@ describe('schemaFeaturesKey: which feature changes rebuild the editor', () => {
         expect(schemaFeaturesKey({ ...ALL_FEATURES, bold: false })).not.toBe(schemaFeaturesKey(ALL_FEATURES));
         expect(schemaFeaturesKey({ ...ALL_FEATURES, checklist: false })).not.toBe(schemaFeaturesKey(ALL_FEATURES));
     });
+
+    it('toggling mentions changes it: the mention node is part of the schema', () => {
+        expect(schemaFeaturesKey({ ...ALL_FEATURES, mention: false })).not.toBe(schemaFeaturesKey(ALL_FEATURES));
+    });
 });

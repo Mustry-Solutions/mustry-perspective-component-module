@@ -20,12 +20,15 @@ export interface RteFeatures {
     /** The engineering symbols menu. Toolbar only: it inserts plain text, so
      *  it adds nothing to the document schema. */
     symbols: boolean;
+    /** @mentions: a `mention` node in the schema, and the `@` suggestion
+     *  popup while editing. */
+    mention: boolean;
 }
 
 export const ALL_FEATURES: RteFeatures = {
     bold: true, italic: true, underline: true, strike: true,
     headings: true, bulletList: true, orderedList: true, link: true,
-    table: true, image: true, checklist: true, symbols: true
+    table: true, image: true, checklist: true, symbols: true, mention: true
 };
 
 /**
@@ -239,9 +242,137 @@ export function charCountOf(plain: string): number {
     return countChars(plain.replace(/\n/g, ''));
 }
 
+// A mention as getHTML writes it: no markup inside, the label is escaped text.
+const MENTION_SPAN = /<span\b[^>]*\bdata-type="mention"[^>]*>[^<]*<\/span>/gi;
+
+/**
+ * output.charCount of an HTML document. A mention is a single node, and the
+ * limit (CharacterCount, pasteTrimToLimit) counts every leaf node as one
+ * character, so its "@Label" text counts as one here too: charCount stays
+ * within charLimit for a document the editor accepted.
+ */
+export function charCountOfHtml(html: string): number {
+    return charCountOf(plainTextOf(html.replace(MENTION_SPAN, '@')));
+}
+
 export function wordCountOf(text: string): number {
     const t = text.trim();
     return t ? t.split(/\s+/).length : 0;
+}
+
+// --- @mentions ---------------------------------------------------------------
+
+/** One person (or anything else) the `@` popup offers: an entry of
+ *  data.mentionables. Extra user fields on the entry are ignored. */
+export interface Mentionable {
+    id: string;
+    label: string;
+}
+
+/** The most suggestions the popup lists; typing more narrows the rest down. */
+export const MENTION_RESULTS = 8;
+
+/**
+ * data.mentionables as the prop tree hands it over, coerced: ids and labels
+ * become strings (an id bound from a numeric column still matches), an entry
+ * without an id is dropped, a missing label falls back to the id, and a
+ * repeated id keeps its first entry.
+ */
+export function readMentionables(raw: unknown[] | null | undefined): Mentionable[] {
+    const out: Mentionable[] = [];
+    const seen = new Set<string>();
+    (raw || []).forEach((e) => {
+        const o = (e && typeof e === 'object' ? e : {}) as { id?: unknown; label?: unknown };
+        const id = o.id === null || o.id === undefined ? '' : String(o.id).trim();
+        if (!id || seen.has(id)) {
+            return;
+        }
+        seen.add(id);
+        const label = o.label === null || o.label === undefined ? '' : String(o.label).trim();
+        out.push({ id, label: label || id });
+    });
+    return out;
+}
+
+/** Lower case without accents, so 'jose' finds 'José'. */
+function fold(s: string): string {
+    return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+/**
+ * The suggestions for what was typed after `@`, best first, at most `limit`.
+ * Matching ignores case and accents. A label that starts with the query
+ * ranks first, then a label with a word that starts with it ('pee' finds
+ * 'Jan Peeters'), then a label that contains it anywhere, then an id that
+ * contains it. Ties keep the order of data.mentionables. An empty query
+ * lists the first entries as they are.
+ */
+export function filterMentionables(items: Mentionable[], query: string, limit: number = MENTION_RESULTS): Mentionable[] {
+    const q = fold(query.trim());
+    if (!q) {
+        return items.slice(0, limit);
+    }
+    const ranked: Array<{ item: Mentionable; rank: number; index: number }> = [];
+    items.forEach((item, index) => {
+        const label = fold(item.label);
+        let rank = -1;
+        if (label.startsWith(q)) {
+            rank = 0;
+        } else if (label.split(/[\s\-_.,/()]+/).some((w) => w.startsWith(q))) {
+            rank = 1;
+        } else if (label.indexOf(q) >= 0) {
+            rank = 2;
+        } else if (fold(item.id).indexOf(q) >= 0) {
+            rank = 3;
+        }
+        if (rank >= 0) {
+            ranked.push({ item, rank, index });
+        }
+    });
+    ranked.sort((a, b) => a.rank - b.rank || a.index - b.index);
+    return ranked.slice(0, limit).map((r) => r.item);
+}
+
+/**
+ * output.mentions and the save payload's `mentions`: the distinct ids of the
+ * document's mention nodes, in document order.
+ */
+export function mentionIdsOf(doc: PMNode): string[] {
+    const ids: string[] = [];
+    doc.descendants((node) => {
+        if (node.type.name === 'mention') {
+            const id = node.attrs.id === null || node.attrs.id === undefined ? '' : String(node.attrs.id);
+            if (id && ids.indexOf(id) < 0) {
+                ids.push(id);
+            }
+            return false;
+        }
+        return true;
+    });
+    return ids;
+}
+
+/** What a key does while the `@` popup is open. */
+export type MentionKeyResult = { kind: 'move'; index: number } | { kind: 'pick' } | null;
+
+/**
+ * A key pressed in the editor while the `@` popup lists `count` suggestions,
+ * `active` highlighted. Up and Down wrap; Enter and Tab pick the highlighted
+ * one. With nothing listed, every key keeps its usual meaning, so Enter
+ * still starts a new paragraph after '@nobody'. Escape is the suggestion
+ * plugin's own: it closes the popup.
+ */
+export function mentionKey(key: string, active: number, count: number): MentionKeyResult {
+    if (count <= 0) {
+        return null;
+    }
+    switch (key) {
+        case 'ArrowDown': return { kind: 'move', index: (active + 1) % count };
+        case 'ArrowUp': return { kind: 'move', index: (active - 1 + count) % count };
+        case 'Enter':
+        case 'Tab': return { kind: 'pick' };
+        default: return null;
+    }
 }
 
 export { fillLabel } from '../../shared/labels/common';

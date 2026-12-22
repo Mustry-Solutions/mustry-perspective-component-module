@@ -37,6 +37,15 @@
 .mustry-rte--display {
     border-color: transparent;
     background: transparent;
+
+    // Mentions fire onMentionClick here.
+    .ProseMirror span[data-type='mention'] {
+        cursor: pointer;
+
+        &:hover {
+            background: color-mix(in srgb, var(--rte-accent) 24%, transparent);
+        }
+    }
 }
 
 // --- toolbar ---------------------------------------------------------------
@@ -261,6 +270,71 @@
     }
 }
 
+// --- @mention popup --------------------------------------------------------
+.mustry-rte-mention-pop {
+    // Portalled to document.body (MentionMenu.tsx), on the symbols menu's layer.
+    @include rte-vars;
+    z-index: 2147482000;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    max-width: min(360px, calc(100vw - 16px));
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    padding: 4px;
+    border: 1px solid var(--rte-border);
+    border-radius: 6px;
+    background: var(--rte-bg);
+    color: var(--rte-text);
+    font-size: 13px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.mustry-rte-mention-item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    // Touch-sized rows: suggestions are tapped on panels without a keyboard.
+    min-height: 36px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--rte-text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 36px;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+        background: color-mix(in srgb, var(--rte-accent) 7%, transparent);
+    }
+
+    &.is-active {
+        background: color-mix(in srgb, var(--rte-accent) 16%, transparent);
+    }
+}
+
+.mustry-rte-mention-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mustry-rte-mention-id {
+    flex: none;
+    color: var(--rte-muted);
+    font-size: 12px;
+}
+
+.mustry-rte-mention-empty {
+    padding: 8px 10px;
+    color: var(--rte-muted);
+}
+
 // --- content ---------------------------------------------------------------
 .mustry-rte-content {
     flex: 1;
@@ -300,6 +374,22 @@
     a {
         color: var(--rte-accent);
         text-decoration: underline;
+    }
+
+    // A mention chip. Styled by its data attribute: data.content carries no
+    // class names, so saved documents stay free of presentation.
+    span[data-type='mention'] {
+        padding: 0 0.35em;
+        border-radius: 0.8em;
+        background: color-mix(in srgb, var(--rte-accent) 14%, transparent);
+        color: var(--rte-accent);
+        font-weight: 500;
+        white-space: nowrap;
+    }
+
+    // The `@query` being typed, while the suggestion popup is open.
+    .mustry-rte-mention-query {
+        color: var(--rte-accent);
     }
 
     // TipTap placeholder (edit mode, empty document).

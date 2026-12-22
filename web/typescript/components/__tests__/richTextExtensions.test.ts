@@ -89,7 +89,7 @@ describe('rteExtensions: the schema is exactly what the features allow', () => {
         const schema = getSchema(rteExtensions(schemaOpts({ fonts: ['Arial'] }), () => false));
         expect(sorted(schema.marks)).toEqual(['bold', 'italic', 'link', 'strike', 'textStyle', 'underline']);
         expect(sorted(schema.nodes)).toEqual([
-            'bulletList', 'doc', 'hardBreak', 'heading', 'image', 'listItem', 'orderedList', 'paragraph',
+            'bulletList', 'doc', 'hardBreak', 'heading', 'image', 'listItem', 'mention', 'orderedList', 'paragraph',
             'table', 'tableCell', 'tableHeader', 'tableRow', 'taskItem', 'taskList', 'text'
         ]);
     });

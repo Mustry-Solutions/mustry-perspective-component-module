@@ -95,6 +95,11 @@
               "type": "boolean",
               "default": true,
               "description": "Toolbar menu that inserts engineering symbols and units (°, Ω, µF, ±, ¼…) at the cursor as plain text. Groups come from config.symbols."
+            },
+            "mention": {
+              "type": "boolean",
+              "default": true,
+              "description": "@mentions: typing @ lists data.mentionables (nothing opens while that list is empty); a pick becomes a chip. Off: no mention node, so mentions in bound or pasted content show as plain @Label text."
             }
           }
         },
@@ -210,6 +215,14 @@
             "symbols": {
               "type": "string",
               "description": "Symbols menu button tooltip."
+            },
+            "mentionList": {
+              "type": "string",
+              "description": "Accessible name of the @mention suggestion list."
+            },
+            "mentionEmpty": {
+              "type": "string",
+              "description": "@mention suggestion list text when nothing matches."
             }
           }
         },
@@ -294,6 +307,24 @@
             "type": "object"
           },
           "default": []
+        },
+        "mentionables": {
+          "type": "array",
+          "description": "Who can be @mentioned: [{id, label}]. Bind it to your user source (e.g. the User Manager's users); the editor never fetches anyone itself. Extra fields on an entry are ignored. A mention stores the id and the label at the time of the pick.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Stable identifier (username, employee number): what output.mentions and the onSave payload list."
+              },
+              "label": {
+                "type": "string",
+                "description": "Name shown in the list and on the chip. Empty = the id."
+              }
+            }
+          },
+          "default": []
         }
       }
     },
@@ -320,7 +351,15 @@
         "charCount": {
           "type": "number",
           "default": 0,
-          "description": "Character count of the (saved/bound) document, measured like config.charLimit: user-perceived characters (an emoji is 1), line breaks between blocks not counted."
+          "description": "Character count of the (saved/bound) document, measured like config.charLimit: user-perceived characters (an emoji is 1, a mention is 1), line breaks between blocks not counted."
+        },
+        "mentions": {
+          "type": "array",
+          "description": "The distinct ids @mentioned in the CURRENT DRAFT, in document order (updates while editing, unlike plainText). The onSave payload carries the same list. Treat the ids as user input: a pasted or bound mention can name any id.",
+          "items": {
+            "type": "string"
+          },
+          "default": []
         }
       }
     },
