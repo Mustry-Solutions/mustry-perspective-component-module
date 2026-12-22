@@ -52,7 +52,7 @@ export function parseCalendars(raw: ReadonlyArray<unknown> | null | undefined): 
         }
         out.push({
             id,
-            name: String((c && (c.name ?? c.id)) ?? ''),
+            name: c && c.name ? String(c.name) : id,   // an empty or missing name shows the id
             color: String((c && c.color) || ''),
             visible: readOnFlag(c && c.visible),
             editable: readOnFlag(c && c.editable)

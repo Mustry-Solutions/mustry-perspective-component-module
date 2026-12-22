@@ -297,5 +297,6 @@ describe('calendars (#272)', () => {
     it('drops entries without an id, keeps the first of a repeated id, names default to the id', () => {
         const cals = parseCalendars([{ name: 'No id' }, null, { id: 'x', editable: false }, { id: 'x', name: 'Again', editable: true }]);
         expect(cals).toEqual([{ id: 'x', name: 'x', color: '', visible: true, editable: false }]);
+        expect(parseCalendars([{ id: 'y', name: '' }, { id: 'z', name: null }]).map((c) => c.name)).toEqual(['y', 'z']);
     });
 });
