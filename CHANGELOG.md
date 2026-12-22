@@ -8,6 +8,14 @@ deliberate decision, never an accident.
 
 ## [Unreleased]
 
+### Added
+- Rich Text Editor: an engineering symbols menu in the toolbar inserts units
+  and symbols that are hard to type, especially on touch panels (°, Ω, µF, ±,
+  ¼, Greek letters), grouped by quantity. `config.features.symbols` switches
+  it off; `config.symbols` extends or replaces the groups. Group names follow
+  `config.locale`. It works by touch, mouse and keyboard. The symbol table is
+  shared, so the On-Screen Keyboard can offer the same groups later (#285).
+
 ### Changed
 - The component reference moved out of the README into one page per component
   under `docs/components/`, linked from a components table in the README. The

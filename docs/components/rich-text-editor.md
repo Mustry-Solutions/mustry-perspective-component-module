@@ -12,6 +12,7 @@ True WYSIWYG editing (and safe read-only display) of rich text: operator instruc
 - **Undo/redo**: toolbar buttons (touch-friendly) plus Ctrl+Z/Ctrl+Y; bound-content arrivals are history-exempt, so undo can never blank the document.
 - **Image library picker**: bind `data.imageLibrary` (`[{label, src}]`) to offer a dropdown of known images; gateway Image Management paths (`/system/images/...`) work directly and stay session-authenticated.
 - **Font allowlist** (`config.fonts`, default off): list the families operators may apply (e.g. a monospace for part numbers); display mode always renders saved fonts.
+- **Engineering symbols menu** (`config.features.symbols`, on by default): the Ω toolbar button opens the symbol groups (Degree, Temperature, Fractions, Math, Greek lower and upper case, Resistance, Capacitance, Voltage, Current, Power, Pressure, Length, Flow); a group opens its symbols beside it, and a pick inserts the symbol as plain text at the cursor. Works by touch, mouse and keyboard (see below). `config.symbols` changes the groups.
 - `config.charLimit` (0 = unlimited) enforced while typing; `config.placeholder`; localization (same 7 languages + `config.labels` overrides); print stylesheet (toolbar and chrome drop out).
 - **Outputs**: `output.isDirty`, `output.plainText` (for DB search/indexing), `output.wordCount`, `output.charCount` (same measure as `charLimit`: user-perceived characters, block line breaks not counted), updated on save/rebind, not per keystroke.
 
@@ -19,6 +20,28 @@ True WYSIWYG editing (and safe read-only display) of rich text: operator instruc
 
 Same philosophy as every component in this module: **controlled, read-from-data**. The editor never mutates `data.content`; `onSave`/`onTaskToggle` fire and your handler writes back. The demo at `/rte` in the verify project ships both handlers (three lines each) and a display instance bound to the same value.
 
+## Symbols menu
+
+`config.symbols` has two keys:
+
+- `mode`: `'extend'` (default) keeps the built-in groups and merges `groups` into them. `'replace'` shows only `groups`.
+- `groups`: `[{id, name, symbols}]`, in menu order. With `extend`, an entry whose `id` is built in replaces that group's symbols where it stands (an empty `symbols` list hides it); any other entry is added after the built-in groups.
+
+Built-in ids: `degree`, `temperature`, `fraction`, `math`, `greekLower`, `greekUpper`, `resistance`, `capacitance`, `voltage`, `current`, `power`, `pressure`, `length`, `flow`. Their names follow `config.locale`; `name` overrides one. A custom group needs its own `name`.
+
+```json
+"symbols": {
+  "mode": "extend",
+  "groups": [
+    { "id": "pressure", "symbols": ["bar", "barg", "mbar"] },
+    { "id": "greekUpper", "symbols": [] },
+    { "id": "site", "name": "Line 3", "symbols": ["P-101", "P-102", "✓"] }
+  ]
+}
+```
+
+Keyboard: with the Ω button focused, Enter or Space opens the menu on the first group. Up and Down move through the groups, Right or Enter opens one, the arrow keys move through its symbols, Enter picks, Left (on the first column) or Escape goes back to the groups. Escape or Tab from the groups closes the menu. A pick or a close returns focus to the editor at the cursor. Opened by mouse or touch, focus stays in the editor, so the on-screen keyboard of a tablet stays up.
+
 ## Theming
 
-Override the `--rte-*` variables via a style class / project stylesheet: `--rte-accent`, `--rte-accent-text`, `--rte-text`, `--rte-muted`, `--rte-border`, `--rte-bg`, `--rte-toolbar-bg`.
+Override the `--rte-*` variables via a style class / project stylesheet: `--rte-accent`, `--rte-accent-text`, `--rte-text`, `--rte-muted`, `--rte-border`, `--rte-bg`, `--rte-toolbar-bg`. The symbols menu opens outside the editor's element (so nothing in the view can cover it) and takes these values from the editor when it opens.
