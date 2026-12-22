@@ -267,7 +267,7 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
                         onImageApply={this.imageApply}
                         symbolGroups={p.symbolGroups}
                         onInsertText={(t) => this.ctrl && this.ctrl.insertText(t)}
-                        onFocusEditor={() => this.ctrl && this.ctrl.focus()}
+                        onFocusEditor={() => this.ctrl && this.isEditable() && this.ctrl.focus()}
                         onSave={this.save}
                         onDiscard={this.discard}
                     />

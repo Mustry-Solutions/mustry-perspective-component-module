@@ -40,6 +40,18 @@ const THEME_VARS = ['--rte-accent', '--rte-accent-text', '--rte-text', '--rte-mu
 // keyboard) in the editor while the menu is used by pointer or touch.
 const keepFocus = (e: React.MouseEvent): void => e.preventDefault();
 
+// React bubbles a portal's events up the component tree, not the DOM: without
+// this, a click or a key in the popup reached the editor's root, where
+// Perspective puts the author's DOM event scripts (onClick, onKeyDown, ...).
+const stop = (e: React.SyntheticEvent): void => e.stopPropagation();
+const SEALED = {
+    onClick: stop, onDoubleClick: stop, onContextMenu: stop,
+    onMouseDown: stop, onMouseUp: stop, onMouseMove: stop, onMouseOver: stop, onMouseOut: stop,
+    onKeyUp: stop, onKeyPress: stop, onFocus: stop, onBlur: stop, onWheel: stop,
+    onTouchStart: stop, onTouchMove: stop, onTouchEnd: stop, onTouchCancel: stop,
+    onPointerDown: stop, onPointerMove: stop, onPointerUp: stop, onPointerCancel: stop
+};
+
 /**
  * The popup is position:fixed and portalled to document.body, as RowMenu does
  * since #254: the editor's root clips overflow, and a component later in the
@@ -68,7 +80,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
 
     componentDidUpdate(prev: SymbolMenuProps, prevState: SymbolMenuState): void {
         if (this.state.open && (!this.props.enabled || this.props.groups.length === 0)) {
-            this.close();
+            this.closeFromOutside();
             return;
         }
         // The symbol grid's size follows the group: keep the popup on screen.
@@ -111,22 +123,45 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
         this.watchButton(this.btnEl);
     };
 
-    /** Close once the button is out of sight: scrolled out of the window, or
-     *  clipped by a scrolling container around the editor while still inside
-     *  the window. The popup sits above everything, so left open it would
-     *  float over the neighbouring components. The observer sees the
-     *  clipping by every scroll ancestor, which a rect check against the
-     *  window does not. */
+    /** Close once the button starts going out of sight: scrolled out of the
+     *  window, or clipped by a scrolling container around the editor while
+     *  still inside the window. The popup sits above everything, so left
+     *  open it would hang over the neighbouring components. The observer sees
+     *  the clipping by every scroll ancestor, which a rect check against the
+     *  window does not. A button already partly clipped when tapped would
+     *  close the menu at once under that rule, so it closes once it is gone
+     *  completely instead. */
     private watchButton(btn: HTMLElement): void {
         if (typeof IntersectionObserver === 'undefined') {
             return;
         }
+        // 0.99, not 1: a fully visible button at a fractional position can
+        // report a ratio a hair under 1.
+        const WHOLE = 0.99;
+        let startedWhole: boolean | null = null;
         this.buttonWatch = new IntersectionObserver((entries) => {
-            if (entries.some((e) => !e.isIntersecting)) {
-                this.close();
-            }
-        });
+            entries.forEach((e) => {
+                if (startedWhole === null) {
+                    startedWhole = e.intersectionRatio >= WHOLE;
+                }
+                if (!e.isIntersecting || (startedWhole && e.intersectionRatio < WHOLE)) {
+                    this.closeFromOutside();
+                }
+            });
+        }, { threshold: [0, WHOLE] });
         this.buttonWatch.observe(btn);
+    }
+
+    /** A close the user did not ask for (button hidden, editor disabled, no
+     *  groups left). Opened from the keyboard, focus is inside the popup,
+     *  which is about to go: hand it back to the editor, or the next keys
+     *  land on <body> and go nowhere. */
+    private closeFromOutside(): void {
+        const hadFocus = this.contains(document.activeElement);
+        this.close();
+        if (hadFocus) {
+            this.props.onDismiss();
+        }
     }
 
     /** Measure the rendered popup and move it fully into the viewport. */
@@ -215,6 +250,9 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
     }
 
     private onMenuKey = (e: React.KeyboardEvent): void => {
+        // Keys stay in the menu: the toolbar, the author's scripts on the
+        // editor's root and the session never see them.
+        e.stopPropagation();
         const t = e.target as HTMLElement;
         const g = t.getAttribute('data-group');
         const s = t.getAttribute('data-symbol');
@@ -229,8 +267,6 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
             return;
         }
         e.preventDefault();
-        // Keys stay in the menu: the toolbar and the session never see them.
-        e.stopPropagation();
         if (r.kind === 'move') {
             this.focusItem(g !== null ? 'group' : 'symbol', r.index);
         } else if (r.kind === 'open') {
@@ -281,6 +317,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                         ref={this.setPopEl}
                         className="mustry-rte-symbols-pop"
                         style={{ ...this.state.theme, position: 'fixed', top: this.state.top, left: this.state.left }}
+                        {...SEALED}
                         onKeyDown={this.onMenuKey}
                     >
                         <div className="mustry-rte-symbols-groups" role="menu" aria-label={label}>
@@ -289,7 +326,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                                     // Ids are unique once resolved, but a custom group may have none;
                                     // the list only changes as a whole, so its index is a stable key.
                                     // eslint-disable-next-line @eslint-react/no-array-index-key
-                                    key={g.id || `#${i}`}
+                                    key={`${i}:${g.id}`}
                                     type="button"
                                     role="menuitem"
                                     tabIndex={-1}
