@@ -18,11 +18,11 @@ On a large drawing the operator should not miss an alarm because it is outside t
 
 - `flagged`: shows the POI's marks. Nothing shows without it, whatever the priority.
 - `priority`: `Diagnostic`, `Low`, `Medium`, `High` or `Critical` (any case), or `0` to `4`. Colours the marks and decides which POI leads a group.
-- `color`: any CSS colour. Overrides the priority colour.
+- `color`: any CSS colour. Overrides the priority colour. A value the browser does not accept as a colour (a typo, a `url()`) is ignored, so the priority colour still shows.
 
 A flagged POI gets a pulse ring while it is on screen, a clickable chip at the viewport edge (arrow toward it) while it is off screen, and a coloured dot on the minimap. All three take the same colour: `color` if set, else the priority's colour, else `--pz-alert` (the look before priorities existed).
 
-**Grouping.** An edge chip sits where the POI would be, pulled in to the viewport edge. Chips whose centres would be less than 120 px apart horizontally and 22 px vertically would overlap, so they become one chip with a count. It sits where the most urgent POI's chip would be, points at it, takes its colour and flies to it when clicked. Most urgent means the highest priority; on a tie, the POI nearest the viewport centre. POIs without a priority come last. The chip's accessible name and tooltip read like "3 flagged, most urgent Pump 4, priority Critical"; `config.locale` translates it.
+**Grouping.** An edge chip sits where the POI would be, pulled in to the viewport edge. Chips whose centres would be less than 120 px apart horizontally and 22 px vertically would overlap, so they become one chip with a count. It sits where the most urgent POI's chip would be, points at it, takes its colour and flies to it when clicked. Most urgent means the highest priority; on a tie, the POI listed first in `data.pois`, so the lead and its chip stay put while you pan. POIs without a priority come last. List the more important POIs first if their order should decide. The chip's accessible name and tooltip read like "3 flagged, most urgent Pump 4, priority Critical"; `config.locale` translates it.
 
 **Binding to a tag's alarms.** Every tag with at least one alarm configured gets an `Alarm Metrics` folder of read-only properties you can bind to (Ignition 8.3 docs, [Tag Alarm Properties](https://www.docs.inductiveautomation.com/docs/8.3/platform/tags/tag-properties/tag-alarm-properties): "entered directly using the syntax: `<TagPath>/Alarm Metrics.<Alarm Metric property>`"). For each POI, add two tag bindings (Direct, not bidirectional):
 

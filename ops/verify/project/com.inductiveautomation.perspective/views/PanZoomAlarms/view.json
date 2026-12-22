@@ -42,7 +42,7 @@
         "type": "ia.display.label",
         "version": 0,
         "props": {
-          "text": "Pan & Zoom alarm marks: each POI binds flagged and priority to view.custom.alarms (in a project: the tag's Alarm Metrics). Tank 101 pulses on screen; Pump 3/4/5 sit off screen east and share one indicator led by Critical Pump 4; Silo 2 is alone south-west; Warehouse is not flagged and shows nothing.",
+          "text": "Pan & Zoom alarm marks: each POI binds flagged and priority to view.custom.alarms (in a project: the tag's Alarm Metrics). Tank 101 pulses on screen; Pump 3/4/5 sit off screen east and share one indicator led by Critical Pump 4; Silo 2 is alone south-west; Warehouse is not flagged and shows nothing. Valve 8 and 9 carry an invalid color and show their priority colour.",
           "style": {
             "fontSize": "12px"
           }
@@ -115,6 +115,24 @@
                 "zoom": 1.0,
                 "flagged": false,
                 "priority": "Critical"
+              },
+              {
+                "name": "Valve 8",
+                "x": 560,
+                "y": 300,
+                "zoom": 1.2,
+                "flagged": true,
+                "priority": "Critical",
+                "color": "redd"
+              },
+              {
+                "name": "Valve 9",
+                "x": 500,
+                "y": 50,
+                "zoom": 1.2,
+                "flagged": true,
+                "priority": "High",
+                "color": "url(/pz-poi-probe.png)"
               }
             ]
           },

@@ -377,20 +377,23 @@ const HIGH = 'rgb(255, 138, 61)';
 
 const background = (el: Locator) =>
     el.evaluate((e) => getComputedStyle(e).backgroundColor);
+const borderColor = (el: Locator) =>
+    el.evaluate((e) => getComputedStyle(e).borderTopStyle + ' ' + getComputedStyle(e).borderTopColor)
+        .then((v) => v.replace(/^solid /, ''));   // a ring that lost its border reads 'none …'
 
 test('panzoom alarms: off-screen POIs in one direction share an indicator led by the highest priority', async ({ page }) => {
     await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
     const indicators = page.locator('.mustry-pz-indicator');
-    // Pump 3/4/5 share one, Silo 2 has its own; Warehouse is not flagged
-    await expect(indicators).toHaveCount(2);
+    // Pump 3/4/5 share one, Silo 2 and Valve 9 have their own; Warehouse is not flagged
+    await expect(indicators).toHaveCount(3);
     const group = page.getByRole('button', { name: '3 flagged, most urgent Pump 4, priority Critical' });
     await expect(group).toBeVisible();
     await expect(group.locator('.mustry-pz-indicator__count')).toHaveText('3');
     expect(await background(group)).toBe(CRITICAL);
-    // the on-screen flagged POI pulses in its own priority colour
+    // the on-screen flagged POIs (Tank 101, then Valve 8) pulse in their own priority colour
     const pulse = page.locator('.mustry-pz-pulse');
-    await expect(pulse).toHaveCount(1);
-    expect(await pulse.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe(MEDIUM);
+    await expect(pulse).toHaveCount(2);
+    expect(await borderColor(pulse.nth(0))).toBe(MEDIUM);
 });
 
 test('panzoom alarms: clicking a grouped indicator flies to the most urgent POI', async ({ page }) => {
@@ -399,11 +402,19 @@ test('panzoom alarms: clicking a grouped indicator flies to the most urgent POI'
     // Pump 4's POI zoom is 1.5; once there it pulses in the middle of the viewport
     await expect(page.locator('.mustry-pz-zoom-badge')).toHaveText('150%', { timeout: 10_000 });
     const vp = (await page.locator('.mustry-pz-viewport').boundingBox())!;
-    const critical = page.locator('.mustry-pz-pulse[style*="--pz-prio-critical"]');
-    await expect(critical).toHaveCount(1);
-    const ring = (await critical.boundingBox())!;
-    expect(Math.abs(ring.x + ring.width / 2 - (vp.x + vp.width / 2))).toBeLessThan(3);
-    expect(Math.abs(ring.y + ring.height / 2 - (vp.y + vp.height / 2))).toBeLessThan(3);
+    const centred = async (): Promise<Locator[]> => {
+        const out: Locator[] = [];
+        for (const ring of await page.locator('.mustry-pz-pulse').all()) {
+            const b = (await ring.boundingBox())!;
+            if (Math.abs(b.x + b.width / 2 - (vp.x + vp.width / 2)) < 3
+                && Math.abs(b.y + b.height / 2 - (vp.y + vp.height / 2)) < 3) {
+                out.push(ring);
+            }
+        }
+        return out;
+    };
+    await expect.poll(async () => (await centred()).length).toBe(1);
+    expect(await borderColor((await centred())[0])).toBe(CRITICAL);
 });
 
 test('panzoom alarms: a priority change recolours the indicator live', async ({ page }) => {
@@ -430,7 +441,28 @@ test('panzoom alarms: an unflagged POI shows nothing, and clearing an alarm regr
     const group = page.getByRole('button', { name: '2 flagged, most urgent Pump 3, priority High' });
     await expect(group).toBeVisible();
     expect(await background(group)).toBe(HIGH);
-    await expect(page.locator('.mustry-pz-indicator')).toHaveCount(2);
+    await expect(page.locator('.mustry-pz-indicator')).toHaveCount(3);
+});
+
+test('panzoom alarms: an invalid color never hides an alarm', async ({ page }) => {
+    const probed: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().includes('pz-poi-probe')) probed.push(r.url());
+    });
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    // Valve 8: Critical, color 'redd', on screen; its ring keeps the Critical colour
+    await expect(page.locator('.mustry-pz-pulse')).toHaveCount(2);
+    expect(await borderColor(page.locator('.mustry-pz-pulse').nth(1))).toBe(CRITICAL);
+    expect(await page.locator('.mustry-pz-mini-poi[title="Valve 8"]')
+        .evaluate((e) => getComputedStyle(e, '::after').backgroundColor)).toBe(CRITICAL);
+    // Valve 9: High, color 'url(…)', off screen; a High chip, and nothing fetched
+    const chip = page.getByRole('button', { name: 'Valve 9, priority High' });
+    await expect(chip).toBeVisible();
+    expect(await background(chip)).toBe(HIGH);
+    expect(await chip.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe('none');
+    expect(await chip.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(17, 24, 39)');
+    await page.waitForTimeout(500);
+    expect(probed).toEqual([]);
 });
 
 // --- declutter by zoom level (/panzoom-levels): config.zoomLevels [0.5, 1, 2]

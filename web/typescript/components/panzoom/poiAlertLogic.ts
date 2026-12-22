@@ -15,11 +15,18 @@ export interface PzPaint {
 /** Light fills get this ink, dark ones white. */
 const DARK_INK = 'var(--pz-prio-ink)';
 
-/** The colour rule. `color` wins; otherwise a known priority picks its theme
- *  variable (--pz-prio-critical …, defaults in panzoom.scss); otherwise the
- *  flagged look from before priorities existed (--pz-alert on --pz-bg). */
-export function poiPaint(poi: Pick<PzPoi, 'priority' | 'color'>): PzPaint {
-    if (poi.color) {
+/** Tells whether a string is a valid CSS colour; the browser's answer comes
+ *  from PoiOverlays.cssColor. */
+export type PzColorCheck = (value: string) => boolean;
+
+/** The colour rule. A valid `color` wins; otherwise a known priority picks its
+ *  theme variable (--pz-prio-critical …, defaults in panzoom.scss); otherwise
+ *  the flagged look from before priorities existed (--pz-alert on --pz-bg).
+ *  An invalid `color` is ignored: set as --pz-poi it would make the ring, chip
+ *  and dot transparent (var() fallbacks don't cover invalid values), hiding the
+ *  alarm, and a url() would be fetched as a background image. */
+export function poiPaint(poi: Pick<PzPoi, 'priority' | 'color'>, isColor: PzColorCheck): PzPaint {
+    if (poi.color && isColor(poi.color)) {
         return { fill: poi.color, ink: hexIsLight(poi.color) ? DARK_INK : '#ffffff' };
     }
     if (poi.priority >= 0 && poi.priority < PRIORITIES.length) {
@@ -78,16 +85,17 @@ export const PZ_EDGE_INSET_Y = 18;
 /** Where the flagged POIs show. On screen: a pulse ring each. Off screen: an
  *  edge indicator each, except that indicators which would overlap are folded
  *  into one. Off-screen POIs are taken most urgent first (highest priority,
- *  then nearest to the viewport centre, then list order); each one joins the
+ *  then first in the list; not distance, which would swap the lead and move
+ *  the chip while panning); each one joins the
  *  first indicator already placed within PZ_GROUP_DX × PZ_GROUP_DY of its own
  *  spot, or places a new one. So an indicator sits where its most urgent POI's
  *  would, points at it, takes its colour and flies to it, and no two
  *  indicators overlap. `toViewport` maps content to viewport px. */
 export function poiAlertMarks(pois: PzPoi[], toViewport: (pt: PzPoint) => PzPoint,
-                              viewportW: number, viewportH: number):
+                              viewportW: number, viewportH: number, isColor: PzColorCheck):
     { pulses: PzPulse[]; edges: PzEdgeMark[] } {
     const pulses: PzPulse[] = [];
-    const off: { poi: PzPoi; index: number; dist: number; x: number; y: number; angle: number }[] = [];
+    const off: { poi: PzPoi; index: number; x: number; y: number; angle: number }[] = [];
     pois.forEach((poi, index) => {
         if (!poi.flagged) {
             return;
@@ -95,20 +103,19 @@ export function poiAlertMarks(pois: PzPoi[], toViewport: (pt: PzPoint) => PzPoin
         const pt = toViewport({ x: poi.x, y: poi.y });
         const ind = edgeIndicator(pt, viewportW, viewportH, PZ_EDGE_INSET_X, PZ_EDGE_INSET_Y);
         if (ind.onScreen) {
-            pulses.push({ poi, index, x: pt.x, y: pt.y, paint: poiPaint(poi) });
+            pulses.push({ poi, index, x: pt.x, y: pt.y, paint: poiPaint(poi, isColor) });
         } else {
-            const dist = Math.hypot(pt.x - viewportW / 2, pt.y - viewportH / 2);
-            off.push({ poi, index, dist, x: ind.x, y: ind.y, angle: ind.angle });
+            off.push({ poi, index, x: ind.x, y: ind.y, angle: ind.angle });
         }
     });
-    off.sort((a, b) => (b.poi.priority - a.poi.priority) || (a.dist - b.dist) || (a.index - b.index));
+    off.sort((a, b) => (b.poi.priority - a.poi.priority) || (a.index - b.index));
     const edges: PzEdgeMark[] = [];
     for (const o of off) {
         const near = edges.find((e) => Math.abs(e.x - o.x) < PZ_GROUP_DX && Math.abs(e.y - o.y) < PZ_GROUP_DY);
         if (near) {
             near.count++;
         } else {
-            edges.push({ poi: o.poi, index: o.index, count: 1, x: o.x, y: o.y, angle: o.angle, paint: poiPaint(o.poi) });
+            edges.push({ poi: o.poi, index: o.index, count: 1, x: o.x, y: o.y, angle: o.angle, paint: poiPaint(o.poi, isColor) });
         }
     }
     return { pulses, edges };
@@ -130,11 +137,13 @@ export interface PzAlertLabels {
  *  its name alone, as before priorities existed. */
 export function edgeMarkLabel(mark: Pick<PzEdgeMark, 'poi' | 'count'>, labels: PzAlertLabels): string {
     let text = mark.count > 1
-        ? labels.poiGroup.replace('{n}', String(mark.count)).replace('{name}', mark.poi.name)
+        // function replacements: a name with $' or $& must not be read as a pattern
+        ? labels.poiGroup.replace('{n}', String(mark.count)).replace('{name}', () => mark.poi.name)
         : mark.poi.name;
     const pr = mark.poi.priority;
     if (pr >= 0 && pr < PRIORITIES.length) {
-        text = labels.poiPriority.replace('{name}', text).replace('{priority}', labels[PRIORITIES[pr]]);
+        const name = text;
+        text = labels.poiPriority.replace('{name}', () => name).replace('{priority}', () => labels[PRIORITIES[pr]]);
     }
     return text;
 }
