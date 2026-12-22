@@ -817,6 +817,8 @@ for (const [view, item] of [['Day', '.mustry-cal-tg-event'], ['List', '.mustry-c
         await page.context().route('https://teams.example.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>joined</p>' }));
         await openLinks(page);
         await page.getByRole('button', { name: view, exact: true }).click();
+        // Wait for the switch: until then the locator can still match the week chip.
+        await expect(page.locator('.mustry-cal-tg-col')).toHaveCount(view === 'Day' ? 1 : 0);
         const ev = page.locator(item, { hasText: 'Line review' });
         await ev.scrollIntoViewIfNeeded();
         await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
