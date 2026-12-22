@@ -8,6 +8,7 @@ import * as ReactDOM from 'react-dom';
 import { NamedSymbolGroup } from '../../shared/symbols';
 import { themeOf } from '../../shared/portalTheme';
 import { placePopup } from '../../shared/popupPlacement';
+import { SEALED_PORTAL_EVENTS } from '../../shared/portalSeal';
 import { MenuKeyResult, groupListKey, symbolGridKey } from './symbolMenuLogic';
 
 interface SymbolMenuProps {
@@ -33,24 +34,12 @@ interface SymbolMenuState {
  *  the arrow keys move by it. */
 const COLS = 5;
 
-/** The --rte-* variables the popup's styles read. */
-const THEME_VARS = ['--rte-accent', '--rte-accent-text', '--rte-text', '--rte-muted', '--rte-border', '--rte-bg', '--rte-toolbar-bg'];
+/** The --rte-* variables the editor's popups read (this menu, the @ popup). */
+export const RTE_THEME_VARS = ['--rte-accent', '--rte-accent-text', '--rte-text', '--rte-muted', '--rte-border', '--rte-bg', '--rte-toolbar-bg'];
 
 // preventDefault on mousedown keeps focus (and so the cursor and the touch
 // keyboard) in the editor while the menu is used by pointer or touch.
 const keepFocus = (e: React.MouseEvent): void => e.preventDefault();
-
-// React bubbles a portal's events up the component tree, not the DOM: without
-// this, a click or a key in the popup reached the editor's root, where
-// Perspective puts the author's DOM event scripts (onClick, onKeyDown, ...).
-const stop = (e: React.SyntheticEvent): void => e.stopPropagation();
-const SEALED = {
-    onClick: stop, onDoubleClick: stop, onContextMenu: stop,
-    onMouseDown: stop, onMouseUp: stop, onMouseMove: stop, onMouseOver: stop, onMouseOut: stop,
-    onKeyUp: stop, onKeyPress: stop, onFocus: stop, onBlur: stop, onWheel: stop,
-    onTouchStart: stop, onTouchMove: stop, onTouchEnd: stop, onTouchCancel: stop,
-    onPointerDown: stop, onPointerMove: stop, onPointerUp: stop, onPointerCancel: stop
-};
 
 /**
  * The popup is position:fixed and portalled to document.body, as RowMenu does
@@ -108,7 +97,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
         // A click with no pointer comes from Enter/Space on the button.
         const fromKeyboard = e.detail === 0;
         this.setState({
-            open: true, active: 0, theme: themeOf(this.btnEl, THEME_VARS),
+            open: true, active: 0, theme: themeOf(this.btnEl, RTE_THEME_VARS),
             top: rect.bottom + 2, left: rect.left
         }, () => {
             this.place();
@@ -317,7 +306,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                         ref={this.setPopEl}
                         className="mustry-rte-symbols-pop"
                         style={{ ...this.state.theme, position: 'fixed', top: this.state.top, left: this.state.left }}
-                        {...SEALED}
+                        {...SEALED_PORTAL_EVENTS}
                         onKeyDown={this.onMenuKey}
                     >
                         <div className="mustry-rte-symbols-groups" role="menu" aria-label={label}>
