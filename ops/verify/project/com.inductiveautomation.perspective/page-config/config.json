@@ -48,6 +48,10 @@
    "viewPath": "PanZoomSync",
    "viewParams": {}
   },
+  "/panzoom-tag-sync": {
+   "viewPath": "PanZoomTagSync",
+   "viewParams": {}
+  },
   "/panzoom-restore": {
    "viewPath": "PanZoomRestore",
    "viewParams": {}

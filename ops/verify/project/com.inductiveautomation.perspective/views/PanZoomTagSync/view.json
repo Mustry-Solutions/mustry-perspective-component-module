@@ -1,0 +1,272 @@
+{
+  "custom": {
+    "writes": 0,
+    "ins": 0
+  },
+  "params": {},
+  "props": {
+    "defaultSize": {
+      "width": 560,
+      "height": 580
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {},
+    "meta": {
+      "name": "root"
+    },
+    "events": {
+      "system": {
+        "onStartup": {
+          "type": "script",
+          "scope": "G",
+          "config": {
+            "script": "\t# A sync group across sessions: the shared viewport lives in memory tags.\n\t# \"m\" merges, so a running group keeps its position.\n\tsystem.tag.configure('[default]', [{'name': 'PanZoom', 'tagType': 'Folder', 'tags': [\n\t\t{'name': 'Sync', 'tagType': 'Folder', 'tags': [\n\t\t\t{'name': 'Zoom', 'tagType': 'AtomicTag', 'valueSource': 'memory', 'dataType': 'Float8', 'value': 0.0},\n\t\t\t{'name': 'CenterX', 'tagType': 'AtomicTag', 'valueSource': 'memory', 'dataType': 'Float8', 'value': 0.0},\n\t\t\t{'name': 'CenterY', 'tagType': 'AtomicTag', 'valueSource': 'memory', 'dataType': 'Float8', 'value': 0.0}]}]}], 'm')\n"
+          }
+        }
+      }
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "Pan & Zoom sync group across sessions: state.zoom, state.center.x and state.center.y bind bidirectionally to memory tags under [default]PanZoom/Sync. Open this page in two sessions; navigating one moves the other.",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "help"
+        },
+        "position": {
+          "x": 16,
+          "y": 4,
+          "width": 526,
+          "height": 44
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "SynopticDemo",
+            "contentWidth": 0,
+            "contentHeight": 0
+          },
+          "data": {
+            "pois": [
+              {
+                "name": "Tank 101",
+                "x": 330,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Mixer 1",
+                "x": 1150,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Pump 3",
+                "x": 2030,
+                "y": 990,
+                "zoom": 1.5,
+                "flagged": true
+              },
+              {
+                "name": "Warehouse",
+                "x": 1850,
+                "y": 1300,
+                "zoom": 1.0,
+                "flagged": false
+              }
+            ]
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          }
+        },
+        "propConfig": {
+          "props.state.zoom": {
+            "binding": {
+              "type": "tag",
+              "config": {
+                "mode": "direct",
+                "tagPath": "[default]PanZoom/Sync/Zoom",
+                "bidirectional": true
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\tif str(origin) == 'Browser':\n\t\tself.view.custom.writes += 1\n\telse:\n\t\tself.view.custom.ins += 1\n"
+            }
+          },
+          "props.state.center.x": {
+            "binding": {
+              "type": "tag",
+              "config": {
+                "mode": "direct",
+                "tagPath": "[default]PanZoom/Sync/CenterX",
+                "bidirectional": true
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\tif str(origin) == 'Browser':\n\t\tself.view.custom.writes += 1\n\telse:\n\t\tself.view.custom.ins += 1\n"
+            }
+          },
+          "props.state.center.y": {
+            "binding": {
+              "type": "tag",
+              "config": {
+                "mode": "direct",
+                "tagPath": "[default]PanZoom/Sync/CenterY",
+                "bidirectional": true
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\tif str(origin) == 'Browser':\n\t\tself.view.custom.writes += 1\n\telse:\n\t\tself.view.custom.ins += 1\n"
+            }
+          }
+        },
+        "meta": {
+          "name": "pz"
+        },
+        "position": {
+          "x": 16,
+          "y": 50,
+          "width": 526,
+          "height": 430
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "counts"
+        },
+        "position": {
+          "x": 16,
+          "y": 486,
+          "width": 526,
+          "height": 22
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'writes=' + {view.custom.writes} + ' in=' + {view.custom.ins}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Tags: fly to Pump 3"
+        },
+        "meta": {
+          "name": "tagPump"
+        },
+        "position": {
+          "x": 16,
+          "y": 516,
+          "width": 170,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tsystem.tag.writeBlocking(['[default]PanZoom/Sync/Zoom', '[default]PanZoom/Sync/CenterX', '[default]PanZoom/Sync/CenterY'], [1.5, 2030.0, 990.0])\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Tags: home"
+        },
+        "meta": {
+          "name": "tagHome"
+        },
+        "position": {
+          "x": 194,
+          "y": 516,
+          "width": 110,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tsystem.tag.writeBlocking(['[default]PanZoom/Sync/Zoom'], [0.0])\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Reset counters"
+        },
+        "meta": {
+          "name": "resetCounts"
+        },
+        "position": {
+          "x": 312,
+          "y": 516,
+          "width": 130,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.view.custom.writes = 0\n\tself.view.custom.ins = 0\n"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -27,7 +27,7 @@
           "type": "script",
           "scope": "G",
           "config": {
-            "script": "\t# The sync group: one session property both views bind to. In a real\n\t# project define it in Session Properties; the verify project seeds it\n\t# here because its session props are not committed. Only when missing,\n\t# so another page joins the group where it is.\n\ttry:\n\t\tself.session.custom.pzSync.zoom\n\texcept:\n\t\tself.session.custom.pzSync = {'zoom': 0, 'center': {'x': 0, 'y': 0}}\n"
+            "script": "\t# The sync group: one session property both views bind to. In a real\n\t# project define it in Session Properties; the verify project seeds it\n\t# here because its session props are not committed. Only when missing,\n\t# so another page joins the group where it is.\n\ttry:\n\t\tself.session.custom.pzSync.zoom\n\texcept Exception:\n\t\tself.session.custom.pzSync = {'zoom': 0, 'center': {'x': 0, 'y': 0}}\n"
           }
         }
       }
