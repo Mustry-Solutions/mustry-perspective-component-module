@@ -26,7 +26,7 @@ One case does not settle: when two views of a group on one page both write withi
 
 Reference: the `/panzoom-sync` route of the verify project (`PanZoomSync`), with counters that show which view wrote.
 
-**Across sessions** (two displays on two clients): bind to memory tags instead of a session property. Bind `props.state.zoom`, `props.state.center.x` and `props.state.center.y` to three Float8 memory tags, each a tag binding with **Bidirectional** on, and create the tags before the views open. Every session showing those bindings joins the group, so use a tag folder per group. Reference: `/panzoom-tag-sync` (`PanZoomTagSync`), which creates its tags under `[default]PanZoom/Sync`. Tested with memory tags on one gateway.
+**Across sessions** (two displays on two clients): bind to memory tags instead of a session property. Bind `props.state.zoom`, `props.state.center.x` and `props.state.center.y` to three Float8 memory tags, each a tag binding with **Bidirectional** on, and create the tags before the views open. Every session showing those bindings joins the group, so use a tag folder per group. When the tags go bad quality (disabled, for example), every view in the group shows home and navigation does not stick; once they are good again, the views fly back to the position the tags hold. Reference: `/panzoom-tag-sync` (`PanZoomTagSync`), which creates its tags under `[default]PanZoom/Sync`. Tested with memory tags on one gateway.
 
 ## Opens where you left it
 
