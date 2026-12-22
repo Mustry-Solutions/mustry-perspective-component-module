@@ -979,7 +979,9 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
      *  tailored to whether this calendar actually lets the user create events. */
     private emptyHint(): string {
         const p = this.props.props;
-        const canCreate = (p.editable && p.builtInEditor) || p.selectable;
+        // Without calendars this is the rule it always was; with them, no create
+        // hint once no calendar takes new events.
+        const canCreate = (p.editable && p.builtInEditor && canCreateEvents(p.calendars)) || this.selectable();
         return [p.labels.emptyHintIntro, canCreate ? p.labels.emptyHintCreate : p.labels.emptyHintBind].join('\n');
     }
 
