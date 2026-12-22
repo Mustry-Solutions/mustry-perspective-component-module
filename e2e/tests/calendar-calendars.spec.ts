@@ -277,6 +277,11 @@ test('calendars: the reference script refuses crafted writes to read-only calend
         // The right override id, but that override is already stored on Holidays.
         ['refused move line-check-x-2026-06-21', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-21', event: { id: 'line-check-x-2026-06-21', title: 'Hijacked C', start: at('2026-06-21', 8), end: at('2026-06-21', 9), calendarId: 'maintenance' } }],
         ['refused delete line-check-x-2026-06-21', { action: 'delete', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-21', event: { id: 'line-check-x-2026-06-21' } }],
+        // Ids and dates of the wrong type or shape, even where they would match up as text.
+        ['refused move line-check-x-x', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: 'x', event: { id: 'line-check-x-x', title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
+        ['refused move line-check-x-20260616', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: 20260616, event: { id: 'line-check-x-20260616', title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
+        ['refused move 5', { action: 'move', event: { id: 5, title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'production' } }],
+        ['refused move run-a', { action: 'move', event: { id: 'run-a', title: 'Run A', start: at('2026-06-15', 9), end: at('2026-06-15', 11), calendarId: ['production'] } }],
         // Positive controls: the same channel and shapes the UI sends, on writable calendars.
         ['ok move run-b', { action: 'move', event: { id: 'run-b', title: 'Run B', start: at('2026-06-16', 11), end: at('2026-06-16', 12), calendarId: 'production', color: '#e67e22' } }],
         ['ok move line-check-x-2026-06-16', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-16', event: { id: 'line-check-x-2026-06-16', title: 'Line check', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
@@ -292,6 +297,7 @@ test('calendars: the reference script refuses crafted writes to read-only calend
     await expect(chip(page, 'Holiday cover')).toHaveAttribute('style', coverStyle!);
     await expect(chip(page, 'Hijacked')).toHaveCount(0);
     await expect(chip(page, 'Forged')).toHaveCount(0);
+    await expect(chip(page, 'Junk')).toHaveCount(0);
     await expect(chip(page, 'Archived')).toHaveCount(1);
     await expect(chip(page, 'No calendar')).toHaveCount(1);
     expect(await evColor(page, 'Run A')).toBe('#2e86c1');

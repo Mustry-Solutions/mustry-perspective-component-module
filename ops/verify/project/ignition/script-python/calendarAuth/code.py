@@ -24,6 +24,8 @@
 # is an event with no calendar. This guards the event script only: whatever a binding puts
 # in data.events still reaches every session that can open the view.
 
+import re
+
 # Change these to your project's calendars and roles.
 CALENDAR_WRITERS = {
 	'production': ['Planner', 'Administrator'],
@@ -46,46 +48,56 @@ def changeRefusal(component, event, findRow):
 	event is the onChange event. findRow(id) returns your stored row for that id (a dict
 	with a 'calendarId'), or None. Refuses unless the user may write the calendar of every
 	stored row the change writes or deletes, and the calendar event.event.calendarId moves
-	it to.
+	it to. The ids are checked as sent, never coerced, so the script writes exactly the
+	values that were checked.
 	"""
 	try:
 		action = event.action
 		ev = event.event
-		evId = unicode(getattr(ev, 'id', '') or '')
 		scope = getattr(event, 'scope', None)
 		if action not in ('create', 'edit', 'move', 'resize', 'delete'):
 			return _refuse('unknown action "%s"' % action)
 		if scope not in (None, 'series', 'occurrence'):
 			return _refuse('unknown scope "%s"' % scope)
-		if not evId:
-			return _refuse('the change names no event')
+		evId = _text(getattr(ev, 'id', None))
+		if evId is None:
+			return _refuse('event.id is not a non-empty string')
 		calendars = []
 		if action == 'create':
 			if scope is not None:
 				return _refuse('a create has no scope')
 			if findRow(evId) is not None:
 				return _refuse('event "%s" already exists' % evId)
-		elif scope == 'occurrence':
-			seriesId = unicode(getattr(event, 'seriesId', '') or '')
-			overrideId = u'%s-x-%s' % (seriesId, getattr(event, 'occurrenceDate', '') or '')
-			if evId != overrideId:
-				return _refuse('event "%s" is not the override "%s"' % (evId, overrideId))
-			series = findRow(seriesId)
-			if series is None:
-				return _refuse('no series "%s"' % seriesId)
-			calendars.append(series.get('calendarId', ''))      # it gets the EXDATE
-			override = findRow(evId)
-			if override is not None:                            # detached before
-				calendars.append(override.get('calendarId', ''))
-		else:
-			if scope == 'series' and evId != unicode(getattr(event, 'seriesId', '') or ''):
-				return _refuse('event "%s" is not the series it names' % evId)
+		elif scope is None:
 			row = findRow(evId)
 			if row is None:
 				return _refuse('no event "%s"' % evId)
 			calendars.append(row.get('calendarId', ''))
+		else:
+			seriesId = _text(getattr(event, 'seriesId', None))
+			if seriesId is None:
+				return _refuse('seriesId is not a non-empty string')
+			series = findRow(seriesId)
+			if series is None:
+				return _refuse('no series "%s"' % seriesId)
+			calendars.append(series.get('calendarId', ''))
+			if scope == 'series':
+				if evId != seriesId:
+					return _refuse('event "%s" is not the series it names' % evId)
+			else:
+				occurrenceDate = _text(getattr(event, 'occurrenceDate', None))
+				if occurrenceDate is None or not _DATE.match(occurrenceDate):
+					return _refuse('occurrenceDate is not a YYYY-MM-DD string')
+				if evId != seriesId + u'-x-' + occurrenceDate:
+					return _refuse('event "%s" is not the override for %s' % (evId, occurrenceDate))
+				override = findRow(evId)
+				if override is not None:                            # detached before
+					calendars.append(override.get('calendarId', ''))
 		if action != 'delete':
-			calendars.append(getattr(ev, 'calendarId', ''))     # where it lands
+			target = _text(getattr(ev, 'calendarId', None))
+			if target is None:
+				return _refuse('event.calendarId is not a non-empty string')
+			calendars.append(target)                                # where it lands
 		return refusal(component, calendars)
 	except:
 		return _refuse('the authorization check failed')
@@ -108,6 +120,16 @@ def refusal(component, calendarIds):
 		return None
 	except:
 		return _refuse('the authorization check failed')
+
+
+_DATE = re.compile(r'\d{4}-\d{2}-\d{2}\Z')
+
+
+def _text(value):
+	"""value if it is a non-empty string, else None."""
+	if isinstance(value, basestring) and value:
+		return value
+	return None
 
 
 def _roles(component):
