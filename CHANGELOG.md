@@ -26,6 +26,13 @@ deliberate decision, never an accident.
   looks as before. The docs show how to bind `flagged` and `priority` to a
   tag's `Alarm Metrics`; `/panzoom-alarms` in the verify project shows it
   (#314).
+- Pan & Zoom View: declutter by zoom level. `config.zoomLevels` (zoom
+  thresholds, e.g. `[0.5, 1, 2]`) passes a step number, 0 to 3 here, into the
+  embedded view as the param `config.zoomLevelParam` (default `zoomLevel`), so
+  the view hides labels and small symbols with ordinary bindings. The param
+  changes only when a threshold is crossed, not on every wheel tick, and is
+  also in `output.zoomLevel`. Empty `zoomLevels` (the default) sends nothing.
+  `/panzoom-levels` in the verify project shows it (#315).
 
 ### Changed
 - The component reference moved out of the README into one page per component
