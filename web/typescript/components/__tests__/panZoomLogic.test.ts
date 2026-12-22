@@ -391,11 +391,13 @@ describe('PzStateWriter', () => {
 
     it('writes after an external change even when it rounds to the same value', () => {
         // The signature rounds, so a write a hair away from the external value
-        // looks the same. Skipping it would leave this view on its own draft.
+        // looks the same as it. Remembering the external value as "already
+        // held" would skip that write and leave this view on its own draft.
         const w = writer();
+        w.write(at(0.32409, 1200, 750));
         w.received(at(0.259271, 1200, 750));
         w.write(at(0.259284, 1200, 750));
-        expect(sent).toEqual([{ zoom: 0.259284, x: 1200, y: 750 }]);
+        expect(sent).toEqual([{ zoom: 0.32409, x: 1200, y: 750 }, { zoom: 0.259284, x: 1200, y: 750 }]);
     });
 
     it('debounces: only the newest pending write goes out, after the delay', () => {
