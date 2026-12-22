@@ -261,7 +261,7 @@ export class PaletteMenu extends React.Component<PaletteMenuProps, PaletteMenuSt
                         {...SEALED_PORTAL_EVENTS}
                         onKeyDown={this.onMenuKey}
                     >
-                        <div className="mustry-rte-palette-grid">
+                        <div className="mustry-rte-palette-grid" role="none">
                             {entries.map((entry, i) => (
                                 <button
                                     key={entry.value}
