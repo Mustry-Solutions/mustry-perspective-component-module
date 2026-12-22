@@ -12,6 +12,7 @@ A month / week / day / list calendar bound to a list of events. Component id `mu
 - **Built-in editor** (`config.builtInEditor`): create via a popup form (with `selectable`), and **click an event to edit or delete it** (with `editable`).
 - **One change event**: `onChange` fires for *every* data mutation (create / edit / delete / move / resize) with `{ action, event, previous }`, so a single script persists the change and triggers any downstream logic. `previous` is the event before the change (absent on create), for audit trails and conflict checks.
 - **Categories, icons & legend**: define `config.categories` (`{id, label, color, icon}`); an event's `category` supplies its colour and an optional **icon** (any Ignition icon path, e.g. `material/build`), shown on every event and in the bottom **legend**. **Note:** the icon id must exist in the gateway's icon library (browse them in the Designer's icon picker). The gateway bundles a *subset* of Material Icons (`water_drop`, `checklist`, `inventory`, `restart_alt` are among the missing), and a missing id renders no icon **and** logs a `React.cloneElement(...): null` console error from Perspective's icon pipeline. The legend is interactive: click an item to **filter** that category in/out (`state.hiddenCategories`, two-way: pre-set or bind it to open pre-filtered); hide the whole legend with `config.showLegend = false`.
+- **Calendars** (`data.calendars`, `event.calendarId`, `state.hiddenCalendars`): separate calendars (production, maintenance, shifts, holidays) that the user shows and hides from the legend, each with its own colour, and any of them read-only. See [Calendars and read-only](#calendars-and-read-only) below.
 - **Event status**: an optional `event.status` (`tentative` / `cancelled` / `done`) restyles the event (striped/faded, struck-through); unset renders as a normal solid event.
 - **Location, link and free time**: `event.location` shows in the hover popover and the built-in editor. `event.url` (for example a Teams join link) adds a **Join** action there that opens the link in a new tab (`rel="noopener noreferrer"`); only `http` and `https` links are rendered, any other scheme (`javascript:`, `data:`, `file:`, a relative path) shows no link at all. The popover of an event with a link stays open while the pointer moves onto it. `event.busy = false` marks free time: the event is drawn faded and the popover says "Free"; unset means busy. The editor edits location and link and keeps `busy` as it was.
 - **Search** (`state.filter`, two-way; `config.showSearch` adds a toolbar search box): shows only the events whose title, description or location contains the text, ignoring case and spaces around it. The text is matched as typed, not word by word. Typing filters at once and writes `state.filter` after a 250 ms pause; pre-set or bind it to open the calendar filtered. A script that sets `state.filter` inside that pause is overwritten by the typed text, as with the data grid's quick filter. The search and the legend filter (`state.hiddenCategories`) both apply, so an event shows only when its category is visible **and** it matches. It filters every view before layout: the month "+N more" counts only matching events, the day popover lists only matches, and the list view shows only matches, with "No events match the search" (`labels.noMatches`) when the search hid every event in the window; when the window had no events to begin with, the list keeps its usual empty message (`emptyMessage`). Background bands (`display: "background"`) stay in week and day view whatever the search: they show no text there and are context for the matches. In the list and the day popover a band is a row with its title, so there it is matched like any event. The CSV and `.ics` exports ignore the search and export all loaded events.
@@ -67,6 +68,48 @@ if event.action != "delete" and not found:
 self.props.data.events = events
 ```
 
+## Calendars and read-only
+
+`data.calendars` is a list of `{id, name, color, visible, editable}`; an event joins one with `calendarId`. Without `data.calendars` (empty, the default) nothing changes.
+
+- **Legend**: the calendars come first in the legend, as round dots, then the categories. A read-only calendar shows a padlock. Clicking a calendar shows or hides its events and writes `state.hiddenCalendars` (two-way, like `state.hiddenCategories`: pre-set or bind it to open with calendars hidden). `config.showLegend = false` hides both.
+- **Colour**: the event's own `color`, then its calendar's `color`, then its category's colour. The calendar colour is only drawn: `onChange` never writes it into `event.color`.
+- **`visible: false`** leaves a calendar out of this view: no legend item, its events aren't drawn, and the editor doesn't offer it. Use it to hide a calendar per screen or per role from a binding. It isn't access control: the events still reach the browser.
+- **`editable: false`** makes a calendar read-only: its events can't be dragged, resized, edited or deleted, by mouse, touch or keyboard, and the editor doesn't offer it for new events. Clicking such an event fires `onEventClick` (with its `calendarId`), even with the built-in editor on. `visible` and `editable` are true unless set to `false` (a database `0` or `'false'` also counts).
+- **Fail closed**: once `data.calendars` has entries, only events on a listed, editable calendar can be changed. An event whose `calendarId` isn't listed, or that has no `calendarId`, is view-only. It is still drawn (in its own or its category's colour) and the legend can't hide it, since it has no calendar there. So when you add calendars to an existing view, give every event a `calendarId`.
+- **Creating**: the built-in editor has a Calendar field listing the visible, editable calendars, with no "none". A new event starts on the first of them that the user hasn't hidden. Editing an event can move it to another editable calendar; `onChange` then carries the new `event.calendarId` and the old one in `previous.calendarId`. If no calendar is editable, creating is off: no editor on empty time and no drag-select (`onSelect`). `onDateClick` still fires.
+- **Other features**: the legend's category filter, the search (`state.filter`) and the calendar filter all apply, so an event shows only when all three let it through. A hidden calendar's events are dropped before layout, so they don't count in the month "+N more", don't appear in the day popover or the list, and can't be clicked or dragged. A recurring series belongs to its row's calendar, and so do its occurrences and the overrides a detach creates. The hover popover names the event's calendar and says when it's read-only. The CSV and `.ics` exports ignore the calendar filter, as they ignore the category filter and the search, and export all loaded events.
+
+### `editable` is not access control
+
+Every prop reaches the browser, and a client with a session on the page can send `onChange` with any payload without touching the calendar: any event id, any `calendarId`, any `previous`. `editable: false` only hides the controls. **Your `onChange` script has to authorize every change on the gateway, against your own data, before it writes.** The reference recipe (the approach of the Admin family's `adminAuth`):
+
+1. Look the event up in **your stored data** (your table), not in `event` or `previous`: both come from the client. For `scope` `occurrence` or `series`, look up the series row (`seriesId`). A create has no stored row; refuse one whose id already exists.
+2. Collect every calendar the write touches: the stored row's calendar (what it's on now) and, except for a delete, `event.calendarId` (where it would land).
+3. Check those against permissions kept on the gateway (a dict in a project library, or your own table), for the session user's roles. A calendar without a rule is read-only for everyone, and so is an empty `calendarId`. Never read the permissions from the view's props.
+4. Refuse and return before the first write.
+
+```python
+# onChange, with the calendarAuth project library (ops/verify/project/ignition/script-python/calendarAuth)
+ev = event.event
+stored = myCalendarDb.findEvent(event.seriesId if getattr(event, "scope", None) else ev.id)   # your lookup
+if event.action == "create":
+    if stored is not None:
+        return
+    touched = [getattr(ev, "calendarId", "")]
+else:
+    if stored is None:
+        return
+    touched = [stored["calendarId"]]
+    if event.action != "delete":
+        touched.append(getattr(ev, "calendarId", ""))
+if calendarAuth.refusal(self, touched):
+    return
+# ... now write, as in the one-handler recipe above
+```
+
+`calendarAuth.refusal(component, calendarIds)` checks each id against its `CALENDAR_WRITERS` map (`{'production': ['Planner', 'Administrator'], ...}`) and the session user's roles, and logs and returns the reason when it refuses. The `/calendar-calendars` verify view runs the full version (`CalendarCalendars`), and the e2e suite sends it crafted events that the calendar would never send. Like `adminAuth`, the library lets anonymous sessions write from that one sample view only (`DEMO_ANONYMOUS_VIEWS`); delete that in a real project.
+
 ## Property reference
 
 **`config`** | `view` (`month`/`week`/`workweek`/`day`/`list`, two-way) · `showToolbar` · `showMiniNav` (title opens a mini-month picker) · `showExport` (toolbar CSV-download button) · `showExportIcs` (toolbar `.ics`-download button) · `showSearch` (toolbar search box, writes `state.filter`) · `showWorkWeek` (Work week button in the view switcher) · `editable` · `selectable` · `builtInEditor` (built-in editor popover: for **create** with `selectable`, and **edit/delete** with `editable`) · `weekStart` (any weekday, default `monday`) · `locale` · `timezone` (IANA zone, e.g. `America/Chicago`; converts event instants and today/now to that zone, empty = browser-local) · `showWeekends` · `showWeekNumbers` (ISO week numbers in the week/day title and down the left of the month view) · `dayStartHour` / `dayEndHour` / `scrollToHour` (week/day time axis) · `workdayStart` / `workdayEnd` (`HH:mm`, dim the time outside them in week/day; both empty = off) · `workDays` (weekday names; empty, the default, means Monday to Friday; the work week view's days and the days the shading leaves undimmed) · `slotMinutes` (week/day grid resolution + snapping, a divisor of 60: 60/30/15/10/5; finer = sub-hour gridlines, taller scrollable grid) · `scrollToNow` (centre week/day on the current time when today is in view) · `refreshSeconds` (re-render every N seconds so the now-indicator ticks live; 0 = off) · `loading` (bind to your query state → thin loading bar + stale-while-revalidate) · `refetchDebounceMs` (coalesce rapid navigation into one visibleStart/End write; default 150, 0 = immediate) · `showLegend` · `emptyMessage` (subtle header badge + list message when no events are configured; empty string = off) · `categories` (`[{id, label, color, icon}]`; `icon` = Ignition icon path) · `labels` (override any built-in UI string; defaults follow `locale` for bundled languages, else English; `{n}`/`{tz}` are substituted).
@@ -82,6 +125,7 @@ self.props.data.events = events
 | `allDay` | boolean |
 | `color` | any CSS colour (overrides the category colour) |
 | `category` | category id (see `config.categories`); supplies the colour, icon + legend grouping unless `color` is set |
+| `calendarId` | calendar id (see `data.calendars`): supplies the colour when `color` is unset (before the category's), the show/hide toggle and whether the event can be changed |
 | `status` | optional `tentative` / `cancelled` / `done`; restyles the chip (striped/faded, struck-through) |
 | `description` | optional text shown in the hover popover |
 | `display` | `"background"` for a downtime/availability band |
@@ -90,13 +134,15 @@ self.props.data.events = events
 | `busy` | `false` = free time, drawn faded; unset or `true` = busy. A DB `0` or `'false'` also reads as free |
 | `rrule` | `{ freq: daily\|weekly\|monthly\|yearly, interval?, count?, until?, byweekday?[], wkst?, exdate?[] }` (byweekday: 0=Sun..6=Sat; wkst: the week's first day for `interval` > 1, 0=Sun..6=Sat, default 1 = Monday as in RFC 5545; exdate: `YYYY-MM-DD` occurrences to skip) |
 
-**`state`** (two-way) | `view` (the toolbar writes the user's choice back; setting it switches the view) · `followNow` (the Live toggle) · `hiddenCategories` (legend filter, pre-settable/bindable) · `filter` (search text: title, description and location; the toolbar search box writes it).
+**`config.data.calendars`**: `[{id, name, color, visible, editable}]`. `name` defaults to the id; `visible` and `editable` are true unless `false`. Entries without an id are ignored, and a repeated id keeps its first entry. See [Calendars and read-only](#calendars-and-read-only).
+
+**`state`** (two-way) | `view` (the toolbar writes the user's choice back; setting it switches the view) · `followNow` (the Live toggle) · `hiddenCategories` (legend filter, pre-settable/bindable) · `hiddenCalendars` (calendar ids hidden from the legend's calendar list, pre-settable/bindable) · `filter` (search text: title, description and location; the toolbar search box writes it).
 
 **`output`** (read-only) | `visibleStart`, `visibleEnd` (half-open `[start, end)`; bind your query: `date >= visibleStart AND date < visibleEnd`) plus the epoch-ms twins `visibleStartMs`/`visibleEndMs`.
 
 ## Events
 
-**Intent** (the user did something): `onEventClick` (full event) · `onDateClick` (`{date}`) · `onSelect` (`{start, end, allDay}`, the dragged-out empty range).
+**Intent** (the user did something): `onEventClick` (`{id, title, start, end, allDay}`, plus `calendarId` when the event has one) · `onDateClick` (`{date}`) · `onSelect` (`{start, end, allDay}`, the dragged-out empty range).
 
 In month view `onDateClick` is also reachable from the keyboard: the grid has one extra Tab stop, a day button that arrow keys move between days and Enter/Space activates. With the built-in editor (`builtInEditor` + `selectable`) the button opens it, shows a "+" when focused, and is named by `config.labels.newEventOn`. Without it the button fires `onDateClick`, shows only its focus ring, and is named by the full date alone, because only your script knows what the click does. In week and day view the day heads are that button: one Tab stop, Left/Right move it between days, and Enter/Space do what a plain click on that column's empty time does, opening the editor on a 09:00 to 10:00 slot or firing `onDateClick` with the date. Choosing a time range by drag stays pointer-only; the editor's time fields cover it.
 
@@ -110,6 +156,8 @@ In month view `onDateClick` is also reachable from the keyboard: the grid has on
 | edit, move, resize or delete of a one-off event | that event as it was |
 | *This event* on a recurring occurrence (edit, delete, or dragging one occurrence) | the occurrence as it was shown, under the same override id `<seriesId>-x-<occurrenceDate>` as `event`, without a rule |
 | *All events* (edit or delete the series) | the series as the component read it from your data, with its `rrule` (times as above) |
+
+`event` and `previous` carry `calendarId` when the event has one, and leave the key out when it has none. `color` is the event's own colour only, never the colour drawn from its calendar or category.
 
 The component only passes on the fields it knows (the event fields in the `config.data.events` table under Property reference), so an extra column on your rows (a version number, say) is not in `previous`.
 
