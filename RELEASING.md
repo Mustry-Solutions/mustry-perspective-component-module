@@ -42,7 +42,7 @@ Releases are driven entirely by an annotated git tag `vX.Y.Z`.
      changelog's `[0.2.0]` section as the notes (`ops/changelog-notes.py`
      folds each `###` entry into a collapsible block titled with its
      heading). If that section is missing or empty, the workflow stops
-     before creating the release, so do step 1 before tagging.
+     before it builds anything, so do step 1 before tagging.
 
 4. **Bump the dev version.** In a follow-up PR, set the fallback version in
    `build.gradle.kts` to the next patch as a SNAPSHOT (after `v0.2.0`:

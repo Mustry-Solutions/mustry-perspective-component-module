@@ -126,6 +126,27 @@ jobs:
             echo "::warning::$GITHUB_SHA is not on main ($on_main). A real tag on this commit would stop here."
           fi
 
+      # Here rather than in the signing job, so a tag pushed before its
+      # CHANGELOG section (RELEASING.md step 1) fails in seconds, before the
+      # build and signing. A beta build has fixed notes instead of a CHANGELOG
+      # section: it ships what main holds, for an Ignition version that isn't
+      # released yet. A dry run's version usually has no section, so there a
+      # missing one only warns.
+      - name: Extract release notes
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          SDK: ${{ steps.ver.outputs.sdk }}
+          PUBLISH: ${{ steps.ver.outputs.publish }}
+        run: |
+          mkdir -p build
+          if [ -n "$SDK" ]; then
+            sed "s/@SDK@/$SDK/g" ops/beta-release-notes.md > build/release-notes.md
+          elif ! python3 ops/changelog-notes.py "$VERSION" > build/release-notes.md; then
+            if [ "$PUBLISH" = "true" ]; then exit 1; fi
+            echo "::warning::No CHANGELOG section for $VERSION. A real tag would stop here."
+            echo "Dry run: no CHANGELOG section for $VERSION." > build/release-notes.md
+          fi
+
       # Only the beta path: the required checks already guard a normal release.
       - name: Check this commit tested this Ignition beta
         if: ${{ steps.ver.outputs.prerelease == 'true' }}
@@ -145,13 +166,15 @@ jobs:
           MANUAL_IGNITION: ${{ steps.ver.outputs.sdk }}
         run: scripts/build_manual_pdf.sh
 
-      - name: Upload the user-manual PDF
+      - name: Upload the user manual and release notes
         uses: actions/upload-artifact@v7
         with:
-          name: user-manual
-          path: build/user_manual.pdf
+          name: release-docs
+          path: |
+            build/user_manual.pdf
+            build/release-notes.md
           if-no-files-found: error
-          # Only a hand-off to the next job; the release itself carries the PDF.
+          # Only a hand-off to the next job; the release itself carries them.
           retention-days: 1
 
   release:
@@ -240,25 +263,11 @@ jobs:
 
       # After the build on purpose: `gradlew clean` wipes build/. Runs on dry
       # runs too, so they exercise the hand-off from the prepare job.
-      - name: Download the user-manual PDF
+      - name: Download the user manual and release notes
         uses: actions/download-artifact@v8
         with:
-          name: user-manual
+          name: release-docs
           path: build
-
-      # A beta build has fixed notes instead of a CHANGELOG section: it ships
-      # what main holds, for an Ignition version that isn't released yet.
-      - name: Extract release notes
-        if: ${{ needs.prepare.outputs.publish == 'true' }}
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          SDK: ${{ needs.prepare.outputs.sdk }}
-        run: |
-          if [ -n "$SDK" ]; then
-            sed "s/@SDK@/$SDK/g" ops/beta-release-notes.md > "$RUNNER_TEMP/notes.md"
-          else
-            python3 ops/changelog-notes.py "$VERSION" > "$RUNNER_TEMP/notes.md"
-          fi
 
       - name: Sign and verify the tested Ignition module
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
@@ -293,7 +302,7 @@ jobs:
           # upload must never leave a half-public release.
           gh release create "$GITHUB_REF_NAME" \
             --title "$title" \
-            --notes-file "$RUNNER_TEMP/notes.md" \
+            --notes-file build/release-notes.md \
             --draft "${kind[@]}" \
             "$MODL_PATH" \
             build/user_manual.pdf
