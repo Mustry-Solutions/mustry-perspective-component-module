@@ -36,6 +36,7 @@ export interface PzGestureHost {
     glide(vx: number, vy: number): void;                  // flick release
     boxPreview(rect: PzRect | null): void;                // the box-zoom rectangle being drawn
     boxZoom(target: PzViewport): void;                    // box zoom finished: fly to target
+    jump(next: PzViewport): void;                         // a discrete move (double-click): recorded in history
 }
 
 /** A shift + mouse press: a box zoom rather than a pan. `drawing` once past the
@@ -209,7 +210,7 @@ export class PanZoomGestureController {
         const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
         const cur = this.host.vp();
         const nextZoom = clampZoom(cur.zoom * env.zoomStep * env.zoomStep, env.minZoom, env.maxZoom);
-        this.host.apply(zoomAt(cur, pt, nextZoom, env.viewportW, env.viewportH), true);
+        this.host.jump(zoomAt(cur, pt, nextZoom, env.viewportW, env.viewportH));
     };
 
     private startBox(e: React.PointerEvent, el: HTMLElement): void {

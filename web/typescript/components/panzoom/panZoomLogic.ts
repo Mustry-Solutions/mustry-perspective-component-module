@@ -400,7 +400,7 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
 
 /** The user gestures that move the viewport. Script and binding writes to
  *  state.zoom/center/target are not gestures and are never gated. */
-export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'boxZoom' | 'controls' | 'minimap' | 'poi';
+export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'boxZoom' | 'controls' | 'minimap' | 'history' | 'poi';
 
 export interface PzGestureFlags {
     locked: boolean;           // config.locked: a view-only wall display
@@ -427,4 +427,62 @@ export function gestureAllowed(gesture: PzGesture, flags: PzGestureFlags): boole
         default:
             return !flags.locked;
     }
+}
+
+/** Back/forward viewport history, like a browser's: `back` holds the positions
+ *  left by discrete moves (oldest first), `forward` the ones gone back from
+ *  (the next one last). Only discrete moves are recorded, never pans, wheel
+ *  ticks or pinches, so Back undoes a jump rather than the last nudge. */
+export interface PzHistory {
+    back: PzViewport[];
+    forward: PzViewport[];
+}
+
+export const PZ_HISTORY_MAX = 50;
+
+export const PZ_EMPTY_HISTORY: PzHistory = { back: [], forward: [] };
+
+/** Two viewports a user can't tell apart: the state write rounds the center to
+ *  whole content px and the zoom to 4 decimals, so a position read back from
+ *  props is never bit-identical to the one written. */
+export function sameViewport(a: PzViewport, b: PzViewport): boolean {
+    return Math.abs(a.zoom - b.zoom) <= 1e-3 * Math.max(a.zoom, b.zoom)
+        && Math.abs(a.center.x - b.center.x) < 1
+        && Math.abs(a.center.y - b.center.y) < 1;
+}
+
+/** A discrete move from `leaving` to `dest`: record the position left and drop
+ *  the forward entries. A move that goes nowhere (Home while at home) records
+ *  nothing and keeps the forward entries. `leaving` equal to the newest entry
+ *  is not stored twice. Past `max` the oldest entry goes. */
+export function historyPush(h: PzHistory, leaving: PzViewport, dest: PzViewport,
+                            max: number = PZ_HISTORY_MAX): PzHistory {
+    if (sameViewport(leaving, dest)) {
+        return h;
+    }
+    const top = h.back[h.back.length - 1];
+    const back = top && sameViewport(top, leaving) ? h.back : [...h.back, leaving];
+    return { back: back.slice(Math.max(0, back.length - max)), forward: [] };
+}
+
+/** One step back (`dir` -1) or forward (+1) from `here`: the destination and
+ *  the history after it, or null when there is nowhere to go. Entries equal to
+ *  `here` are skipped (the user panned back onto one), so a step always moves.
+ *  `here` goes onto the other stack, so the opposite step returns to it. */
+export function historyStep(h: PzHistory, here: PzViewport, dir: -1 | 1): { dest: PzViewport; history: PzHistory } | null {
+    const from = (dir < 0 ? h.back : h.forward).slice();
+    let dest = from.pop();
+    while (dest && sameViewport(dest, here)) {
+        dest = from.pop();
+    }
+    if (!dest) {
+        return null;
+    }
+    const to = [...(dir < 0 ? h.forward : h.back), here];
+    return { dest, history: dir < 0 ? { back: from, forward: to } : { back: to, forward: from } };
+}
+
+/** Whether a step in `dir` would move (drives the buttons' disabled state). */
+export function canStep(h: PzHistory, here: PzViewport, dir: -1 | 1): boolean {
+    return historyStep(h, here, dir) !== null;
 }

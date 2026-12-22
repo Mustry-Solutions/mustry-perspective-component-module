@@ -52,12 +52,14 @@ interface Setup {
     viewport: FakeEl;
     boxed: PzViewport[];               // box zooms handed to the host to fly to
     previews: Array<PzRect | null>;    // rectangles drawn, null = removed
+    jumped: PzViewport[];              // discrete moves (double-click), recorded in history by the host
 }
 
 function setup(over: Partial<PzGestureEnv> = {}, motion = false): Setup {
     const applied: PzViewport[] = [];
     const boxed: PzViewport[] = [];
     const previews: Array<PzRect | null> = [];
+    const jumped: PzViewport[] = [];
     windowListeners.clear();
     const vp: PzViewport = { zoom: 1, center: { x: 1000, y: 600 } };
     const gestures = new PanZoomGestureController({
@@ -68,11 +70,12 @@ function setup(over: Partial<PzGestureEnv> = {}, motion = false): Setup {
         springBack: () => {},
         glide: () => {},
         boxPreview: (rect) => { previews.push(rect); },
-        boxZoom: (target) => { boxed.push(target); }
+        boxZoom: (target) => { boxed.push(target); },
+        jump: (next) => { jumped.push(next); }
     });
     const viewport = new FakeEl('mustry-pz-viewport');
     gestures.attach(viewport as unknown as HTMLElement);
-    return { gestures, applied, viewport, boxed, previews };
+    return { gestures, applied, viewport, boxed, previews, jumped };
 }
 
 function dblclick(target: FakeEl): React.MouseEvent {
@@ -96,41 +99,42 @@ afterAll(() => {
 
 describe('PanZoomGestureController.doubleClick', () => {
     it('zooms in when the embedded content is double-clicked', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, applied, jumped, viewport } = setup();
         const content = new FakeEl('mustry-pz-content', viewport);
         gestures.doubleClick(dblclick(new FakeEl('some-view-child', content)));
-        expect(applied).toHaveLength(1);
-        expect(applied[0].zoom).toBeCloseTo(1.25 * 1.25, 5);
+        expect(jumped).toHaveLength(1);
+        expect(jumped[0].zoom).toBeCloseTo(1.25 * 1.25, 5);
+        expect(applied).toHaveLength(0);   // a jump, not a plain move: it lands in history
     });
 
     it('zooms in when the empty viewport around the content is double-clicked', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         gestures.doubleClick(dblclick(viewport));
-        expect(applied).toHaveLength(1);
+        expect(jumped).toHaveLength(1);
     });
 
     it('ignores a double-click on the zoom out button', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         const controls = new FakeEl('mustry-pz-controls', viewport);
         gestures.doubleClick(dblclick(new FakeEl('', controls)));
-        expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 
     it('leaves a double-click inside a nested Pan & Zoom to the inner one', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         const content = new FakeEl('mustry-pz-content', viewport);
         const inner = new FakeEl('mustry-pz-viewport', new FakeEl('mustry-panzoom', content));
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-controls', inner)));
         gestures.doubleClick(dblclick(new FakeEl('some-view-child', new FakeEl('mustry-pz-content', inner))));
-        expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 
     it('ignores a double-click on the minimap, the POI list and an edge indicator', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-minimap', viewport)));
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-poi-select', viewport)));
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-indicator', viewport)));
-        expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 });
 
@@ -157,6 +161,22 @@ function clickInPlace(gestures: PanZoomGestureController, viewport: FakeEl): boo
     viewport.fire('click', { stopPropagation() { swallowed = true; }, preventDefault() {} });
     return swallowed;
 }
+
+describe('PanZoomGestureController and viewport history', () => {
+    it('a drag pans through apply and never records a history entry', () => {
+        const { gestures, applied, jumped, viewport } = setup();
+        dragThenClick(gestures, viewport);
+        expect(applied.length).toBeGreaterThan(0);
+        expect(jumped).toHaveLength(0);
+    });
+
+    it('a wheel tick zooms through apply and never records a history entry', () => {
+        const { applied, jumped, viewport } = setup();
+        viewport.fire('wheel', { deltaY: -100, deltaMode: 0, clientX: 400, clientY: 300, preventDefault() {} });
+        expect(applied).toHaveLength(1);
+        expect(jumped).toHaveLength(0);
+    });
+});
 
 describe('PanZoomGestureController with config.locked', () => {
     it('unlocked: a drag pans and swallows the release click', () => {
@@ -186,9 +206,10 @@ describe('PanZoomGestureController with config.locked', () => {
     });
 
     it('locked: double-click does not zoom', () => {
-        const { gestures, applied, viewport } = setup({ locked: true });
+        const { gestures, applied, jumped, viewport } = setup({ locked: true });
         gestures.doubleClick(dblclick(new FakeEl('some-view-child', new FakeEl('mustry-pz-content', viewport))));
         expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 
     it('a lock that arrives with one finger down stops the second finger from pinching', () => {

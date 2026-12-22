@@ -1,6 +1,6 @@
 import {
-    PZ_BOX_MIN_PX, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
-    edgeIndicator, fitZoom, flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor,
+    PZ_BOX_MIN_PX, PZ_EMPTY_HISTORY, PZ_HISTORY_MAX, PzHistory, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
+    canStep, edgeIndicator, fitZoom, flyStep, gestureAllowed, glideFrame, historyPush, historyStep, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
     rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
@@ -350,7 +350,7 @@ describe('panRelease (drag release decision)', () => {
 describe('gestureAllowed', () => {
     const open = { locked: false, wheelZoom: true, doubleClickZoom: true, boxZoom: true };
     const locked = { ...open, locked: true };
-    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'boxZoom', 'controls', 'minimap'] as const;
+    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'boxZoom', 'controls', 'minimap', 'history'] as const;
 
     it('allows every gesture by default', () => {
         moving.forEach((g) => expect(gestureAllowed(g, open)).toBe(true));
@@ -444,5 +444,80 @@ describe('boxZoomViewport', () => {
         expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX - 1, h: PZ_BOX_MIN_PX - 1 }, VW, VH, 0.1, 8)).toBeNull();
         expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX, h: 0 }, VW, VH, 0.1, 8)).not.toBeNull();
         expect(boxZoomViewport(vp, { x: 10, y: 10, w: 200, h: 100 }, 0, 0, 0.1, 8)).toBeNull();
+    });
+});
+
+describe('viewport history', () => {
+    const at = (x: number, zoom = 1): PzViewport => ({ zoom, center: { x, y: 600 } });
+    const xs = (list: PzViewport[]): number[] => list.map((v) => v.center.x);
+    /** Jump through `stops` starting at the first one; returns the history. */
+    const visit = (...stops: number[]): PzHistory => stops.slice(1).reduce(
+        (h, x, i) => historyPush(h, at(stops[i]), at(x)), PZ_EMPTY_HISTORY);
+
+    it('a jump records the position it leaves', () => {
+        const h = visit(100, 500, 900);
+        expect(xs(h.back)).toEqual([100, 500]);
+        expect(h.forward).toEqual([]);
+    });
+
+    it('back returns to the position left, forward returns to the one gone back from', () => {
+        const b = historyStep(visit(100, 500, 900), at(900), -1)!;
+        expect(b.dest.center.x).toBe(500);
+        expect(xs(b.history.back)).toEqual([100]);
+        expect(xs(b.history.forward)).toEqual([900]);
+        const f = historyStep(b.history, at(500), 1)!;
+        expect(f.dest.center.x).toBe(900);
+        expect(xs(f.history.back)).toEqual([100, 500]);
+        expect(f.history.forward).toEqual([]);
+    });
+
+    it('a new jump after going back drops the forward entries', () => {
+        const b = historyStep(visit(100, 500, 900), at(900), -1)!;   // at 500, forward [900]
+        const h = historyPush(b.history, at(500), at(1300));
+        expect(xs(h.back)).toEqual([100, 500]);
+        expect(h.forward).toEqual([]);
+    });
+
+    it('a jump that goes nowhere records nothing and keeps the forward entries', () => {
+        const b = historyStep(visit(100, 500), at(500), -1)!;          // at 100, forward [500]
+        const h = historyPush(b.history, at(100), { zoom: 1.00001, center: { x: 100.4, y: 600 } });
+        expect(h).toBe(b.history);
+    });
+
+    it('does not store the newest entry twice', () => {
+        // jumped 100 -> 500, panned back onto 100, then jumped to 900
+        const h = historyPush(visit(100, 500), at(100), at(900));
+        expect(xs(h.back)).toEqual([100]);
+    });
+
+    it('caps the length, dropping the oldest', () => {
+        const stops = Array.from({ length: PZ_HISTORY_MAX + 10 }, (_, i) => i * 10);
+        const h = visit(...stops);
+        expect(h.back).toHaveLength(PZ_HISTORY_MAX);
+        // 59 jumps leave 59 positions (0..580); the oldest nine go
+        expect(h.back[0].center.x).toBe(90);
+        expect(h.back[PZ_HISTORY_MAX - 1].center.x).toBe(580);
+        expect(xs(historyPush(visit(10, 20, 30, 40), at(40), at(50), 3).back)).toEqual([20, 30, 40]);
+    });
+
+    it('a step skips entries equal to where the user already is', () => {
+        // jumped 100 -> 500 -> 900, then panned by hand onto 500
+        const b = historyStep(visit(100, 500, 900), at(500), -1)!;
+        expect(b.dest.center.x).toBe(100);
+        expect(xs(b.history.forward)).toEqual([500]);
+    });
+
+    it('nothing to go to: null, and the buttons are disabled', () => {
+        expect(historyStep(PZ_EMPTY_HISTORY, at(0), -1)).toBeNull();
+        expect(historyStep(visit(100, 500), at(500), 1)).toBeNull();
+        expect(canStep(visit(100, 500), at(500), -1)).toBe(true);
+        expect(canStep(visit(100, 500), at(500), 1)).toBe(false);
+        expect(canStep(visit(100, 500), at(100), -1)).toBe(false);   // panned back onto the only entry
+    });
+
+    it('zoom counts: same center at another zoom is another position', () => {
+        const h = historyPush(PZ_EMPTY_HISTORY, at(100, 1), at(100, 2));
+        expect(h.back).toHaveLength(1);
+        expect(historyStep(h, at(100, 2), -1)!.dest.zoom).toBe(1);
     });
 });
