@@ -26,7 +26,7 @@
     "type": "ia.display.label",
     "version": 0,
     "props": {
-     "text": "Symbols menu (#285). Left: a panel-sized editor in French whose config.symbols REPLACES the built-in groups (a built-in id keeps its translated name, a custom group brings its own). The banner below it is a later sibling: the open menu must paint over it and take the taps. Right: config.features.symbols = false, no menu.",
+     "text": "Symbols menu (#285). Left: French panel editor, config.symbols replaces the groups; the banner below is a later sibling the menu paints over. Right: menu off (the button toggles it, keeping the draft), and a Dutch editor in a scrolling container.",
      "style": {
       "fontSize": "13px"
      }
@@ -64,7 +64,8 @@
          "symbols": [
           "L3-A",
           "L3-B",
-          "\u2713"
+          "\u2713",
+          "Joint d'\u00e9tanch\u00e9it\u00e9 remplac\u00e9 (r\u00e9f. 4471-B)"
          ]
         }
        ]
@@ -171,6 +172,108 @@
      "width": 660,
      "height": 240
     }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Toggle the symbols menu (right editor)"
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\trte = self.getSibling('rteNoSymbols')\n\trte.props.config.features.symbols = not rte.props.config.features.symbols"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "toggleSymbols"
+    },
+    "position": {
+     "x": 420,
+     "y": 304,
+     "width": 340,
+     "height": 32
+    }
+   },
+   {
+    "type": "ia.container.flex",
+    "version": 0,
+    "props": {
+     "direction": "column",
+     "style": {
+      "overflow": "auto",
+      "borderStyle": "solid",
+      "borderWidth": "1px",
+      "borderColor": "#cbd2d9"
+     }
+    },
+    "meta": {
+     "name": "scrollBox"
+    },
+    "position": {
+     "x": 420,
+     "y": 344,
+     "width": 660,
+     "height": 150
+    },
+    "children": [
+     {
+      "type": "ia.display.label",
+      "version": 0,
+      "props": {
+       "text": "Scrolling container: scroll down to move the editor's toolbar out of sight.",
+       "style": {
+        "fontSize": "12px"
+       }
+      },
+      "meta": {
+       "name": "scrollTop"
+      },
+      "position": {
+       "basis": "40px",
+       "shrink": 0
+      }
+     },
+     {
+      "type": "mustrysolutions.perspective.input.richtexteditor",
+      "version": 0,
+      "props": {
+       "config": {
+        "mode": "edit",
+        "locale": "nl"
+       }
+      },
+      "meta": {
+       "name": "rteScrolled"
+      },
+      "position": {
+       "basis": "160px",
+       "shrink": 0
+      }
+     },
+     {
+      "type": "ia.display.label",
+      "version": 0,
+      "props": {
+       "text": "(space below the editor, so the container can scroll it away)",
+       "style": {
+        "fontSize": "12px"
+       }
+      },
+      "meta": {
+       "name": "scrollSpacer"
+      },
+      "position": {
+       "basis": "400px",
+       "shrink": 0
+      }
+     }
+    ]
    },
    {
     "type": "ia.display.label",

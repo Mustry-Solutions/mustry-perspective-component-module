@@ -3,9 +3,10 @@ import type { Locator, Page } from '@playwright/test';
 
 // The Rich Text Editor's engineering symbols menu (#285). /rte holds an edit
 // instance (with a custom "Site" group added to the built-in ones) above a
-// display instance; /rte-symbols holds a French panel-sized editor whose
-// config.symbols replaces the groups, a banner below it, and an editor with
-// the menu switched off.
+// display instance. /rte-symbols holds a French panel-sized editor whose
+// config.symbols replaces the groups, with a banner below it; an English
+// editor with the menu switched off and a button that toggles it; and a
+// Dutch editor inside a scrolling container.
 
 const EDIT = '.mustry-rte:not(.mustry-rte--display)';
 
@@ -38,6 +39,20 @@ async function shiftTabTo(page: Page, btn: Locator): Promise<void> {
         await page.keyboard.press('Shift+Tab');
     }
     await expect(btn).toBeFocused();
+}
+
+/** The /rte-symbols editor whose toolbar has a button with this label. */
+const editorWith = (page: Page, label: string): Locator =>
+    page.locator('.mustry-rte', { has: page.locator(`.mustry-rte-btn[aria-label="${label}"]`) });
+
+/** The popup's box lies inside the window. */
+async function insideWindow(page: Page, loc: Locator): Promise<void> {
+    const box = (await loc.boundingBox())!;
+    const vp = page.viewportSize()!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
 }
 
 /** The element painted at the centre of `loc`, as seen by a tap there. */
@@ -83,8 +98,13 @@ test('richtext symbols: built-in groups are submenus of units', async ({ page })
 
     const groups = popup(page).locator('.mustry-rte-symbols-group');
     await expect(groups.first()).toHaveText(/Degree/);
-    await popup(page).getByRole('menuitem', { name: 'Resistance' }).hover();
-    await expect(popup(page).getByRole('menuitem', { name: 'Resistance' })).toHaveAttribute('aria-expanded', 'true');
+    const resistance = popup(page).getByRole('menuitem', { name: 'Resistance' });
+    await resistance.click();
+    await expect(resistance).toHaveAttribute('aria-expanded', 'true');
+    // Groups open on click, not hover: on the way to the symbols the pointer
+    // crosses the groups above, and they must not switch the grid.
+    await popup(page).getByRole('menuitem', { name: 'Degree' }).hover();
+    await expect(resistance).toHaveAttribute('aria-expanded', 'true');
     await popup(page).getByRole('menuitem', { name: 'kΩ', exact: true }).click();
     await expect(editor).toContainText('Isolate the pumpkΩ');
 });
@@ -158,12 +178,14 @@ test('richtext symbols: Escape and an outside click close a pointer-opened menu'
     await expect(popup(page)).toHaveCount(0);
 });
 
-test('richtext symbols: config.symbols replace, locale names, and the feature switch', async ({ page }) => {
+test('richtext symbols: config.symbols replace and locale names, in an 800x480 panel', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 480 });
     await openRoute(page, '/rte-symbols', '.mustry-rte');
-    const panel = page.locator('.mustry-rte').first();
-    // The other editor has config.features.symbols = false.
-    await expect(page.locator('.mustry-rte')).toHaveCount(2);
-    await expect(page.locator('.mustry-rte-symbols-btn')).toHaveCount(1);
+    const panel = editorWith(page, 'Symboles');
+    // The English editor has config.features.symbols = false.
+    await expect(page.locator('.mustry-rte')).toHaveCount(3);
+    await expect(page.locator('.mustry-rte-symbols-btn')).toHaveCount(2);
+    await expect(editorWith(page, 'Bold').locator('.mustry-rte-symbols-btn')).toHaveCount(0);
 
     const editor = panel.locator('.ProseMirror');
     await editor.getByText('Motor M-12').click();
@@ -172,7 +194,14 @@ test('richtext symbols: config.symbols replace, locale names, and the feature sw
     await expect(popup(page).locator('.mustry-rte-symbols-group')).toHaveText(['Résistance›', 'Ligne 3›']);
 
     await popup(page).getByRole('menuitem', { name: 'Ligne 3' }).click();
-    await expect(popup(page).locator('.mustry-rte-symbols-item')).toHaveText(['L3-A', 'L3-B', '✓']);
+    const items = popup(page).locator('.mustry-rte-symbols-item');
+    await expect(items).toHaveText(['L3-A', 'L3-B', '✓', /^Joint d'étanchéité/]);
+    // A long entry is clipped to its cell (full text in its title) and the
+    // popup stays inside the panel's screen.
+    const long = items.nth(3);
+    await expect(long).toHaveAttribute('title', "Joint d'étanchéité remplacé (réf. 4471-B)");
+    expect(await long.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    await insideWindow(page, popup(page));
     // The banner is a later sibling under the menu: the pick must still land.
     const check = popup(page).getByRole('menuitem', { name: '✓' });
     expect(await hitsItself(check)).toBe(true);
@@ -188,6 +217,7 @@ test.describe('touch', () => {
         const editor = page.locator(`${EDIT} .ProseMirror`);
         await editor.getByText('Isolate the pump').tap();
         await page.keyboard.press('End');
+        await settled(page, 'Bulleted list');
 
         await page.locator(`${EDIT} .mustry-rte-btn[aria-label="Symbols"]`).tap();
         await popup(page).getByRole('menuitem', { name: 'Fractions' }).tap();
@@ -195,4 +225,87 @@ test.describe('touch', () => {
         await expect(popup(page)).toHaveCount(0);
         await expect(editor).toContainText('Isolate the pump¼');
     });
+});
+
+test('richtext symbols: a pick scrolls the cursor back into view', async ({ page }) => {
+    await openRoute(page, '/rte-symbols', '.mustry-rte');
+    const panel = editorWith(page, 'Symboles');
+    const editor = panel.locator('.ProseMirror');
+    const content = panel.locator('.mustry-rte-content');
+    await editor.getByText('Motor M-12').click();
+    await page.keyboard.press('End');
+    for (let i = 0; i < 12; i++) {
+        await page.keyboard.press('Enter');
+    }
+    await page.keyboard.type('fin');
+    // The operator scrolls the notes back up, then picks a symbol: it goes in
+    // at the cursor, at the bottom, and the editor shows it there.
+    await content.evaluate((el) => { el.scrollTop = 0; });
+    await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBe(0);
+    await panel.locator('.mustry-rte-btn[aria-label="Symboles"]').click();
+    await popup(page).getByRole('menuitem', { name: 'Ligne 3' }).click();
+    await popup(page).getByRole('menuitem', { name: 'L3-A' }).click();
+    await expect(editor).toContainText('finL3-A');
+    await expect.poll(() => content.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test('richtext symbols: toggling the menu at runtime keeps the editor, its draft and its undo', async ({ page }) => {
+    await openRoute(page, '/rte-symbols', '.mustry-rte');
+    const rte = editorWith(page, 'Bold');
+    const editor = rte.locator('.ProseMirror');
+    await expect(rte.locator('.mustry-rte-symbols-btn')).toHaveCount(0);
+    await editor.getByText('Motor M-12').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' checked');
+    await expect(rte.locator('.mustry-commit-badge')).toBeVisible();
+    // Tag the live editor element: a rebuild would replace it.
+    await editor.evaluate((el) => { (el as unknown as { probe: number }).probe = 1; });
+
+    await page.getByRole('button', { name: 'Toggle the symbols menu (right editor)' }).click();
+    await expect(rte.locator('.mustry-rte-symbols-btn')).toHaveCount(1);
+    expect(await editor.evaluate((el) => (el as unknown as { probe?: number }).probe)).toBe(1);
+    await expect(editor).toContainText('running at 98 checked');
+    await expect(rte.locator('.mustry-rte-btn[aria-label="Undo"]')).toBeEnabled();
+});
+
+test('richtext symbols: the menu closes when a scrolling container hides its button', async ({ page }) => {
+    // Tall enough that the popup hangs freely under the button (not pinned to
+    // the window's bottom edge), so a scroll visibly moves it.
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await openRoute(page, '/rte-symbols', '.mustry-rte');
+    const btn = editorWith(page, 'Symbolen').locator('.mustry-rte-btn[aria-label="Symbolen"]');
+    const scrollBy = (y: number) => btn.evaluate((el, top) => {
+        let n = el.parentElement;
+        while (n && !(n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY))) {
+            n = n.parentElement;
+        }
+        n!.scrollTop = top;
+    }, y);
+
+    await btn.click();
+    await expect(popup(page)).toBeVisible();
+    const top0 = (await popup(page).boundingBox())!.y;
+    // A small scroll: the button is still visible, the popup follows it.
+    await scrollBy(20);
+    await expect.poll(async () => Math.round(top0 - (await popup(page).boundingBox())!.y)).toBe(20);
+    // Scrolled out of the container's view, though still inside the window:
+    // the menu must not float on over the neighbouring components.
+    await scrollBy(250);
+    const box = (await btn.boundingBox())!;
+    expect(box.y).toBeGreaterThan(0);
+    expect(box.y + box.height).toBeLessThan(page.viewportSize()!.height);
+    await expect(popup(page)).toHaveCount(0);
+});
+
+test('richtext symbols: the menu follows a window resize and stays inside it', async ({ page }) => {
+    await openRoute(page, '/rte', '.mustry-rte');
+    await cursorAfterIsolate(page);
+    await page.locator(`${EDIT} .mustry-rte-btn[aria-label="Symbols"]`).click();
+    await expect(popup(page)).toBeVisible();
+    await page.setViewportSize({ width: 760, height: 520 });
+    await expect(popup(page)).toBeVisible();
+    await expect.poll(async () => {
+        const b = (await popup(page).boundingBox())!;
+        return b.x + b.width <= 760 && b.y + b.height <= 520 && b.y >= 0;
+    }).toBe(true);
 });
