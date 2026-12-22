@@ -195,7 +195,7 @@
         },
         "zoomLevel": {
           "type": "integer",
-          "description": "The zoom step passed to the embedded view (see config.zoomLevels). 0 while config.zoomLevels is empty.",
+          "description": "The zoom step passed to the embedded view (see config.zoomLevels). Written only once the component has measured itself and the content. 0 while config.zoomLevels is empty.",
           "default": 0
         }
       }
