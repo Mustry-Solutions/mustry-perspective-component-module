@@ -35,6 +35,14 @@ function same(a: Tf, b: Tf): boolean {
     return Math.abs(a.tx - b.tx) < 2 && Math.abs(a.ty - b.ty) < 2 && Math.abs(a.s / b.s - 1) < 0.002;
 }
 
+/** Wait until the viewport leaves `from`, then until it settles. A move that
+ *  goes through the gateway (a script writing state) starts a round trip
+ *  later, and settled() alone could sample twice before it begins. */
+async function movedFrom(page: Page, from: Tf): Promise<Tf> {
+    await expect.poll(async () => same(await transform(page), from), { timeout: 10_000 }).toBe(false);
+    return settled(page);
+}
+
 async function viewport(page: Page): Promise<{ x: number; y: number; w: number; h: number }> {
     const box = (await page.locator('.mustry-pz-viewport').boundingBox())!;
     const inner = await page.locator('.mustry-pz-viewport').evaluate((el) => [el.clientWidth, el.clientHeight]);
@@ -55,14 +63,13 @@ async function open(page: Page, route = '/panzoom'): Promise<void> {
 async function goesBack(page: Page, what: string, action: () => Promise<void>): Promise<void> {
     const before = await settled(page);
     await action();
-    const after = await settled(page);
-    expect(same(before, after), `${what} moved the viewport`).toBe(false);
+    const after = await movedFrom(page, before);
     await expect(back(page), `${what} recorded a history entry`).toBeEnabled();
     await back(page).click();
-    expect(same(await settled(page), before), `Back after ${what} returns to the start`).toBe(true);
+    expect(same(await movedFrom(page, after), before), `Back after ${what} returns to the start`).toBe(true);
     await expect(forward(page)).toBeEnabled();
     await forward(page).click();
-    expect(same(await settled(page), after), `Forward after ${what} returns to where it landed`).toBe(true);
+    expect(same(await movedFrom(page, before), after), `Forward after ${what} returns to where it landed`).toBe(true);
     await expect(forward(page)).toBeDisabled();
 }
 
@@ -104,6 +111,39 @@ test('panzoom history: a new jump after going back drops the forward entries', a
     await expect(forward(page)).toBeDisabled();
     await back(page).click();
     expect(same(await settled(page), start)).toBe(true);
+});
+
+// Back pressed while a flight runs must record where that flight lands, not the
+// point in the air: a press on the controls never freezes a flight.
+test('panzoom history: two quick Backs, then Forward, lands on the first jump', async ({ page }) => {
+    await open(page);
+    const start = await settled(page);
+    await pickPoi(page, 'Tank 101');
+    const tank = await movedFrom(page, start);
+    await pickPoi(page, 'Mixer 1');
+    const mixer = await movedFrom(page, tank);
+    await back(page).click();
+    await back(page).click();   // during the flight back to Tank 101
+    expect(same(await movedFrom(page, mixer), start)).toBe(true);
+    await expect(back(page)).toBeDisabled();
+    await forward(page).click();
+    expect(same(await movedFrom(page, start), tank)).toBe(true);
+    await forward(page).click();
+    expect(same(await movedFrom(page, tank), mixer)).toBe(true);
+});
+
+test('panzoom history: Back during a Go-to flight, then Forward, lands on the POI', async ({ page }) => {
+    await open(page);
+    const start = await settled(page);
+    await pickPoi(page, 'Mixer 1');
+    const mixer = await movedFrom(page, start);
+    await back(page).click();
+    await movedFrom(page, mixer);
+    await pickPoi(page, 'Mixer 1');
+    await back(page).click();   // during the flight to Mixer 1
+    expect(same(await settled(page), start)).toBe(true);
+    await forward(page).click();
+    expect(same(await movedFrom(page, start), mixer)).toBe(true);
 });
 
 test('panzoom history: double-click, box zoom and a minimap jump each go back', async ({ page }) => {
@@ -155,7 +195,7 @@ test('panzoom history: pans, wheel zoom, +/- and state.zoom writes are not recor
     expect(same(zoomed, moved)).toBe(false);
     // a binding or script writing state.zoom (0 = home) is not operator navigation
     await page.getByRole('button', { name: 'Fly home (fit)' }).click();
-    expect(same(await settled(page), moved)).toBe(false);
+    await movedFrom(page, moved);
     await expect(back(page)).toBeDisabled();
     await expect(forward(page)).toBeDisabled();
 });
