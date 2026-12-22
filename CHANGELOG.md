@@ -15,6 +15,13 @@ deliberate decision, never an accident.
   `docs/components/admin-family.md` instead of the README.
 
 ### Fixed
+- Pan & Zoom View: a view could not go back to a position it had written
+  before, once something else had moved the state in between. With two views
+  in a sync group, zooming in on one, then on the other, then back out on the
+  first left the first view on its own: its write was dropped as a repeat, so
+  the shared state and the other view stayed zoomed in. A change from a script
+  or another view now counts as the current state, and the write goes out
+  (#319).
 - Data Grid: quick key presses on a column's resize handle could get lost, so
   the column ended narrower than asked, sometimes at the width of the first
   press. The first press adds the column to `state.columnLayout.widths`, and

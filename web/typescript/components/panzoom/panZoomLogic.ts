@@ -352,3 +352,41 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
         }
     };
 }
+
+/** Tells the echo of our own two-way state write apart from a change made
+ *  elsewhere (a script, or another view bound to the same property), so only
+ *  the latter animates. The signature rounds like the write does. */
+export class PzWriteEcho {
+    private last = '';
+
+    private static sig(vp: PzViewport): string {
+        return `${vp.zoom.toFixed(4)}|${Math.round(vp.center.x)}|${Math.round(vp.center.y)}`;
+    }
+
+    /** Record an outgoing write; false when the state already holds this position. */
+    write(vp: PzViewport): boolean {
+        const sig = PzWriteEcho.sig(vp);
+        if (sig === this.last) {
+            return false;
+        }
+        this.last = sig;
+        return true;
+    }
+
+    /** A state change arrived: true when it is the echo of our own last write.
+     *  Anything else is now what the state holds: remembering our older write
+     *  would swallow a later write back to that same position. */
+    received(vp: PzViewport): boolean {
+        const sig = PzWriteEcho.sig(vp);
+        if (sig === this.last) {
+            return true;
+        }
+        this.last = sig;
+        return false;
+    }
+
+    /** Make the next write go out even if it repeats the last one. */
+    forget(): void {
+        this.last = '';
+    }
+}

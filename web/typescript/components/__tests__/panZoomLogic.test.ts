@@ -3,7 +3,7 @@ import {
     edgeIndicator, fitZoom, flyStep, glideFrame, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
-    rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
+    PzWriteEcho, rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
 } from '../panzoom/panZoomLogic';
 
 // content 2000x1200, viewport 800x600 throughout
@@ -344,5 +344,44 @@ describe('panRelease (drag release decision)', () => {
     it('clamps a wild zoom into hard', () => {
         const un = { zoom: 100, center: { x: 1000, y: 600 } };
         expect(panRelease(un, still, CW, CH, VW, VH, 0.1, 4).hard.zoom).toBe(4);
+    });
+});
+
+describe('PzWriteEcho', () => {
+    const at = (zoom: number, x: number, y: number) => ({ zoom, center: { x, y } });
+
+    it('recognises the echo of its own write, so it does not re-animate', () => {
+        const echo = new PzWriteEcho();
+        expect(echo.write(at(1.25, 1200, 750))).toBe(true);
+        expect(echo.received(at(1.25, 1200, 750))).toBe(true);
+    });
+
+    it('skips a write the state already holds', () => {
+        const echo = new PzWriteEcho();
+        echo.write(at(1.25, 1200, 750));
+        expect(echo.write(at(1.25, 1200, 750))).toBe(false);
+    });
+
+    it('treats a change from elsewhere as external', () => {
+        const echo = new PzWriteEcho();
+        echo.write(at(1.25, 1200, 750));
+        expect(echo.received(at(1.5625, 1200, 750))).toBe(false);
+    });
+
+    it('writes its previous position again after someone else moved the state', () => {
+        // Two views in a sync group: A zooms in, B zooms in further, A zooms
+        // back out to the zoom it wrote first. That write must go out, or A
+        // shows one zoom while the shared state and B hold another.
+        const echo = new PzWriteEcho();
+        echo.write(at(1.25, 1200, 750));
+        echo.received(at(1.5625, 1200, 750));
+        expect(echo.write(at(1.25, 1200, 750))).toBe(true);
+    });
+
+    it('forget() forces the next write', () => {
+        const echo = new PzWriteEcho();
+        echo.write(at(1, 10, 10));
+        echo.forget();
+        expect(echo.write(at(1, 10, 10))).toBe(true);
     });
 });
