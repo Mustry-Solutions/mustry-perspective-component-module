@@ -8,7 +8,8 @@ import type { Locator, Page } from '@playwright/test';
 // toggles config.features.mention; the note in display mode (onMentionClick
 // writes a label); and an edit instance with no mentionables. The seeded note
 // mentions Mia Vermeer, an id no longer listed ("Former Lead"), a crafted
-// fake span and a mention span without an id. The note lives in
+// span (id jpeeters, label "Mia Vermeer", handlers, style) and a mention
+// span without an id. Both instances bind the same mentionables. The note lives in
 // session.custom, so it survives a reload.
 
 const ROUTE = '/rte-mentions';
@@ -47,8 +48,10 @@ test('richtext mentions: the seeded note renders chips, stored labels and nothin
         await expect(chips(root).nth(1)).toHaveAttribute('data-id', 'former');
         // A chip is one non-editable unit.
         await expect(chips(root).first()).toHaveAttribute('contenteditable', 'false');
-        // The crafted span keeps only its id and label; its text is rebuilt from the label.
+        // The crafted span keeps only its id; a listed id shows its current
+        // label, not the one the markup claims.
         const fake = chips(root).nth(2);
+        await expect(fake).toHaveAttribute('data-label', 'Jan Peeters');
         for (const attr of ['onclick', 'onmouseover', 'style', 'class', 'data-mention-suggestion-char']) {
             await expect(fake).not.toHaveAttribute(attr, /.*/);
         }
@@ -59,6 +62,19 @@ test('richtext mentions: the seeded note renders chips, stored labels and nothin
     await chips(display(page)).nth(2).click();
     expect(await page.evaluate(() => (window as unknown as { __rtePwned?: number }).__rtePwned)).toBeUndefined();
     await expect(label(page, 'output.mentions=')).toHaveText('output.mentions=mvermeer,former,jpeeters');
+    // Correcting the labels of bound content is not an edit.
+    await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
+});
+
+test('richtext mentions: a renamed entry in data.mentionables shows on its chips at once', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Rename Mia' }).click();
+    for (const root of [editor(page), display(page)]) {
+        await expect(chips(root).first()).toHaveText('@Mia Vermeer-Smit');
+    }
+    await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
+    // Undo has nothing to take back: the relabel is not an edit.
+    await expect(editRoot(page).getByRole('button', { name: 'Undo' })).toBeDisabled();
 });
 
 test('richtext mentions: no popup opens without anyone typing in the editor', async ({ page }) => {

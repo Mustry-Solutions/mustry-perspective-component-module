@@ -357,6 +357,30 @@ export function mentionIdsOf(doc: PMNode): string[] {
     return ids;
 }
 
+/**
+ * The mentions whose label should change: each mention with an id that
+ * `labelFor` knows (data.mentionables) and a different stored label. A
+ * mention's label is text from the document, which anyone can paste or
+ * bind: `data-id="ceo" data-label="Mia Vermeer"` would show Mia but notify
+ * ceo. So a listed id always shows its current label (a rename shows too);
+ * an id that is not listed keeps the label it came with.
+ */
+export function mentionRelabels(doc: PMNode, labelFor: (id: string) => string | null): Array<{ pos: number; label: string }> {
+    const out: Array<{ pos: number; label: string }> = [];
+    doc.descendants((node, pos) => {
+        if (node.type.name === 'mention') {
+            const id = node.attrs.id === null || node.attrs.id === undefined ? '' : String(node.attrs.id);
+            const label = id ? labelFor(id) : null;
+            if (label && label !== node.attrs.label) {
+                out.push({ pos, label });
+            }
+            return false;
+        }
+        return true;
+    });
+    return out;
+}
+
 /** What a key does while the `@` popup is open. */
 export type MentionKeyResult = { kind: 'move'; index: number } | { kind: 'pick' } | null;
 

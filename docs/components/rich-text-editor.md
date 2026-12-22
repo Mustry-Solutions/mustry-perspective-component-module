@@ -53,7 +53,9 @@ Bind `data.mentionables` to a list of `{id, label}`, for example the users of yo
 - `output.mentions` lists the distinct ids in the current draft, in document order. It updates while editing (the other outputs follow the saved document). The `onSave` payload's `mentions` is the same list.
 - In display mode a click or tap on a chip fires `onMentionClick` with `{id, label}`.
 
-In `data.content` a mention is `<span data-type="mention" data-id="jpeeters" data-label="Jan Peeters">@Jan Peeters</span>`. A chip keeps the label it was saved with: an id that is no longer in `data.mentionables` still shows that label, and still counts in `output.mentions`. A span without `data-id` stays plain text, and every other attribute of a pasted or bound span is dropped. With `config.features.mention` off, mentions show as plain `@Label` text.
+In `data.content` a mention is `<span data-type="mention" data-id="jpeeters" data-label="Jan Peeters">@Jan Peeters</span>`. A span without `data-id` stays plain text, and every other attribute of a pasted or bound span is dropped. With `config.features.mention` off, mentions show as plain `@Label` text.
+
+Only the id counts. The label is text from the document, and anyone can paste or bind a span whose label names someone else. So a chip whose id is in `data.mentionables` always shows that entry's current label, also after a rename; the editor stays clean, and the next Save stores the current label. A chip whose id is not listed (someone who left, or an id that never existed) shows the label from the content, which you cannot trust, and still counts in `output.mentions`. Bind `data.mentionables` on display instances too, so they show the current labels.
 
 Treat the ids as user input: anyone can paste a mention of any id. Before notifying, check the ids against your user source. The `/rte-mentions` view in the verify project has a reference `onSave` script that does this:
 

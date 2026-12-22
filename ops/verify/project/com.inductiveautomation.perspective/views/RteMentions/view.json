@@ -1,6 +1,6 @@
 {
  "custom": {
-  "seed": "<p>Shift note for <span data-type=\"mention\" data-id=\"mvermeer\" data-label=\"Mia Vermeer\">@Mia Vermeer</span>: line 3 filler restarted at 06:40.</p><p>Handover to <span data-type=\"mention\" data-id=\"former\" data-label=\"Former Lead\">@Former Lead</span>, and a pasted fake: <span data-type=\"mention\" data-id=\"jpeeters\" data-label=\"Jan Peeters\" onclick=\"window.__rtePwned=1\" onmouseover=\"window.__rtePwned=1\" style=\"position:fixed;inset:0;background:red\" class=\"evil\" data-mention-suggestion-char=\"&lt;b&gt;\">anything</span> and one without an id: <span data-type=\"mention\" data-label=\"Ghost\">@Ghost</span>.</p>",
+  "seed": "<p>Shift note for <span data-type=\"mention\" data-id=\"mvermeer\" data-label=\"Mia Vermeer\">@Mia Vermeer</span>: line 3 filler restarted at 06:40.</p><p>Handover to <span data-type=\"mention\" data-id=\"former\" data-label=\"Former Lead\">@Former Lead</span>, and a pasted fake: <span data-type=\"mention\" data-id=\"jpeeters\" data-label=\"Mia Vermeer\" onclick=\"window.__rtePwned=1\" onmouseover=\"window.__rtePwned=1\" style=\"position:fixed;inset:0;background:red\" class=\"evil\" data-mention-suggestion-char=\"&lt;b&gt;\">anything</span> and one without an id: <span data-type=\"mention\" data-label=\"Ghost\">@Ghost</span>.</p>",
   "people": [
    {
     "id": "jpeeters",
@@ -52,7 +52,7 @@
     "type": "ia.display.label",
     "version": 0,
     "props": {
-     "text": "@mentions (#283). Type @ in the top editor to mention someone from data.mentionables; Save runs the reference script, which logs who it would notify. The display below renders the saved note; click a chip to fire onMentionClick. The seed holds a mention of an id that is no longer listed (Former Lead) and a pasted fake span.",
+     "text": "@mentions (#283). Type @ in the top editor to mention someone from data.mentionables; Save runs the reference script, which logs who it would notify. The display below renders the saved note; click a chip to fire onMentionClick. The seed holds a mention of an id that is no longer listed (Former Lead) and a crafted span whose label names someone else than its id.",
      "style": {
       "fontSize": "12px"
      }
@@ -291,6 +291,33 @@
     }
    },
    {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Rename Mia"
+    },
+    "meta": {
+     "name": "renameMia"
+    },
+    "position": {
+     "x": 790,
+     "y": 216,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# A changed data.mentionables label shows on every chip of that id at once.\n\tself.view.custom.people[1].label = 'Mia Vermeer-Smit'"
+       }
+      }
+     }
+    }
+   },
+   {
     "type": "ia.display.label",
     "version": 0,
     "props": {
@@ -325,6 +352,14 @@
        "type": "expr",
        "config": {
         "expression": "try(coalesce({session.custom.rteMentionDoc}, {view.custom.seed}), {view.custom.seed})"
+       }
+      }
+     },
+     "props.data.mentionables": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.people"
        }
       }
      }
@@ -438,7 +473,7 @@
     },
     "position": {
      "x": 790,
-     "y": 220,
+     "y": 260,
      "width": 44,
      "height": 16
     }
@@ -494,7 +529,7 @@
     },
     "position": {
      "x": 836,
-     "y": 214,
+     "y": 254,
      "width": 104,
      "height": 28
     }

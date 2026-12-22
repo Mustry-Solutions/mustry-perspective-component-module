@@ -5,10 +5,11 @@
 // the node's toDOM.
 import { getSchema } from '@tiptap/core';
 import { DOMOutputSpec, Node as PMNode, Schema, TagParseRule } from '@tiptap/pm/model';
-import { RteSchemaOpts, rteExtensions } from '../richtext/richTextExtensions';
+import { EditorState } from '@tiptap/pm/state';
+import { MENTION_LABEL_KEY, RteSchemaOpts, mentionLabelPlugin, rteExtensions } from '../richtext/richTextExtensions';
 import {
     ALL_FEATURES, MENTION_RESULTS, Mentionable, charCountOfHtml, filterMentionables, mentionIdsOf, mentionKey,
-    plainTextOf, readMentionables
+    mentionRelabels, plainTextOf, readMentionables
 } from '../richtext/richTextLogic';
 
 const people: Mentionable[] = [
@@ -234,5 +235,48 @@ describe('a mention in the text outputs', () => {
 
     it('counts every mention as its text with config.features.mention off', () => {
         expect(charCountOfHtml(html, false)).toBe('Ask @Jan Peeters now'.length);
+    });
+});
+
+describe('a listed id shows its current label, whatever the content says', () => {
+    const listed: { [id: string]: string } = { jpeeters: 'Jan Peeters', mvermeer: 'Mia Vermeer' };
+    const labelFor = (id: string): string | null => listed[id] || null;
+    const labels = (d: PMNode): Array<[unknown, unknown]> => {
+        const out: Array<[unknown, unknown]> = [];
+        d.descendants((n) => {
+            if (n.type.name === 'mention') {
+                out.push([n.attrs.id, n.attrs.label]);
+            }
+        });
+        return out;
+    };
+
+    it('mentionRelabels lists a listed id whose stored label differs, nothing else', () => {
+        const d = doc(p(mention('jpeeters', 'Mia Vermeer'), mention('mvermeer', 'Mia Vermeer'), mention('ceo', 'Boss')));
+        expect(mentionRelabels(d, labelFor)).toEqual([{ pos: 1, label: 'Jan Peeters' }]);
+    });
+
+    function stateOf(d: PMNode): EditorState {
+        return EditorState.create({ schema, doc: d, plugins: [mentionLabelPlugin(labelFor)] });
+    }
+
+    it('relabels a crafted mention as soon as it enters the document (paste, bound content)', () => {
+        const state = stateOf(doc(p(schema.text('x'))));
+        const next = state.apply(state.tr.insert(1, mention('jpeeters', 'Mia Vermeer')));
+        expect(labels(next.doc)).toEqual([['jpeeters', 'Jan Peeters']]);
+    });
+
+    it('keeps the stored label of an id that is not listed', () => {
+        const state = stateOf(doc(p(schema.text('x'))));
+        const next = state.apply(state.tr.insert(1, mention('ceo', 'Mia Vermeer')));
+        expect(labels(next.doc)).toEqual([['ceo', 'Mia Vermeer']]);
+    });
+
+    it('relabels on request when data.mentionables changes (no document change)', () => {
+        const state = stateOf(doc(p(mention('mvermeer', 'Mia V.'))));
+        const next = state.apply(state.tr.setMeta(MENTION_LABEL_KEY, true));
+        expect(labels(next.doc)).toEqual([['mvermeer', 'Mia Vermeer']]);
+        // A selection change alone does not walk the document.
+        expect(labels(state.apply(state.tr.setMeta('x', 1)).doc)).toEqual([['mvermeer', 'Mia V.']]);
     });
 });

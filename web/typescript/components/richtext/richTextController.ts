@@ -10,7 +10,9 @@ import { Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { Mentionable, imageSrcWithinPolicy, mentionIdsOf, sanitizeUrl } from './richTextLogic';
 import { exitSuggestion } from '@tiptap/suggestion';
-import { MENTION_SUGGESTION_KEY, MentionSuggestionHooks, RteSchemaOpts, rteExtensions } from './richTextExtensions';
+import {
+    MENTION_LABEL_KEY, MENTION_SUGGESTION_KEY, MentionSuggestionHooks, RteSchemaOpts, rteExtensions
+} from './richTextExtensions';
 
 export interface RteControllerOpts extends RteSchemaOpts {
     element: HTMLElement;
@@ -126,6 +128,17 @@ export class RichTextController {
 
     getHTML(): string {
         return this.editor.getHTML();
+    }
+
+    /** Bring the mention labels in line with data.mentionables after it
+     *  changed. History-exempt and no update event: the editor stays clean
+     *  (a display-mode editor fires no onTaskToggle), and the next Save
+     *  stores the current labels. */
+    syncMentionLabels(): void {
+        this.editor.view.dispatch(this.editor.state.tr
+            .setMeta(MENTION_LABEL_KEY, true)
+            .setMeta('addToHistory', false)
+            .setMeta('preventUpdate', true));
     }
 
     /** The distinct ids mentioned in the document, in order. */

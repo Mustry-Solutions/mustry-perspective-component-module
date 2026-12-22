@@ -14,7 +14,7 @@ import { Node as PMNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import {
-    Mentionable, RteFeatures, countChars, imageSrcWithinPolicy, pasteTrimRanges, sanitizeUrl
+    Mentionable, RteFeatures, countChars, imageSrcWithinPolicy, mentionRelabels, pasteTrimRanges, sanitizeUrl
 } from './richTextLogic';
 
 /** What the extension set (and so the document schema) is built from. */
@@ -34,6 +34,10 @@ export interface RteSchemaOpts {
 /** The `@` suggestion plugin's key: the controller closes it on blur. */
 export const MENTION_SUGGESTION_KEY = new PluginKey('mentionSuggestion');
 
+/** Meta on a transaction that asks for the mention labels to be checked
+ *  again (data.mentionables changed); see mentionLabelPlugin. */
+export const MENTION_LABEL_KEY = new PluginKey('mentionLabels');
+
 /** How the `@` suggestion popup talks to the component that renders it. */
 export interface MentionSuggestionHooks {
     /** Whether typing `@` may open the popup now (editable, something to offer). */
@@ -46,6 +50,8 @@ export interface MentionSuggestionHooks {
     hide: () => void;
     /** A key while the popup is open; true when the popup used it. */
     keyDown: (event: KeyboardEvent) => boolean;
+    /** The current data.mentionables label of an id, null when not listed. */
+    labelFor: (id: string) => string | null;
 }
 
 /**
@@ -206,6 +212,9 @@ export function mentionNode(hooks?: MentionSuggestionHooks) {
                 ...this.parent?.(),
                 mentionSuggestionChar: { default: '@', parseHTML: () => '@', rendered: false }
             };
+        },
+        addProseMirrorPlugins() {
+            return [...(this.parent?.() || []), ...(hooks ? [mentionLabelPlugin(hooks.labelFor)] : [])];
         }
     }).configure({
         suggestion: {
@@ -225,6 +234,35 @@ export function mentionNode(hooks?: MentionSuggestionHooks) {
                 onExit: () => hooks?.hide(),
                 onKeyDown: ({ event }: SuggestionKeyDownProps) => (hooks ? hooks.keyDown(event) : false)
             })
+        }
+    });
+}
+
+/**
+ * Keeps each mention of a listed id on its data.mentionables label
+ * (mentionRelabels says why), after every document change and on a
+ * MENTION_LABEL_KEY request. The fix rides on the triggering transaction,
+ * so it shares its history and update behaviour: a bound document or a
+ * request (both history-exempt, no update event) stays clean and out of
+ * undo, and the corrected label is saved with the next Save. A paste is a
+ * user edit anyway.
+ */
+export function mentionLabelPlugin(labelFor: (id: string) => string | null): Plugin {
+    return new Plugin({
+        key: new PluginKey('mentionLabelSync'),
+        appendTransaction: (trs, _old, state) => {
+            if (!trs.some((tr) => tr.docChanged || tr.getMeta(MENTION_LABEL_KEY))) {
+                return null;
+            }
+            const fixes = mentionRelabels(state.doc, labelFor);
+            if (!fixes.length) {
+                return null;
+            }
+            const tr = state.tr;
+            fixes.forEach(({ pos, label }) => {
+                tr.setNodeMarkup(pos, undefined, { ...state.doc.nodeAt(pos)!.attrs, label });
+            });
+            return tr;
         }
     });
 }

@@ -78,6 +78,9 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         if (p.enabled !== q.enabled && this.ctrl) {
             this.ctrl.setEditable(this.isEditable());
         }
+        if (this.ctrl && p.features.mention && JSON.stringify(p.mentionables) !== JSON.stringify(q.mentionables)) {
+            this.ctrl.syncMentionLabels();
+        }
         // The controlled bound-document round-trip lives in the base.
         this.reconcileBoundDoc(prev.props);
     }
@@ -141,6 +144,9 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
             mention: this.mentionHooks,
             onMentionClick: this.mentionClick
         });
+        if (p.features.mention) {
+            this.ctrl.syncMentionLabels();
+        }
         this.emitMentions();
     }
 
@@ -168,7 +174,11 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
                 this.mentionMenu.current?.hide();
             }
         },
-        keyDown: (e) => (this.mentionMenu.current ? this.mentionMenu.current.keyDown(e) : false)
+        keyDown: (e) => (this.mentionMenu.current ? this.mentionMenu.current.keyDown(e) : false),
+        labelFor: (id) => {
+            const m = this.props.props.mentionables.find((x) => x.id === id);
+            return m ? m.label : null;
+        }
     };
 
     private mentionClick = (m: Mentionable): void => {
