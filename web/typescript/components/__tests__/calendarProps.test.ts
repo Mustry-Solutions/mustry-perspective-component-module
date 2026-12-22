@@ -17,6 +17,7 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.locale).toBe('');
         expect(p.timezone).toBe('');
         expect(p.showWeekends).toBe(true);
+        expect(p.showWeekNumbers).toBe(false);
         expect(p.dayStartHour).toBe(0);
         expect(p.dayEndHour).toBe(24);
         expect(p.scrollToHour).toBe(7);
@@ -42,6 +43,13 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.labels.more).toBe('+{n} autres');
         expect(p.labels.month).toBe('Month');       // untouched keys fall back
         expect(p.labels.editEvent).toBe('Edit event');
+    });
+
+    it('reads showWeekNumbers, and the week label follows the locale pack (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showWeekNumbers: true, locale: 'de-DE' } }));
+        expect(p.showWeekNumbers).toBe(true);
+        expect(p.labels.weekNumber).toBe('KW {n}');
+        expect(mapCalendarProps(stubReader({})).labels.weekNumber).toBe('Week {n}');
     });
 
     it('reads followNow (live follow mode, two-way)', () => {

@@ -83,6 +83,7 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         // every zone call would otherwise throw, and week/day view would not render.
         timezone: knownTimeZone(tree.readString('config.timezone', '')),
         showWeekends: tree.readBoolean('config.showWeekends', true),
+        showWeekNumbers: tree.readBoolean('config.showWeekNumbers', false),
         dayStartHour: tree.readNumber('config.dayStartHour', 0),
         dayEndHour: tree.readNumber('config.dayEndHour', 24),
         slotMinutes: ((v) => (Number.isFinite(v) && v >= 5 && v <= 60 && 60 % v === 0 ? v : 60))(tree.readNumber('config.slotMinutes', 60)),

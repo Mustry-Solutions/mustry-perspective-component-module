@@ -49,6 +49,7 @@ export interface CalLabels {
     location: string; link: string;   // editor field labels (link = the event's url); location also in the hover popover
     join: string;                 // the action that opens an event's link (popover + editor)
     free: string;                 // hover-popover note on an event with busy: false
+    weekNumber: string;           // ISO week number in the week/day title and the month gutter tooltip, '{n}' = the number
     save: string; create: string; cancel: string; delete: string;
 }
 
@@ -84,6 +85,7 @@ export const EN_CALENDAR_LABELS: CalLabels = {
     ends: 'Ends', never: 'Never', on: 'On', after: 'After', times: 'times',
     category: 'Category', none: 'None', notes: 'Notes',
     location: 'Location', link: 'Link', join: 'Join', free: 'Free',
+    weekNumber: 'Week {n}',
     save: 'Save', create: 'Create', cancel: 'Cancel', delete: 'Delete'
 };
 
@@ -120,6 +122,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Se termine', never: 'Jamais', on: 'Le', after: 'Après', times: 'fois',
         category: 'Catégorie', none: 'Aucune', notes: 'Notes',
         location: 'Lieu', link: 'Lien', join: 'Rejoindre', free: 'Libre',
+        weekNumber: 'Semaine {n}',
         save: 'Enregistrer', create: 'Créer', cancel: 'Annuler', delete: 'Supprimer'
     },
     de: {
@@ -154,6 +157,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Endet', never: 'Nie', on: 'Am', after: 'Nach', times: 'Terminen',
         category: 'Kategorie', none: 'Keine', notes: 'Notizen',
         location: 'Ort', link: 'Link', join: 'Teilnehmen', free: 'Frei',
+        weekNumber: 'KW {n}',
         save: 'Speichern', create: 'Erstellen', cancel: 'Abbrechen', delete: 'Löschen'
     },
     es: {
@@ -188,6 +192,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Termina', never: 'Nunca', on: 'El', after: 'Después de', times: 'veces',
         category: 'Categoría', none: 'Ninguna', notes: 'Notas',
         location: 'Ubicación', link: 'Enlace', join: 'Unirse', free: 'Libre',
+        weekNumber: 'Semana {n}',
         save: 'Guardar', create: 'Crear', cancel: 'Cancelar', delete: 'Eliminar'
     },
     nl: {
@@ -222,6 +227,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Eindigt', never: 'Nooit', on: 'Op', after: 'Na', times: 'keer',
         category: 'Categorie', none: 'Geen', notes: 'Notities',
         location: 'Locatie', link: 'Link', join: 'Deelnemen', free: 'Vrij',
+        weekNumber: 'Week {n}',
         save: 'Opslaan', create: 'Aanmaken', cancel: 'Annuleren', delete: 'Verwijderen'
     },
     it: {
@@ -256,6 +262,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Termina', never: 'Mai', on: 'Il', after: 'Dopo', times: 'volte',
         category: 'Categoria', none: 'Nessuna', notes: 'Note',
         location: 'Luogo', link: 'Link', join: 'Partecipa', free: 'Libero',
+        weekNumber: 'Settimana {n}',
         save: 'Salva', create: 'Crea', cancel: 'Annulla', delete: 'Elimina'
     },
     pt: {
@@ -290,6 +297,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Termina', never: 'Nunca', on: 'Em', after: 'Após', times: 'vezes',
         category: 'Categoria', none: 'Nenhuma', notes: 'Notas',
         location: 'Local', link: 'Link', join: 'Participar', free: 'Livre',
+        weekNumber: 'Semana {n}',
         save: 'Salvar', create: 'Criar', cancel: 'Cancelar', delete: 'Excluir'
     }
 };

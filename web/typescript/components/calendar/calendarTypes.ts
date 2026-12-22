@@ -46,6 +46,7 @@ export interface CalendarProps {
     locale: string;
     timezone: string;   // IANA zone for display (empty = browser/session local)
     showWeekends: boolean;
+    showWeekNumbers: boolean;   // ISO 8601 week numbers in the week/day title and down the left of the month view
     dayStartHour: number;
     dayEndHour: number;
     slotMinutes: number;   // week/day grid resolution + snapping (a divisor of 60: 60/30/15/10/5)
