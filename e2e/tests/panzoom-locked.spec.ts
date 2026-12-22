@@ -13,8 +13,8 @@ async function transform(page: Page): Promise<string> {
 }
 
 /** Press on the element, move 15px (past the 5px pan threshold) and release
- *  on the same element: the browser sends a click, which an unlocked viewport
- *  would swallow as the end of a pan. */
+ *  on the same element. Unlocked, that is a pan and its click never reaches
+ *  the element. */
 async function pressMoveRelease(page: Page, selector: ReturnType<Page['locator']>): Promise<void> {
     const box = (await selector.boundingBox())!;
     const x = box.x + box.width / 2 - 8, y = box.y + box.height / 2;
@@ -28,7 +28,10 @@ async function pressMoveRelease(page: Page, selector: ReturnType<Page['locator']
 test('panzoom locked: drag, wheel and double-click do not move the viewport', async ({ page }) => {
     await openRoute(page, ROUTE, '.mustry-panzoom');
     const badge = page.locator('.mustry-pz-zoom-badge');
-    await expect(badge).toHaveText(/%$/);
+    // zoomed in first: at fit the content is centered and a drag could not move it anyway
+    await page.getByRole('button', { name: 'Fly to Pump 3' }).click();
+    await expect(badge).toHaveText('150%', { timeout: 10_000 });
+    await page.waitForTimeout(500);   // let the flight's write echo back
     const before = await transform(page);
     const zoom = await badge.textContent();
     const vp = (await page.locator('.mustry-pz-viewport').boundingBox())!;
@@ -68,10 +71,13 @@ test('panzoom locked: clicks inside the embedded view reach it, even with a smal
     const proof = content.getByText('Click me (interactivity proof)');
     await proof.click();
     await expect(content.getByText('Clicked 1x')).toBeVisible();
-    // past the pan threshold: unlocked, this is a pan and its click is swallowed
+    // past the pan threshold: unlocked, this would be a pan and the click would be lost
     await pressMoveRelease(page, proof);
     await expect(content.getByText('Clicked 2x')).toBeVisible();
-    // control: the same press-move-release with the lock off pans instead
+    // control: the same press-move-release with the lock off pans, and its click
+    // does not reach the embedded view. In Chrome the pan's pointer capture
+    // already sends that click to the viewport; the swallower behind it is
+    // covered in jest (panZoomGestureController.test.ts).
     await page.getByRole('button', { name: 'Toggle lock' }).click();
     await expect(page.getByText('unlocked |', { exact: false })).toBeVisible();
     const before = await transform(page);
@@ -80,7 +86,7 @@ test('panzoom locked: clicks inside the embedded view reach it, even with a smal
     // the counter goes through a gateway script, so give a leaked click time to land
     const leaked = await content.getByText('Clicked 3x').waitFor({ timeout: 3_000 })
         .then(() => true, () => false);
-    expect(leaked, 'the unlocked pan must swallow its release click').toBe(false);
+    expect(leaked, 'an unlocked pan must not click the embedded view').toBe(false);
     await expect(content.getByText('Clicked 2x')).toBeVisible();
 });
 
