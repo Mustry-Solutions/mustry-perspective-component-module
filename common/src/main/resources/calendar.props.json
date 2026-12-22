@@ -27,13 +27,7 @@
         "shifts": [],
         "workdayStart": "",
         "workdayEnd": "",
-        "workDays": [
-          "monday",
-          "tuesday",
-          "wednesday",
-          "thursday",
-          "friday"
-        ],
+        "workDays": [],
         "scrollToHour": 7,
         "scrollToNow": false,
         "refreshSeconds": 0,
@@ -167,14 +161,8 @@
         },
         "workDays": {
           "type": "array",
-          "default": [
-            "monday",
-            "tuesday",
-            "wednesday",
-            "thursday",
-            "friday"
-          ],
-          "description": "The working days, spelled like weekStart. The working-hours shading dims all of every other day. Unknown names are ignored; a list with no valid day means Monday to Friday.",
+          "default": [],
+          "description": "The working days, spelled like weekStart, e.g. [\"monday\", \"tuesday\", \"wednesday\", \"thursday\"]. Empty (the default) means Monday to Friday, and so does a list with no valid day; unknown names are ignored. The work week view shows these days and the working-hours shading dims all of every other day. (Empty by default on purpose: Perspective merges an array default into an authored array per index, so a five-day default would add days to a shorter list.)",
           "items": {
             "enum": [
               "monday",

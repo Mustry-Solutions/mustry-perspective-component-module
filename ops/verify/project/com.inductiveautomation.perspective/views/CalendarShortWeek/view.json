@@ -1,0 +1,125 @@
+{
+ "custom": {},
+ "params": {},
+ "props": {
+  "defaultSize": {
+   "width": 640,
+   "height": 730
+  }
+ },
+ "root": {
+  "type": "ia.container.coord",
+  "version": 0,
+  "props": {},
+  "meta": {
+   "name": "root"
+  },
+  "children": [
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "#271 review: top, a Monday to Thursday work week (workDays has four entries; Friday must stay out of the work week and be shaded whole in the week view), 600 px wide with every toolbar option on. Bottom, an empty dataset with state.filter pre-set to \"pump\": the list must show the author's emptyMessage, not \"No events match the search\". The e2e suite pins the clock to 2026-06-17.",
+     "style": {
+      "fontSize": "13px"
+     }
+    },
+    "meta": {
+     "name": "help"
+    },
+    "position": {
+     "x": 16,
+     "y": 8,
+     "width": 600,
+     "height": 60
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.display.calendar",
+    "version": 0,
+    "props": {
+     "config": {
+      "timezone": "UTC",
+      "locale": "en-US",
+      "weekStart": "monday",
+      "showMiniNav": false,
+      "showWeekNumbers": true,
+      "showSearch": true,
+      "showWorkWeek": true,
+      "workdayStart": "07:00",
+      "workdayEnd": "17:00",
+      "workDays": [
+       "monday",
+       "tuesday",
+       "wednesday",
+       "thursday"
+      ],
+      "scrollToHour": 6
+     },
+     "data": {
+      "events": [
+       {
+        "id": "plan",
+        "title": "Planning",
+        "start": "2026-06-16T09:00:00",
+        "end": "2026-06-16T10:00:00"
+       },
+       {
+        "id": "fri",
+        "title": "Friday job",
+        "start": "2026-06-19T09:00:00",
+        "end": "2026-06-19T10:00:00"
+       }
+      ]
+     },
+     "state": {
+      "view": "workweek",
+      "filter": ""
+     }
+    },
+    "meta": {
+     "name": "shortweek_calendar",
+     "domId": "shortweek-calendar"
+    },
+    "position": {
+     "x": 16,
+     "y": 72,
+     "width": 600,
+     "height": 420
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.display.calendar",
+    "version": 0,
+    "props": {
+     "config": {
+      "timezone": "UTC",
+      "locale": "en-US",
+      "weekStart": "monday",
+      "showMiniNav": false,
+      "showSearch": true,
+      "emptyMessage": "Nothing planned",
+      "showLegend": false
+     },
+     "data": {
+      "events": []
+     },
+     "state": {
+      "view": "list",
+      "filter": "pump"
+     }
+    },
+    "meta": {
+     "name": "shortweek_empty",
+     "domId": "shortweek-empty"
+    },
+    "position": {
+     "x": 16,
+     "y": 508,
+     "width": 600,
+     "height": 200
+    }
+   }
+  ]
+ }
+}

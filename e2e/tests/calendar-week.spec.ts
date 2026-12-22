@@ -150,3 +150,26 @@ test('work week: shows only the work days, pages by week and writes state.view (
     await expect(page.locator('.mustry-cal-tg-col')).toHaveCount(7);
     await expect(page.locator('#weektools-view')).toHaveText('week');
 });
+
+// --- review fixes: a short work week, an empty dataset, narrow toolbars ---------
+
+async function openShortWeek(page: Page) {
+    await page.clock.setFixedTime(NOW);
+    await openRoute(page, '/calendar-short-week', '#shortweek-calendar');
+    return page.locator('#shortweek-calendar');
+}
+
+test('work week: a four-day workDays list stays four days, and Friday is shaded whole (#271)', async ({ page }) => {
+    // workDays holds four names. A schema default with more entries would be merged
+    // in per index by Perspective and bring Friday back.
+    const cal = await openShortWeek(page);
+    const days = () => cal.locator('.mustry-cal-tg-col').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.day));
+    await expect.poll(days).toEqual(['2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18']);
+
+    await cal.getByRole('button', { name: 'Week', exact: true }).click();
+    await expect(cal.locator('.mustry-cal-tg-col')).toHaveCount(7);
+    const bands = (day: string) => cal.locator(`.mustry-cal-tg-col[data-day="${day}"] .mustry-cal-tg-off`)
+        .evaluateAll((els) => els.map((e) => [parseFloat((e as HTMLElement).style.top), parseFloat((e as HTMLElement).style.height)]));
+    await expect.poll(() => bands('2026-06-18')).toEqual([[0, 7 * HOUR_PX], [17 * HOUR_PX, 7 * HOUR_PX]]);
+    await expect.poll(() => bands('2026-06-19')).toEqual([[0, 24 * HOUR_PX]]);
+});

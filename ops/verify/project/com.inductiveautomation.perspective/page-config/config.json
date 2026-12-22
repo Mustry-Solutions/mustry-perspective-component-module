@@ -36,6 +36,10 @@
    "viewPath": "CalendarWeekTools",
    "viewParams": {}
   },
+  "/calendar-short-week": {
+   "viewPath": "CalendarShortWeek",
+   "viewParams": {}
+  },
   "/grid": {
    "viewPath": "GridDemo",
    "viewParams": {}
