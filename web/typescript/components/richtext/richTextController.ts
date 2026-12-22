@@ -184,20 +184,20 @@ export class RichTextController {
     }
 
     /** Insert plain text at the cursor (replacing a selection) with the marks
-     *  in effect there, and focus the editor after it. Not insertContent: that
-     *  parses a string as HTML, so a configured symbol such as '<b>' would
-     *  become markup instead of text. */
+     *  in effect there, then show the cursor. Not insertContent: that parses
+     *  a string as HTML, so a configured symbol such as '<b>' would become
+     *  markup instead of text. */
     insertText(text: string): void {
         if (!text) {
             return;
         }
         this.focus();
-        this.editor.chain().focus().command(({ tr, dispatch }) => {
+        this.editor.commands.command(({ tr, dispatch }) => {
             if (dispatch) {
-                tr.insertText(text);
+                tr.insertText(text).scrollIntoView();
             }
             return true;
-        }).run();
+        });
     }
 
     /** Focus the editor at its cursor NOW. TipTap's focus command waits for
