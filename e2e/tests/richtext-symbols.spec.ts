@@ -17,7 +17,16 @@ async function cursorAfterIsolate(page: Page): Promise<Locator> {
     const editor = page.locator(`${EDIT} .ProseMirror`);
     await editor.getByText('Isolate the pump').click();
     await page.keyboard.press('End');
+    await settled(page, 'Bulleted list');
     return editor;
+}
+
+/** ProseMirror reads a click's selection a moment later; until the toolbar
+ *  shows it, keys still act on the old one (the document's last task item,
+ *  where Shift+Tab would lift it out of its list). */
+async function settled(page: Page, pressed: string): Promise<void> {
+    await expect(page.locator(`${EDIT} .mustry-rte-btn[aria-label="${pressed}"]`)).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`${EDIT} .mustry-rte-btn[aria-label="Checklist"]`)).toHaveAttribute('aria-pressed', 'false');
 }
 
 /** Reach the Symbols button the way a keyboard user does: Shift+Tab back
@@ -86,6 +95,7 @@ test('richtext symbols: the whole flow works from the keyboard', async ({ page }
     const editor = page.locator(`${EDIT} .ProseMirror`);
     await editor.getByText('Sample procedure').click();
     await page.keyboard.press('End');
+    await settled(page, 'Paragraph');
     const paragraphs = await editor.locator('p').count();
 
     const btn = page.locator(`${EDIT} .mustry-rte-btn[aria-label="Symbols"]`);
@@ -125,6 +135,8 @@ test('richtext symbols: the whole flow works from the keyboard', async ({ page }
     await expect(popup(page)).toHaveCount(0);
     await page.keyboard.type('?');
     await expect(editor).toContainText('starting.°F!?');
+    // Shift+Tab only moved focus: both checklist items are still in their list.
+    await expect(editor.locator('li[data-checked]')).toHaveCount(2);
 });
 
 test('richtext symbols: Escape and an outside click close a pointer-opened menu', async ({ page }) => {
