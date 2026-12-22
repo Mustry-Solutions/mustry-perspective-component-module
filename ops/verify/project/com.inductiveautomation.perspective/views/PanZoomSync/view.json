@@ -21,23 +21,12 @@
     "meta": {
       "name": "root"
     },
-    "events": {
-      "system": {
-        "onStartup": {
-          "type": "script",
-          "scope": "G",
-          "config": {
-            "script": "\t# The sync group: one session property both views bind to. In a real\n\t# project define it in Session Properties; the verify project seeds it\n\t# here because its session props are not committed. Only when missing,\n\t# so another page joins the group where it is.\n\ttry:\n\t\tself.session.custom.pzSync.zoom\n\texcept Exception:\n\t\tself.session.custom.pzSync = {'zoom': 0, 'center': {'x': 0, 'y': 0}}\n"
-          }
-        }
-      }
-    },
     "children": [
       {
         "type": "ia.display.label",
         "version": 0,
         "props": {
-          "text": "Pan & Zoom sync group: both views bind state.zoom and state.center bidirectionally to session.custom.pzSync. Navigate either one; the other follows. The counters split each view's state changes by origin: 'writes' come from the component, 'in' from the binding. A passive follower must show 0 writes, and nothing may keep counting once both have settled.",
+          "text": "Pan & Zoom sync group: both views bind state.zoom and state.center bidirectionally to session.custom.pzSync (defined in the project's Session Properties). Navigate either one; the other follows. The counters split each view's state changes by origin: 'writes' come from the component, 'in' from the binding. A passive follower must show 0 writes, and nothing may keep counting once both have settled.",
           "style": {
             "fontSize": "12px"
           }
