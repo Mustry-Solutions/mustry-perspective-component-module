@@ -3,7 +3,7 @@
 // move / resize decisions (what onChange should carry). Kept perspective-client-
 // and DOM-free so it can be unit-tested under node jest; the component fires the
 // returned ChangeSpec and closes the editor.
-import { CalEvent, CalendarDef, RRule, calendarAllowsEdit, writableCalendars } from './calendarLogic';
+import { CalEvent, CalendarDef, RRule, calendarAllowsEdit, liveRowOf, writableCalendars } from './calendarLogic';
 import {
     emitWall, firstGapWall, instantToZonedIso, reanchorSeries, seriesShiftDays, SeriesWrite, seriesWrite, toEpochMs, wallInGap, writtenRangeProblem
 } from '../../shared/dateUtils';
@@ -111,14 +111,17 @@ function writtenWalls(ed: Editor, timezone: string, baseEventById: BaseEventLook
 }
 
 /** Whether the calendars let the editor write what it holds (always, without
- *  calendars): the event it was opened on must still be on an editable calendar
- *  (a binding can make it read-only while the editor is open), and a save must
+ *  calendars): the event it was opened on must still be on an editable calendar,
+ *  read from its row as bound now (a binding can make the calendar read-only, or
+ *  move the row to another calendar, while the editor is open), and a save must
  *  go to a writable calendar. `saving` false = a delete, which lands nowhere. */
-export function editorCalendarsAllow(ed: Editor, calendars: ReadonlyArray<CalendarDef>, saving: boolean): boolean {
+export function editorCalendarsAllow(
+    ed: Editor, calendars: ReadonlyArray<CalendarDef>, saving: boolean, baseEventById: BaseEventLookup = () => undefined
+): boolean {
     if (calendars.length === 0) {
         return true;
     }
-    if (ed.opened && !calendarAllowsEdit(calendars, ed.opened)) {
+    if (ed.opened && !calendarAllowsEdit(calendars, liveRowOf(ed.opened, baseEventById))) {
         return false;
     }
     return !saving || writableCalendars(calendars).some((c) => c.id === ed.calendarId);
@@ -139,7 +142,7 @@ export function editorProblem(
     calendars: ReadonlyArray<CalendarDef> = []
 ): 'parse' | 'range' | 'gap' | 'calendar' | null {
     const problem = timeProblem(ed, timezone, baseEventById);
-    return problem || (editorCalendarsAllow(ed, calendars, true) ? null : 'calendar');
+    return problem || (editorCalendarsAllow(ed, calendars, true, baseEventById) ? null : 'calendar');
 }
 
 function timeProblem(ed: Editor, timezone: string, baseEventById: BaseEventLookup): 'parse' | 'range' | 'gap' | null {

@@ -7,7 +7,7 @@ import {
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
     isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent,
     CalendarDef, calendarAllowsEdit, writableCalendars, canCreateEvents, defaultCalendarId, listedCalendars,
-    filterHiddenCalendars, withCalendarColor
+    filterHiddenCalendars, withCalendarColor, liveRowOf
 } from '../calendar/calendarLogic';
 import { resolveColor } from '../../shared/eventColor';
 import { expandEvents } from '../../shared/recurrence';
@@ -1117,6 +1117,17 @@ describe('calendars (data.calendars, #272)', () => {
         expect(calendarAllowsEdit(cals, ev('a', 'hol'))).toBe(false);       // read-only
         expect(calendarAllowsEdit(cals, ev('a', 'ghost'))).toBe(false);     // not listed
         expect(calendarAllowsEdit(cals, ev('a'))).toBe(false);              // no calendar
+    });
+
+    it('liveRowOf finds the row as bound now: the series row for an occurrence, else its own', () => {
+        const rows = [ev('a', 'hol'), ev('s', 'hol', { rrule: { freq: 'daily' } })];
+        const lookup = (id: string) => rows.find((r) => r.id === id);
+        expect(liveRowOf(ev('a', 'prod'), lookup).calendarId).toBe('hol');
+        const occ = expandEvents([ev('s', 'prod', { rrule: { freq: 'daily' } })],
+            new Date('2026-06-17T00:00:00Z'), new Date('2026-06-18T00:00:00Z'), 'UTC')[0];
+        expect(liveRowOf(occ, lookup).calendarId).toBe('hol');
+        const gone = ev('gone', 'prod');
+        expect(liveRowOf(gone, lookup)).toBe(gone);
     });
 
     it('offers only visible, editable calendars, and creating stops when there are none', () => {

@@ -403,6 +403,15 @@ export function calendarAllowsEdit(calendars: ReadonlyArray<CalendarDef>, ev: { 
     return !!cal && cal.editable;
 }
 
+/** The bound row whose calendar decides for a drawn event, as it is bound now: the
+ *  series row for an occurrence, else the event's own row; the event itself when no
+ *  row has its id. A gesture or an open editor holds the event as it was when it
+ *  began, and a data.events binding can move the row to another calendar since. */
+export function liveRowOf<T extends OccurrenceTag & { id: string }>(ev: T, lookup: (id: string) => T | undefined): T {
+    const occ = occurrenceOf(ev);
+    return lookup(occ ? occ.seriesId : ev.id) || ev;
+}
+
 /** The calendars a new or edited event may go to: listed as visible and editable. */
 export function writableCalendars(calendars: ReadonlyArray<CalendarDef>): CalendarDef[] {
     return calendars.filter((c) => c.visible && c.editable);

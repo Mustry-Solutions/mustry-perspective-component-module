@@ -41,6 +41,7 @@ import {
     filterHiddenCalendars,
     withCalendarColor,
     calendarAllowsEdit,
+    liveRowOf,
     calendarOf,
     canCreateEvents,
     defaultCalendarId,
@@ -130,12 +131,17 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             };
         },
         canEdit: (ev) => this.canEdit(ev),
-        flags: (ev) => ({
-            editable: !!ev && this.canEdit(ev),
-            selectable: this.selectable(),
-            useEditor: this.useEditor(),
-            useEditorForEdit: !!ev && this.useEditorForEdit(ev)
-        }),
+        // At release, ask about the event's row as bound now: a binding may have moved it
+        // to a read-only calendar since the press.
+        flags: (ev) => {
+            const live = ev && liveRowOf(ev, this.lookupBase);
+            return {
+                editable: !!live && this.canEdit(live),
+                selectable: this.selectable(),
+                useEditor: this.useEditor(),
+                useEditorForEdit: !!live && this.useEditorForEdit(live)
+            };
+        },
         scrollEl: () => this.scrollRef.current,
         monthEl: () => this.weeksRef.current,
         resolveColor: (ev) => styleResolveColor(this.props.props.categories, ev),
@@ -517,7 +523,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
 
     private editorDelete = (): void => {
         const ed = this.state.editor;
-        const spec = ed && editorCalendarsAllow(ed, this.props.props.calendars, false) ? editorDeleteSpec(ed, this.props.props.timezone, this.lookupBase) : null;
+        const spec = ed && editorCalendarsAllow(ed, this.props.props.calendars, false, this.lookupBase) ? editorDeleteSpec(ed, this.props.props.timezone, this.lookupBase) : null;
         if (!spec) {
             return;
         }

@@ -29,7 +29,7 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
     const dtType = ed.allDay ? 'date' : 'datetime-local';
     const isEdit = ed.id !== null;
     const problem = editorProblem(ed, timezone, baseEventById, calendars);   // non-null blocks Save
-    const canDelete = editorCalendarsAllow(ed, calendars, false);
+    const canDelete = editorCalendarsAllow(ed, calendars, false, baseEventById);
     const gapWall = problem === 'gap' ? editorGapWall(ed, timezone, baseEventById) : null;
     const selCat = (categories || []).find((c) => c.id === ed.category);
     const catColor = (selCat && selCat.color) || UNCATEGORIZED_COLOR;

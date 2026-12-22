@@ -775,4 +775,26 @@ describe('the editor when a calendar turns read-only while it is open (#272)', (
     it('a time problem is reported first', () => {
         expect(editorProblem(ed({ calendarId: 'gone', end: '2026-06-15T08:00' }), TZ, none, [cal('prod')])).toBe('range');
     });
+
+    it('reads the opened event\'s calendar from its row as bound now, not as it was opened', () => {
+        const cals = [cal('prod'), cal('hol', false)];
+        const e = editorForEvent(opened, none);
+        const moved = (id: string) => (id === 'e1' ? { ...opened, calendarId: 'hol' } : undefined);
+        expect(editorProblem(e, TZ, moved, cals)).toBe('calendar');
+        expect(editorCalendarsAllow(e, cals, false, moved)).toBe(false);
+        // A row that is gone leaves the event as it was opened.
+        expect(editorProblem(e, TZ, none, cals)).toBeNull();
+        expect(editorCalendarsAllow(e, cals, false, none)).toBe(true);
+    });
+
+    it('an occurrence follows its series row as bound now', () => {
+        const cals = [cal('prod'), cal('hol', false)];
+        const base: CalEvent = { ...opened, id: 's', rrule: { freq: 'daily' } };
+        const occ = expandEvents([base], new Date('2026-06-17T00:00:00Z'), new Date('2026-06-18T00:00:00Z'), TZ)[0];
+        const e = editorForEvent(occ, (id) => (id === 's' ? base : undefined));
+        const moved = (id: string) => (id === 's' ? { ...base, calendarId: 'hol' } : undefined);
+        expect(editorProblem(e, TZ, (id) => (id === 's' ? base : undefined), cals)).toBeNull();
+        expect(editorProblem(e, TZ, moved, cals)).toBe('calendar');
+        expect(editorCalendarsAllow(e, cals, false, moved)).toBe(false);
+    });
 });
