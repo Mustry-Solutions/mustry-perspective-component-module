@@ -180,6 +180,31 @@ test('calendars: the editor offers only writable calendars and saves the chosen 
     expect(await evColor(page, 'Pump PM')).toBe('#2e86c1');
 });
 
+test('calendars: the open editor blocks Save once a binding makes its calendar read-only (#272)', async ({ page }) => {
+    await openCalendars(page);
+    await chip(page, 'Run A').click();
+    const editor = page.locator('.mustry-cal-editor');
+    const select = editor.locator('select.mustry-cal-editor-calendar');
+    const save = editor.getByRole('button', { name: 'Save' });
+    await expect(select).toHaveValue('production');
+    await expect(save).toBeEnabled();
+
+    await writeProp(page, 'data.calendars', [
+        { id: 'production', name: 'Production', color: '#2e86c1', editable: false },
+        { id: 'maintenance', name: 'Maintenance', color: '#8e44ad' }
+    ]);
+    await expect(editor.locator('.mustry-cal-editor-problem')).toHaveText('This calendar is read-only');
+    await expect(save).toBeDisabled();
+    await expect(editor.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    // The select still shows where the event is, as an option that can't be picked.
+    await expect(select).toHaveValue('production');
+    await expect(select.locator('option:disabled')).toHaveText('Production');
+
+    await editor.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(log(page)).toHaveText('');
+});
+
 test('calendars: with every calendar read-only, creating is off (#272)', async ({ page }) => {
     await openCalendars(page);
     await expect(page.locator('.mustry-cal-tg-daycreate-plus')).not.toHaveCount(0);
