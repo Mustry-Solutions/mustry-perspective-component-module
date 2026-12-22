@@ -20,6 +20,17 @@ async function cursorAfterIsolate(page: Page): Promise<Locator> {
     return editor;
 }
 
+/** Reach the Symbols button the way a keyboard user does: Shift+Tab back
+ *  from the editor through the toolbar. (Playwright's locator.focus() is not
+ *  that: after it, keys typed back in the editor go nowhere, for every
+ *  toolbar button, Bold included.) */
+async function shiftTabTo(page: Page, btn: Locator): Promise<void> {
+    for (let i = 0; i < 8 && !(await btn.evaluate((el) => el === document.activeElement)); i++) {
+        await page.keyboard.press('Shift+Tab');
+    }
+    await expect(btn).toBeFocused();
+}
+
 /** The element painted at the centre of `loc`, as seen by a tap there. */
 async function hitsItself(loc: Locator): Promise<boolean> {
     return loc.evaluate((el) => {
@@ -71,11 +82,14 @@ test('richtext symbols: built-in groups are submenus of units', async ({ page })
 
 test('richtext symbols: the whole flow works from the keyboard', async ({ page }) => {
     await openRoute(page, '/rte', '.mustry-rte');
-    const editor = await cursorAfterIsolate(page);
+    // A plain paragraph: in a list item, Shift+Tab would lift the item.
+    const editor = page.locator(`${EDIT} .ProseMirror`);
+    await editor.getByText('Sample procedure').click();
+    await page.keyboard.press('End');
     const paragraphs = await editor.locator('p').count();
 
     const btn = page.locator(`${EDIT} .mustry-rte-btn[aria-label="Symbols"]`);
-    await btn.focus();
+    await shiftTabTo(page, btn);
     await page.keyboard.press('Enter');
     await expect(popup(page)).toBeVisible();
     // Focus moved into the menu, on the first group.
@@ -98,19 +112,19 @@ test('richtext symbols: the whole flow works from the keyboard', async ({ page }
     // Inserted at the cursor, menu closed, focus back in the editor, and the
     // Enter that picked did not also split the paragraph.
     await expect(popup(page)).toHaveCount(0);
-    await expect(editor).toContainText('Isolate the pump°F');
+    await expect(editor).toContainText('starting.°F');
     await expect(editor.locator('p')).toHaveCount(paragraphs);
     await page.keyboard.type('!');
-    await expect(editor).toContainText('Isolate the pump°F!');
+    await expect(editor).toContainText('starting.°F!');
 
     // Escape closes without inserting and returns to the editor at the cursor.
-    await btn.focus();
+    await shiftTabTo(page, btn);
     await page.keyboard.press('Enter');
     await expect(popup(page).getByRole('menuitem', { name: 'Degree' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(popup(page)).toHaveCount(0);
     await page.keyboard.type('?');
-    await expect(editor).toContainText('Isolate the pump°F!?');
+    await expect(editor).toContainText('starting.°F!?');
 });
 
 test('richtext symbols: Escape and an outside click close a pointer-opened menu', async ({ page }) => {
