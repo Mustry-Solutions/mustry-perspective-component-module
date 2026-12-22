@@ -63,7 +63,7 @@
         },
         "locked": {
           "type": "boolean",
-          "description": "View-only mode for wall displays: no user gesture moves the viewport (drag, pinch, wheel, double-click, the controls, minimap dragging), and the controls are hidden. Scripts and bindings still move it through state.zoom/center/target; clicks inside the embedded view, POI edge indicators, minimap POI dots and the 'Go to…' list keep working.",
+          "description": "View-only mode for wall displays: no user gesture moves the viewport (drag, pinch, wheel, double-click, the controls, minimap dragging), and the controls are hidden. Scripts and bindings still move it through state.zoom/center/target; clicks inside the embedded view, POI edge indicators, minimap POI dots and the 'Go to…' list keep working (hide the dots with minimap.show false, the list with showPoiList false).",
           "default": false
         },
         "showControls": { "type": "boolean", "description": "Show the zoom / reset / fit buttons.", "default": true },
