@@ -10,12 +10,13 @@ A month / week / day / list calendar bound to a list of events. Component id `mu
 - **Multi-day events**: multi-day **all-day** events render as continuous **spanning bars** (month grid + week/day all-day strip), lane-packed so they stack; multi-day **timed** events show a clamped segment on each day they cross (week/day grid).
 - **Editable** (`config.editable`): drag an event to move it, drag its bottom edge to resize (week/day); in **month view, drag a chip or spanning bar onto another day** to move it by whole days (time of day kept, drop target highlighted); **selectable** (`config.selectable`): drag empty time to create.
 - **Built-in editor** (`config.builtInEditor`): create via a popup form (with `selectable`), and **click an event to edit or delete it** (with `editable`).
-- **One change event**: `onChange` fires for *every* data mutation (create / edit / delete / move / resize) with `{ action, event }`, so a single script persists the change and triggers any downstream logic.
+- **One change event**: `onChange` fires for *every* data mutation (create / edit / delete / move / resize) with `{ action, event, previous }`, so a single script persists the change and triggers any downstream logic. `previous` is the event before the change (absent on create), for audit trails and conflict checks.
 - **Categories, icons & legend**: define `config.categories` (`{id, label, color, icon}`); an event's `category` supplies its colour and an optional **icon** (any Ignition icon path, e.g. `material/build`), shown on every event and in the bottom **legend**. **Note:** the icon id must exist in the gateway's icon library (browse them in the Designer's icon picker). The gateway bundles a *subset* of Material Icons (`water_drop`, `checklist`, `inventory`, `restart_alt` are among the missing), and a missing id renders no icon **and** logs a `React.cloneElement(...): null` console error from Perspective's icon pipeline. The legend is interactive: click an item to **filter** that category in/out (`state.hiddenCategories`, two-way: pre-set or bind it to open pre-filtered); hide the whole legend with `config.showLegend = false`.
 - **Event status**: an optional `event.status` (`tentative` / `cancelled` / `done`) restyles the event (striped/faded, struck-through); unset renders as a normal solid event.
+- **Location, link and free time**: `event.location` shows in the hover popover and the built-in editor. `event.url` (for example a Teams join link) adds a **Join** action there that opens the link in a new tab (`rel="noopener noreferrer"`); only `http` and `https` links are rendered, any other scheme (`javascript:`, `data:`, `file:`, a relative path) shows no link at all. The popover of an event with a link stays open while the pointer moves onto it. `event.busy = false` marks free time: the event is drawn faded and the popover says "Free"; unset means busy. The editor edits location and link and keeps `busy` as it was.
 - **Mini-month navigator**: the toolbar title opens a compact month picker to jump anywhere (`config.showMiniNav`).
 - **CSV export**: `config.showExport` adds a toolbar button that downloads the loaded events as a CSV (`calendar-events.csv`).
-- **iCalendar export**: `config.showExportIcs` adds a toolbar button that downloads the loaded events as `calendar-events.ics`, which opens in Outlook, Google Calendar and Apple Calendar. Recurring series stay series; an event's UID comes from its `id`, so importing an edited export updates events instead of duplicating them.
+- **iCalendar export**: `config.showExportIcs` adds a toolbar button that downloads the loaded events as `calendar-events.ics`, which opens in Outlook, Google Calendar and Apple Calendar. Recurring series stay series; an event's UID comes from its `id`, so importing an edited export updates events instead of duplicating them. `location` exports as `LOCATION`, an `http(s)` `url` as `URL`, and a free event (`busy: false`) or background band as `TRANSP:TRANSPARENT`; busy events carry no `TRANSP` line, which RFC 5545 reads as `OPAQUE`.
 - **Recurrence**: events can carry an `rrule` (daily / weekly-by-weekday / monthly / yearly), expanded per visible window. The built-in editor **creates and edits** recurring events: a Repeat control (frequency · every-N · weekly weekday picker · ends never/on-date/after-N), and when editing an occurrence an **apply-to** choice: *This event* (a per-occurrence exception via `rrule.exdate` + a standalone override) or *All events* (the whole series: new times apply to every occurrence, and a changed start date moves the series, with its exdates, by that many days). Dragging a single occurrence detaches it the same way. `onChange` carries `scope` (`series`/`occurrence`) + `seriesId`/`occurrenceDate` so your write-back can persist the right thing.
 - **Background overlays**: events with `display: "background"` render as translucent bands (e.g. downtime / availability) behind the time grid.
 - **Localisation & theming**: `weekStart`, `locale` (drives all date/weekday/month names **and** picks the built-in UI-text language: en, fr, de, es, nl, it, pt), and **`config.labels`** to override any individual UI string (toolbar views, Today, the editor, "+N more", "all-day"…) for translation or branding; CSS-variable theming that follows the Perspective theme. The bundled translations are pragmatic, not native-reviewed; override per key where wording matters.
@@ -42,7 +43,10 @@ ev = event.event
 row = {"id": ev.id, "title": ev.title, "start": ev.start, "end": ev.end,
        "allDay": ev.allDay, "category": ev.category, "color": ev.color,
        "status": getattr(ev, "status", ""), "display": getattr(ev, "display", ""),
+       "location": getattr(ev, "location", ""), "url": getattr(ev, "url", ""),
        "description": ev.description}
+if getattr(ev, "busy", None) is not None:
+    row["busy"] = ev.busy
 events, found = [], False
 for e in self.props.data.events:
     cur = dict(e)
@@ -75,6 +79,9 @@ self.props.data.events = events
 | `status` | optional `tentative` / `cancelled` / `done`; restyles the chip (striped/faded, struck-through) |
 | `description` | optional text shown in the hover popover |
 | `display` | `"background"` for a downtime/availability band |
+| `location` | optional place (a room, a line, an address), shown in the hover popover and the editor |
+| `url` | optional link, e.g. a Teams join link; shown as a **Join** action only for `http`/`https` |
+| `busy` | `false` = free time, drawn faded; unset or `true` = busy. A DB `0` or `'false'` also reads as free |
 | `rrule` | `{ freq: daily\|weekly\|monthly\|yearly, interval?, count?, until?, byweekday?[], wkst?, exdate?[] }` (byweekday: 0=Sun..6=Sat; wkst: the week's first day for `interval` > 1, 0=Sun..6=Sat, default 1 = Monday as in RFC 5545; exdate: `YYYY-MM-DD` occurrences to skip) |
 
 **`state`** (two-way) | `view` (the toolbar writes the user's choice back; setting it switches the view) · `followNow` (the Live toggle) · `hiddenCategories` (legend filter, pre-settable/bindable).
@@ -87,7 +94,18 @@ self.props.data.events = events
 
 In month view `onDateClick` is also reachable from the keyboard: the grid has one extra Tab stop, a day button that arrow keys move between days and Enter/Space activates. With the built-in editor (`builtInEditor` + `selectable`) the button opens it, shows a "+" when focused, and is named by `config.labels.newEventOn`. Without it the button fires `onDateClick`, shows only its focus ring, and is named by the full date alone, because only your script knows what the click does. In week and day view the day heads are that button: one Tab stop, Left/Right move it between days, and Enter/Space do what a plain click on that column's empty time does, opening the editor on a 09:00 to 10:00 slot or firing `onDateClick` with the date. Choosing a time range by drag stays pointer-only; the editor's time fields cover it.
 
-**Change** (the data should change): **`onChange`** (`{ action: create|edit|delete|move|resize, event }`): fires for every mutation; the single hook for persistence and triggering downstream logic. `event` always carries the final start/end, so write-back needs no second lookup.
+**Change** (the data should change): **`onChange`** (`{ action: create|edit|delete|move|resize, event, previous }`): fires for every mutation; the single hook for persistence and triggering downstream logic. `event` always carries the final start/end, so write-back needs no second lookup.
+
+`previous` is the event before the change, with the same fields as `event` and times in the same form, so a script can log what changed or check that its stored row still matches before it writes. Which event it describes follows `event`:
+
+| Change | `previous` |
+|---|---|
+| create | absent |
+| edit, move, resize or delete of a one-off event | that event as it was |
+| *This event* on a recurring occurrence (edit, delete, or dragging one occurrence) | the occurrence as it was shown, under the same override id `<seriesId>-x-<occurrenceDate>` as `event`, without a rule |
+| *All events* (edit or delete the series) | the series as bound, with its `rrule` |
+
+The component only passes on the fields it knows (those in the table above), so an extra column on your rows (a version number, say) is not in `previous`.
 
 > When the built-in editor is on (`builtInEditor` + `editable`), clicking an event opens the editor instead of firing `onEventClick`, and create/edit/delete all surface through `onChange`.
 

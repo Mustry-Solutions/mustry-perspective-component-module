@@ -153,10 +153,13 @@ def row_from(e):
            "allDay": e.allDay, "category": e.category,
            "description": e.description, "rrule": getattr(e, "rrule", None)}
     # the payload carries the styling fields too — keep them on write-back
-    for k in ("color", "status", "display"):
+    for k in ("color", "status", "display", "location", "url"):
         v = getattr(e, k, "")
         if v:
             row[k] = v
+    busy = getattr(e, "busy", None)   # False is a value here, not "unset"
+    if busy is not None:
+        row["busy"] = busy
     return row
 
 def upsert(row):

@@ -8,6 +8,17 @@ deliberate decision, never an accident.
 
 ## [Unreleased]
 
+### Added
+- Calendar: events take `location`, `url` and `busy`. The hover popover and the
+  built-in editor show the location and a Join action that opens the link in a
+  new tab; only `http` and `https` links are rendered. `busy: false` draws the
+  event faded. The `.ics` export writes `LOCATION`, `URL` and, for free events,
+  `TRANSP:TRANSPARENT`. New labels `location`, `link`, `join` and `free` (#270).
+- Calendar: `onChange` carries `previous`, the event before the change (absent
+  on create), so a write-back script can keep an audit trail or check its stored
+  row before writing. For a recurring series it is the series ("All events") or
+  the occurrence as shown ("This event") (#270).
+
 ### Changed
 - The component reference moved out of the README into one page per component
   under `docs/components/`, linked from a components table in the README. The
