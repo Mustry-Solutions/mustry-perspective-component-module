@@ -62,6 +62,7 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         showMiniNav: tree.readBoolean('config.showMiniNav', true),
         showExport: tree.readBoolean('config.showExport', false),
         showExportIcs: tree.readBoolean('config.showExportIcs', false),
+        showSearch: tree.readBoolean('config.showSearch', false),
         showLegend: tree.readBoolean('config.showLegend', true),
         categories: (tree.readArray('config.categories', []) || [])
             .map((c: any) => ({
@@ -92,6 +93,7 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         scrollToNow: tree.readBoolean('config.scrollToNow', false),
         refreshSeconds: tree.readNumber('config.refreshSeconds', 0),
         followNow: tree.readBoolean('state.followNow', false),
+        filter: tree.readString('state.filter', ''),
         hiddenCategories: (tree.readArray('state.hiddenCategories', []) || [])
             .map((id: any) => String(id ?? ''))
             .filter((id: string) => id),

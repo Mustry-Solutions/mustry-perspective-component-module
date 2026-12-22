@@ -13,6 +13,8 @@ interface ToolbarProps {
     miniOpen: boolean;
     showExport: boolean;
     showExportIcs: boolean;
+    showSearch: boolean;
+    search: string;       // the search box text (the draft while typing, else state.filter)
     emptyLabel: string;   // shown as a muted badge by the title when no events are configured ('' = hidden)
     emptyHint: string;    // tooltip on that badge — a nutshell of how to use / add events
     followNow: boolean;   // live follow mode armed (state.followNow, two-way)
@@ -21,6 +23,7 @@ interface ToolbarProps {
     onSetView: (v: CalView) => void;
     onExport: () => void;
     onExportIcs: () => void;
+    onSearch: (text: string) => void;
     onToggleFollow: () => void;
     onPrev: () => void;
     onToday: () => void;
@@ -29,8 +32,8 @@ interface ToolbarProps {
 
 export function Toolbar(props: ToolbarProps): React.ReactElement {
     const {
-        title, weekLabel, view, showMiniNav, miniOpen, showExport, showExportIcs, emptyLabel, emptyHint, followNow, labels,
-        onToggleMini, onSetView, onExport, onExportIcs, onToggleFollow, onPrev, onToday, onNext
+        title, weekLabel, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, search, emptyLabel, emptyHint, followNow, labels,
+        onToggleMini, onSetView, onExport, onExportIcs, onSearch, onToggleFollow, onPrev, onToday, onNext
     } = props;
     return (
         <div className="mustry-cal-toolbar">
@@ -66,6 +69,13 @@ export function Toolbar(props: ToolbarProps): React.ReactElement {
                 ))}
             </div>
             <div className="mustry-cal-nav">
+                {showSearch && (
+                    <input
+                        type="search" className="mustry-cal-search" value={search}
+                        placeholder={labels.search} aria-label={labels.search}
+                        onChange={(e) => onSearch(e.target.value)}
+                    />
+                )}
                 {showExport && (
                     <button type="button" className="mustry-cal-nav-btn mustry-cal-export-btn" onClick={onExport} title={labels.exportCsv} aria-label={labels.exportCsv}>
                         <IconRenderer path="material/get_app" color="var(--cal-accent)" />

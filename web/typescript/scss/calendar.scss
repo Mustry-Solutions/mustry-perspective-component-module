@@ -175,6 +175,32 @@
         line-height: 1;
     }
 
+    // Toolbar search box (config.showSearch, writes state.filter). Shrinks before
+    // the nav buttons do on a narrow calendar.
+    .mustry-cal-search {
+        flex: 0 1 160px;
+        min-width: 70px;
+        width: 160px;
+        height: 28px;
+        padding: 0 8px;
+        font: inherit;
+        font-size: 12px;
+        color: var(--cal-text);
+        background: var(--cal-bg);
+        border: 1px solid var(--cal-border);
+        border-radius: 6px;
+
+        &:focus {
+            outline: none;
+            border-color: var(--cal-accent);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--cal-accent) 25%, transparent);
+        }
+
+        &::placeholder {
+            color: var(--cal-muted);
+        }
+    }
+
     .mustry-cal-today {
         height: 28px;
         padding: 0 10px;

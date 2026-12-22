@@ -373,6 +373,24 @@ export function filterHiddenCategories(events: CalEvent[], hidden: ReadonlyArray
     return events.filter((ev) => !(ev.category && h.has(ev.category)));
 }
 
+// --- search filter (state.filter, two-way) ------------------------------------
+
+/** Apply the search filter: keep the events whose title, description or location
+ *  contains the query, ignoring case and surrounding spaces. A blank query keeps
+ *  everything. With `keepBackground`, background bands (display: 'background')
+ *  stay whatever they say: in the time grid they show no text, so a match or a
+ *  miss would be invisible, and they are context for the matches (a downtime
+ *  window). Where a band is a titled row (the list, the day popover), pass false
+ *  and it is matched like any event. */
+export function filterEventsByText(events: CalEvent[], query: string, keepBackground = true): CalEvent[] {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) {
+        return events;
+    }
+    return events.filter((ev) => (keepBackground && ev.display === 'background')
+        || [ev.title, ev.description, ev.location].some((f) => !!f && f.toLowerCase().indexOf(q) >= 0));
+}
+
 // --- epoch-ms window outputs --------------------------------------------------
 
 /** The visible ISO date window as UTC epoch-ms instants of the zone-local
