@@ -1,0 +1,290 @@
+{
+  "custom": {
+    "log": ""
+  },
+  "params": {},
+  "props": {
+    "defaultSize": {
+      "width": 940,
+      "height": 770
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {},
+    "meta": {
+      "name": "root"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "style": {
+            "fontSize": "13px"
+          },
+          "text": "Multiple calendars (#272): UTC, Monday start, week of 2026-06-15. Production (blue) and Maintenance (purple) are editable, Holidays (green) is read-only, Shifts is visible: false (its Night shift never draws). \"Archived\" names an unlisted calendar and \"No calendar\" has none: both view-only. The onChange script authorizes through the calendarAuth library before it writes. The e2e suite pins the clock to 2026-06-17."
+        },
+        "meta": {
+          "name": "help",
+          "domId": "calendars-help"
+        },
+        "position": {
+          "x": 16,
+          "y": 8,
+          "width": 900,
+          "height": 58
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "style": {
+            "fontSize": "13px",
+            "fontFamily": "monospace"
+          }
+        },
+        "meta": {
+          "name": "hidden",
+          "domId": "calendars-hidden"
+        },
+        "position": {
+          "x": 16,
+          "y": 72,
+          "width": 300,
+          "height": 32
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "../calendar.props.state.hiddenCalendars"
+              },
+              "transforms": [
+                {
+                  "type": "script",
+                  "code": "\treturn ','.join([str(v) for v in (value or [])])"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Script: hide Holidays"
+        },
+        "meta": {
+          "name": "hideHolidays",
+          "domId": "calendars-hide-holidays"
+        },
+        "position": {
+          "x": 716,
+          "y": 72,
+          "width": 200,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": {
+              "type": "script",
+              "scope": "G",
+              "config": {
+                "script": "\tself.getSibling('calendar').props.state.hiddenCalendars = ['holidays']"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "style": {
+            "fontSize": "13px",
+            "fontFamily": "monospace"
+          }
+        },
+        "meta": {
+          "name": "log",
+          "domId": "calendars-log"
+        },
+        "position": {
+          "x": 16,
+          "y": 108,
+          "width": 900,
+          "height": 40
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.log"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.calendar",
+        "version": 0,
+        "props": {
+          "config": {
+            "timezone": "UTC",
+            "locale": "en-US",
+            "weekStart": "monday",
+            "editable": true,
+            "selectable": true,
+            "builtInEditor": true,
+            "dayStartHour": 0,
+            "dayEndHour": 24,
+            "slotMinutes": 60,
+            "scrollToHour": 6,
+            "showMiniNav": false,
+            "categories": [
+              {
+                "id": "maint",
+                "label": "Maintenance work",
+                "color": "#c0392b"
+              }
+            ]
+          },
+          "data": {
+            "calendars": [
+              {
+                "id": "production",
+                "name": "Production",
+                "color": "#2e86c1",
+                "editable": true
+              },
+              {
+                "id": "maintenance",
+                "name": "Maintenance",
+                "color": "#8e44ad"
+              },
+              {
+                "id": "holidays",
+                "name": "Holidays",
+                "color": "#27ae60",
+                "editable": false
+              },
+              {
+                "id": "shifts",
+                "name": "Shifts",
+                "color": "#7f8c8d",
+                "visible": false
+              }
+            ],
+            "events": [
+              {
+                "id": "run-a",
+                "title": "Run A",
+                "start": "2026-06-15T09:00:00",
+                "end": "2026-06-15T11:00:00",
+                "calendarId": "production"
+              },
+              {
+                "id": "run-b",
+                "title": "Run B",
+                "start": "2026-06-16T09:00:00",
+                "end": "2026-06-16T10:00:00",
+                "calendarId": "production",
+                "color": "#e67e22"
+              },
+              {
+                "id": "pump-pm",
+                "title": "Pump PM",
+                "start": "2026-06-17T09:00:00",
+                "end": "2026-06-17T11:00:00",
+                "calendarId": "maintenance",
+                "category": "maint"
+              },
+              {
+                "id": "line-check",
+                "title": "Line check",
+                "start": "2026-06-15T07:00:00",
+                "end": "2026-06-15T07:30:00",
+                "calendarId": "maintenance",
+                "rrule": {
+                  "freq": "daily"
+                }
+              },
+              {
+                "id": "hol-prep",
+                "title": "Holiday prep",
+                "start": "2026-06-18T13:00:00",
+                "end": "2026-06-18T15:00:00",
+                "calendarId": "holidays"
+              },
+              {
+                "id": "plant-hol",
+                "title": "Plant holiday",
+                "start": "2026-06-19",
+                "allDay": true,
+                "calendarId": "holidays"
+              },
+              {
+                "id": "night",
+                "title": "Night shift",
+                "start": "2026-06-17T20:00:00",
+                "end": "2026-06-17T22:00:00",
+                "calendarId": "shifts"
+              },
+              {
+                "id": "ghost",
+                "title": "Archived",
+                "start": "2026-06-18T09:00:00",
+                "end": "2026-06-18T10:00:00",
+                "calendarId": "archive"
+              },
+              {
+                "id": "loose",
+                "title": "No calendar",
+                "start": "2026-06-19T09:00:00",
+                "end": "2026-06-19T10:00:00"
+              }
+            ]
+          },
+          "state": {
+            "view": "week",
+            "hiddenCalendars": []
+          }
+        },
+        "meta": {
+          "name": "calendar",
+          "domId": "calendars-calendar"
+        },
+        "position": {
+          "x": 16,
+          "y": 150,
+          "width": 900,
+          "height": 600
+        },
+        "events": {
+          "component": {
+            "onChange": {
+              "type": "script",
+              "scope": "G",
+              "config": {
+                "script": "\t# Reference write-back for calendars (#272): authorize on the gateway, then persist.\n\t# data.calendars[].editable only hides controls in the browser; a client can send\n\t# onChange for any event and any calendar. calendarAuth decides, against the STORED\n\t# row, never event.previous (it comes from the client too).\n\tev = event.event\n\taction = event.action\n\tscope = getattr(event, \"scope\", None)            # 'series' | 'occurrence' | None\n\tseriesId = getattr(event, \"seriesId\", None)\n\toccDate = getattr(event, \"occurrenceDate\", None)\n\t# The stored rows. In a project this is your table; here, this component's own data.\n\tevents = [dict(e) for e in self.props.data.events]\n\t\n\tdef idx_of(eid):\n\t\tfor i in range(len(events)):\n\t\t\tif events[i].get(\"id\") == eid:\n\t\t\t\treturn i\n\t\treturn -1\n\t\n\tdef log(verdict):\n\t\tline = \"%s %s %s cal=%s color=%s;\" % (verdict, action, ev.id, getattr(ev, \"calendarId\", \"\"), getattr(ev, \"color\", \"\"))\n\t\tself.view.custom.log = self.view.custom.log + line\n\t\n\t# 1. Which calendars the write touches, read from the stored rows.\n\tstoredId = seriesId if scope else ev.id      # an occurrence belongs to its series' row\n\tat = idx_of(storedId)\n\tif action == \"create\":\n\t\tif at >= 0:\n\t\t\tlog(\"refused(exists)\")\n\t\t\treturn\n\t\ttouched = [getattr(ev, \"calendarId\", \"\")]\n\telse:\n\t\tif at < 0:\n\t\t\tlog(\"refused(unknown)\")\n\t\t\treturn\n\t\ttouched = [events[at].get(\"calendarId\", \"\")]\n\t\tif action != \"delete\":\n\t\t\ttouched.append(getattr(ev, \"calendarId\", \"\"))\n\t# 2. Refuse before any write.\n\twhy = calendarAuth.refusal(self, touched)\n\tif why:\n\t\tlog(\"refused\")\n\t\treturn\n\t\n\t# 3. Persist (same shape as the CalendarDemo script).\n\tdef row_from(e):\n\t\trow = {\"id\": e.id, \"title\": getattr(e, \"title\", \"\"), \"start\": getattr(e, \"start\", \"\"),\n\t\t\t\"end\": getattr(e, \"end\", \"\"), \"allDay\": getattr(e, \"allDay\", False),\n\t\t\t\"category\": getattr(e, \"category\", \"\"), \"description\": getattr(e, \"description\", \"\"),\n\t\t\t\"calendarId\": getattr(e, \"calendarId\", \"\")}\n\t\tfor k in (\"color\", \"status\", \"display\"):\n\t\t\tval = getattr(e, k, \"\")\n\t\t\tif val:\n\t\t\t\trow[k] = val\n\t\trow[\"location\"] = getattr(e, \"location\", \"\")\n\t\trow[\"url\"] = getattr(e, \"url\", \"\")\n\t\trr = getattr(e, \"rrule\", None)\n\t\tif rr is not None:\n\t\t\trow[\"rrule\"] = rr\n\t\treturn row\n\t\n\tdef upsert(row):\n\t\ti = idx_of(row.get(\"id\"))\n\t\tif i >= 0:\n\t\t\tkept = dict(events[i])\n\t\t\tkept.update(row)\n\t\t\tevents[i] = kept\n\t\telse:\n\t\t\tevents.append(row)\n\t\n\tif scope == \"occurrence\":\n\t\tbase = dict(events[at])\n\t\trr = dict(base.get(\"rrule\") or {})\n\t\tex = list(rr.get(\"exdate\") or [])\n\t\tif occDate not in ex:\n\t\t\tex.append(occDate)\n\t\trr[\"exdate\"] = ex\n\t\tbase[\"rrule\"] = rr\n\t\tevents[at] = base\n\t\tif action != \"delete\":\n\t\t\tupsert(row_from(ev))\n\telif action == \"delete\":\n\t\tevents = [e for e in events if e.get(\"id\") != storedId]\n\telse:\n\t\tupsert(row_from(ev))\n\tself.props.data.events = events\n\tlog(\"ok\")\n"
+              }
+            },
+            "onEventClick": {
+              "type": "script",
+              "scope": "G",
+              "config": {
+                "script": "\tself.view.custom.log = self.view.custom.log + \"click %s cal=%s;\" % (event.id, getattr(event, \"calendarId\", \"\"))\n"
+              }
+            }
+          }
+        }
+      }
+    ]
+  }
+}
