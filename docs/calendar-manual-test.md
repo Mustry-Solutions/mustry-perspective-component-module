@@ -155,6 +155,7 @@ def idx_of(eid):
 def row_from(e):
     row = {"id": e.id, "title": e.title, "start": e.start, "end": e.end,
            "allDay": e.allDay, "category": e.category,
+           "calendarId": getattr(e, "calendarId", ""),
            "description": e.description, "rrule": getattr(e, "rrule", None)}
     # the payload carries the styling fields too — keep them on write-back
     for k in ("color", "status", "display", "location", "url"):

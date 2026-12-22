@@ -49,6 +49,7 @@ So if you drag on the calendar and "nothing happens", that's expected: the gestu
 ev = event.event
 row = {"id": ev.id, "title": ev.title, "start": ev.start, "end": ev.end,
        "allDay": ev.allDay, "category": ev.category, "color": ev.color,
+       "calendarId": getattr(ev, "calendarId", ""),
        "status": getattr(ev, "status", ""), "display": getattr(ev, "display", ""),
        "location": getattr(ev, "location", ""), "url": getattr(ev, "url", ""),
        "description": ev.description}
