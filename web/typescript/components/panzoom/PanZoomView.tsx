@@ -340,11 +340,10 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         this.writer.write(clamped, immediate ? 0 : 200);
     }
 
-    /** Write zoom and center as their own keys, like the bindings that sync
-     *  them: replacing the whole `state` object would also replace the bound
-     *  keys under a binding that may be pushing into them. The props update
-     *  per key, so the half-written state in between must not count as an
-     *  external change. */
+    /** Write zoom and center as their own keys, the way they are bound and the
+     *  way the other components write state; `target` is left alone. The props
+     *  update per key, so the half-written state in between must not count as
+     *  an external change. */
     private sendState(vpt: PzViewport): void {
         this.sending = true;
         try {
