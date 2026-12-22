@@ -97,7 +97,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
         window.addEventListener('mousedown', this.onOutside, true);
         window.addEventListener('keydown', this.onWindowKey, true);
         window.addEventListener('scroll', this.onScroll, true);
-        window.addEventListener('resize', this.closeListener, true);
+        window.addEventListener('resize', this.follow, true);
     };
 
     /** Measure the rendered popup and move it fully into the viewport. */
@@ -121,13 +121,11 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
         window.removeEventListener('mousedown', this.onOutside, true);
         window.removeEventListener('keydown', this.onWindowKey, true);
         window.removeEventListener('scroll', this.onScroll, true);
-        window.removeEventListener('resize', this.closeListener, true);
+        window.removeEventListener('resize', this.follow, true);
         if (this.state.open) {
             this.setState({ open: false });
         }
     }
-
-    private closeListener = (): void => this.close();
 
     private contains(t: EventTarget | null): boolean {
         return !!this.popEl && t instanceof Node && this.popEl.contains(t);
@@ -144,7 +142,24 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
      *  inside the popup is not that. */
     private onScroll = (e: Event): void => {
         if (!this.contains(e.target)) {
+            this.follow();
+        }
+    };
+
+    /** Keep the popup on its button through a scroll or a resize, and close it
+     *  only once the button has left the viewport. Closing on any scroll (as
+     *  RowMenu does) shut the menu as it opened: Perspective's view container
+     *  can still be finishing a smooth scroll from the tap that placed the
+     *  cursor, and a touch panel's soft keyboard resizes the window. */
+    private follow = (): void => {
+        if (!this.btnEl) {
+            return;
+        }
+        const a = this.btnEl.getBoundingClientRect();
+        if (a.bottom < 0 || a.top > window.innerHeight || a.right < 0 || a.left > window.innerWidth) {
             this.close();
+        } else {
+            this.place();
         }
     };
 
