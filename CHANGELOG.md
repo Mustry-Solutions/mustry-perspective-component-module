@@ -32,7 +32,10 @@ deliberate decision, never an accident.
   the view hides labels and small symbols with ordinary bindings. The param
   changes only when a threshold is crossed, not on every wheel tick, and is
   also in `output.zoomLevel`. Empty `zoomLevels` (the default) sends nothing.
-  `/panzoom-levels` in the verify project shows it (#315).
+  The first step goes out once the sizes are known, a touch pinch changes it
+  only 3% past a threshold, and emptying `zoomLevels` or renaming the param
+  sets the old param to null once. `/panzoom-levels` in the verify project
+  shows it (#315).
 
 ### Changed
 - The component reference moved out of the README into one page per component
