@@ -180,6 +180,31 @@ test('calendars: the editor offers only writable calendars and saves the chosen 
     expect(await evColor(page, 'Pump PM')).toBe('#2e86c1');
 });
 
+test('calendars: a client write to data.events never reaches the stored rows the script checks (#272)', async ({ page }) => {
+    await openCalendars(page);
+    const stored = page.locator('#calendars-stored');   // a gateway binding on data.events
+    await expect(stored).toHaveText('stored hol-prep holidays 2026-06-18T13:00:00');
+    // A crafted client puts the read-only row on a writable calendar, then moves it.
+    await page.locator('.mustry-calendar').first().evaluate((el: any) => {
+        const key = Object.keys(el).find((k) => k.startsWith('__reactInternalInstance') || k.startsWith('__reactFiber'))!;
+        let fiber = el[key];
+        while (fiber && !fiber.memoizedProps?.store) {
+            fiber = fiber.return;
+        }
+        const props = fiber.memoizedProps.store.props;
+        const rows = JSON.parse(JSON.stringify(props.read('data.events')));
+        props.write('data.events', rows.map((r: any) => (r.id === 'hol-prep' ? { ...r, calendarId: 'production' } : r)));
+    });
+    // Positive control: a PUBLIC prop written the same way lands on the gateway. The socket
+    // handles writes in order, so once this shows, the data.events write was handled too.
+    await writeProp(page, 'state.hiddenCalendars', ['shifts']);
+    await expect(hiddenLabel(page)).toHaveText('shifts');
+    await clearLog(page);
+    await fire(page, 'onChange', { action: 'move', event: { id: 'hol-prep', title: 'Holiday prep', start: '2026-06-18T09:00:00+00:00', end: '2026-06-18T11:00:00+00:00', calendarId: 'production' } });
+    await expect(log(page)).toHaveText(/^refused move hol-prep /);
+    await expect(stored).toHaveText('stored hol-prep holidays 2026-06-18T13:00:00');
+});
+
 test('calendars: the open editor blocks Save once a binding makes its calendar read-only (#272)', async ({ page }) => {
     await openCalendars(page);
     await chip(page, 'Run A').click();

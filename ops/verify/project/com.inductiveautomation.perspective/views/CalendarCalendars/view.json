@@ -74,6 +74,42 @@
         }
       },
       {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "style": {
+            "fontSize": "13px",
+            "fontFamily": "monospace"
+          }
+        },
+        "meta": {
+          "name": "stored",
+          "domId": "calendars-stored"
+        },
+        "position": {
+          "x": 330,
+          "y": 72,
+          "width": 370,
+          "height": 32
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "../calendar.props.data.events"
+              },
+              "transforms": [
+                {
+                  "type": "script",
+                  "code": "\tfor e in value or []:\n\t\trow = dict(e)\n\t\tif row.get('id') == 'hol-prep':\n\t\t\treturn 'stored hol-prep %s %s' % (row.get('calendarId'), row.get('start'))\n\treturn 'stored hol-prep missing'"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
         "type": "ia.input.button",
         "version": 0,
         "props": {
@@ -264,6 +300,11 @@
           "state": {
             "view": "week",
             "hiddenCalendars": []
+          }
+        },
+        "propConfig": {
+          "props.data.events": {
+            "access": "PROTECTED"
           }
         },
         "meta": {

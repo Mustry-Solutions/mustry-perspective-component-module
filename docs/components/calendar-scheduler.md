@@ -90,6 +90,8 @@ Every prop reaches the browser, and a client with a session on the page can send
 3. Check those calendars against permissions kept on the gateway (a dict in a project library, or your own table), for the session user's roles. A calendar without a rule is read-only for everyone, and so is an empty `calendarId`. Never read the permissions from the view's props.
 4. Refuse and return before the first write, and write only the rows you checked.
 
+The stored rows must not be client-writable, so never use view props or `view.custom` as the store: a client that can write a row can put it on a writable calendar before the check reads it. (The `/calendar-calendars` sample keeps its rows in `data.events` and makes that prop PROTECTED.)
+
 ```python
 # onChange, with the calendarAuth project library (ops/verify/project/ignition/script-python/calendarAuth)
 def find(eid):

@@ -14,7 +14,8 @@
 #     occurrence also writes an EXDATE on its series row). Anything else is refused, so a
 #     payload can't name one row for the check and write another.
 #   - Each row's calendar is read from your stored data (findRow), never from the payload:
-#     event and previous both come from the client.
+#     event and previous both come from the client. That store must not be client-writable:
+#     not view props (unless PROTECTED) and not view.custom.
 #   - Keep the permissions on the gateway (this dict or your own table), never in the
 #     view's props, which a client can rewrite.
 #
