@@ -89,12 +89,7 @@ export class RichTextController {
             // Focus left the editor (Tab, another window) with the `@` popup
             // open: close it, or it would hang over the page with nothing
             // typing into it. A press on the popup itself keeps the focus.
-            onBlur: () => {
-                const s = MENTION_SUGGESTION_KEY.getState(this.editor.state) as { active?: boolean } | undefined;
-                if (s && s.active) {
-                    exitSuggestion(this.editor.view, MENTION_SUGGESTION_KEY);
-                }
-            },
+            onBlur: () => this.closeMentionPopup(),
             onSelectionUpdate: () => opts.onSelectionChange(),
             onTransaction: ({ transaction }) => {
                 opts.onSelectionChange();
@@ -151,8 +146,22 @@ export class RichTextController {
             .run();
     }
 
+    /** Disabling closes the `@` popup first: left open, a pick from it would
+     *  still insert a chip into the disabled editor. (Chromium blurs a
+     *  focused editor that stops being editable, which also closes it; this
+     *  does not rely on that.) */
     setEditable(editable: boolean): void {
+        if (!editable) {
+            this.closeMentionPopup();
+        }
         this.editor.setEditable(editable);
+    }
+
+    private closeMentionPopup(): void {
+        const s = MENTION_SUGGESTION_KEY.getState(this.editor.state) as { active?: boolean } | undefined;
+        if (s && s.active) {
+            exitSuggestion(this.editor.view, MENTION_SUGGESTION_KEY);
+        }
     }
 
     isActive(name: string, attrs?: Record<string, unknown>): boolean {

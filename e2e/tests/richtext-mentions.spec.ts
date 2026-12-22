@@ -142,6 +142,22 @@ test('richtext mentions: focus leaving the editor closes the popup', async ({ pa
     await expect(popup(page)).toHaveCount(0);
 });
 
+test('richtext mentions: disabling the editor closes the popup, and nothing lands in it', async ({ page }) => {
+    await open(page);
+    // The button's script turns config.enabled off 2 s later, while the popup is open.
+    await page.getByRole('button', { name: 'Disable editor in 2 s' }).click();
+    await typeAtEnd(page, ' cc @m');
+    await expect(options(page)).toHaveCount(2);
+    await expect(editRoot(page)).toHaveClass(/is-disabled/, { timeout: 10_000 });
+    // Were it still open, a pick would put a chip into the disabled editor.
+    if (await popup(page).count()) {
+        await options(page).first().click();
+    }
+    await expect(popup(page)).toHaveCount(0);
+    await expect(chips(editor(page))).toHaveCount(3);
+    await expect(label(page, 'output.mentions=')).toHaveText('output.mentions=mvermeer,former,jpeeters');
+});
+
 test('richtext mentions: Save hands the mention list to the script, and it survives a reload', async ({ page }) => {
     await open(page);
     await typeAtEnd(page, ' cc @kir');

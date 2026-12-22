@@ -30,7 +30,8 @@
   ],
   "mentionOn": true,
   "lastSave": "",
-  "lastClick": ""
+  "lastClick": "",
+  "editEnabled": true
  },
  "params": {},
  "props": {
@@ -98,6 +99,14 @@
        "type": "property",
        "config": {
         "path": "view.custom.mentionOn"
+       }
+      }
+     },
+     "props.config.enabled": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.editEnabled"
        }
       }
      }
@@ -255,6 +264,33 @@
     }
    },
    {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Disable editor in 2 s"
+    },
+    "meta": {
+     "name": "disableLater"
+    },
+    "position": {
+     "x": 790,
+     "y": 176,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# Turns config.enabled off a moment later, so the @ popup can be open when it\n\t# happens (a click on this button would close the popup itself).\n\tview = self.view\n\tdef later():\n\t\timport time\n\t\ttime.sleep(2)\n\t\tview.custom.editEnabled = False\n\tsystem.util.invokeAsynchronous(later)"
+       }
+      }
+     }
+    }
+   },
+   {
     "type": "ia.display.label",
     "version": 0,
     "props": {
@@ -402,7 +438,7 @@
     },
     "position": {
      "x": 790,
-     "y": 140,
+     "y": 220,
      "width": 44,
      "height": 16
     }
@@ -458,7 +494,7 @@
     },
     "position": {
      "x": 836,
-     "y": 134,
+     "y": 214,
      "width": 104,
      "height": 28
     }
