@@ -96,6 +96,15 @@ describe('mentionKey: keys while the popup is open', () => {
         expect(mentionKey('ArrowDown', 0, 0)).toBeNull();
     });
 
+    it('leaves a key with a modifier alone: Shift+Tab moves focus, Shift+Enter breaks the line', () => {
+        expect(mentionKey('Tab', 0, 3, { shiftKey: true })).toBeNull();
+        expect(mentionKey('Enter', 0, 3, { shiftKey: true })).toBeNull();
+        expect(mentionKey('Enter', 0, 3, { ctrlKey: true })).toBeNull();
+        expect(mentionKey('Enter', 0, 3, { metaKey: true })).toBeNull();
+        expect(mentionKey('ArrowDown', 0, 3, { altKey: true })).toBeNull();
+        expect(mentionKey('Enter', 0, 3, {})).toEqual({ kind: 'pick' });
+    });
+
     it('leaves typing alone', () => {
         expect(mentionKey('a', 0, 3)).toBeNull();
         expect(mentionKey(' ', 0, 3)).toBeNull();

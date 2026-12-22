@@ -101,7 +101,7 @@ export class MentionMenu extends React.Component<MentionMenuProps, MentionMenuSt
 
     /** A key in the editor while the popup is open: true when it was used. */
     keyDown(e: KeyboardEvent): boolean {
-        const r = mentionKey(e.key, this.state.active, this.state.items.length);
+        const r = mentionKey(e.key, this.state.active, this.state.items.length, e);
         if (!r) {
             return false;
         }

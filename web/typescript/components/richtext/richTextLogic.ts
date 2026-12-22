@@ -360,15 +360,24 @@ export function mentionIdsOf(doc: PMNode): string[] {
 /** What a key does while the `@` popup is open. */
 export type MentionKeyResult = { kind: 'move'; index: number } | { kind: 'pick' } | null;
 
+/** The modifier state of a key event (a KeyboardEvent fits). */
+export interface KeyModifiers {
+    shiftKey?: boolean;
+    altKey?: boolean;
+    ctrlKey?: boolean;
+    metaKey?: boolean;
+}
+
 /**
  * A key pressed in the editor while the `@` popup lists `count` suggestions,
  * `active` highlighted. Up and Down wrap; Enter and Tab pick the highlighted
- * one. With nothing listed, every key keeps its usual meaning, so Enter
- * still starts a new paragraph after '@nobody'. Escape is the suggestion
- * plugin's own: it closes the popup.
+ * one. With nothing listed, or with a modifier held, every key keeps its
+ * usual meaning: Enter still starts a new paragraph after '@nobody',
+ * Shift+Tab moves focus back and Shift+Enter breaks the line. Escape is the
+ * suggestion plugin's own: it closes the popup.
  */
-export function mentionKey(key: string, active: number, count: number): MentionKeyResult {
-    if (count <= 0) {
+export function mentionKey(key: string, active: number, count: number, mods: KeyModifiers = {}): MentionKeyResult {
+    if (count <= 0 || mods.shiftKey || mods.altKey || mods.ctrlKey || mods.metaKey) {
         return null;
     }
     switch (key) {
