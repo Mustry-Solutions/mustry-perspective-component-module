@@ -116,8 +116,8 @@ export function matchPalette(raw: string | null | undefined, palette: PaletteEnt
 }
 
 /**
- * config.palette.color or .highlight as bound: entries `{value, name}` (a
- * plain string is read as the value). Values outside safeCssColor are
+ * config.palette.color or .highlight as bound: entries `{value, name}`;
+ * anything else is skipped. Values outside safeCssColor are
  * dropped, a repeated value keeps its first entry, and a missing name falls
  * back to the built-in name of the same value, else the value. An empty
  * result means the built-in palette, with its names in the locale.
@@ -126,7 +126,7 @@ export function resolvePalette(kind: PaletteKind, raw: unknown[] | null | undefi
     const builtIn = BUILT_IN_PALETTES[kind].map((b) => ({ value: b.value, name: names[b.id] }));
     const out: PaletteEntry[] = [];
     (raw || []).forEach((e) => {
-        const o = (typeof e === 'string' ? { value: e } : (e && typeof e === 'object' ? e : {})) as { value?: unknown; name?: unknown };
+        const o = (e && typeof e === 'object' ? e : {}) as { value?: unknown; name?: unknown };
         const value = safeCssColor(o.value);
         if (!value || matchPalette(value, out)) {
             return;

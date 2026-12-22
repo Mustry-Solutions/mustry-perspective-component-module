@@ -142,7 +142,7 @@ describe('resolvePalette: config.palette as bound', () => {
         expect(resolvePalette('color', [
             { value: '#c00000', name: 'Alarm' },
             { value: green },
-            blue,
+            { value: blue },
             { value: '#123456' }
         ], EN)).toEqual([
             { value: '#c00000', name: 'Alarm' },
@@ -152,10 +152,10 @@ describe('resolvePalette: config.palette as bound', () => {
         ]);
     });
 
-    it('drops unsafe and repeated values; nothing left means the built-in palette', () => {
+    it('drops unsafe and repeated values and non-objects; nothing left means the built-in palette', () => {
         expect(resolvePalette('color', [{ value: 'red' }, { value: 'RED', name: 'twice' }, { value: 'red;x:y' }], EN))
             .toEqual([{ value: 'red', name: 'red' }]);
-        expect(resolvePalette('color', [{ value: 'url(x)' }, { name: 'no value' }, null, 7], EN))
+        expect(resolvePalette('color', [{ value: 'url(x)' }, { name: 'no value' }, null, 7, '#c00000'], EN))
             .toEqual(PALETTES.color);
     });
 });
