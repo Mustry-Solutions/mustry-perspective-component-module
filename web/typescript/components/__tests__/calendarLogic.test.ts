@@ -3,7 +3,7 @@ import {
     weekDays, timeMinutes, isTimed, layoutDayEvents,
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
-    toggleHiddenCategory, filterHiddenCategories,
+    toggleHiddenId, filterHiddenCategories,
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
     isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent,
     CalendarDef, calendarAllowsEdit, writableCalendars, canCreateEvents, defaultCalendarId, listedCalendars,
@@ -625,22 +625,22 @@ describe('legend category filter (state.hiddenCategories, two-way)', () => {
     });
 
     it('the legend toggle round-trips through the prop array', () => {
-        const once = toggleHiddenCategory([], 'ops');
+        const once = toggleHiddenId([], 'ops');
         expect(once).toEqual(['ops']);
         expect(filterHiddenCategories(evs, once).map((e) => e.id)).toEqual(['2', '3']);
         // Toggling the same id again writes the category back visible.
-        const twice = toggleHiddenCategory(once, 'ops');
+        const twice = toggleHiddenId(once, 'ops');
         expect(twice).toEqual([]);
         expect(filterHiddenCategories(evs, twice).map((e) => e.id)).toEqual(['1', '2', '3']);
         // Other hidden ids survive a toggle (the array is the source of truth).
-        expect(toggleHiddenCategory(['maint'], 'ops')).toEqual(['maint', 'ops']);
-        expect(toggleHiddenCategory(['maint', 'ops'], 'maint')).toEqual(['ops']);
+        expect(toggleHiddenId(['maint'], 'ops')).toEqual(['maint', 'ops']);
+        expect(toggleHiddenId(['maint', 'ops'], 'maint')).toEqual(['ops']);
     });
 
     it('toggle does not mutate the input array (a fresh write every time)', () => {
         const hidden = ['ops'];
-        toggleHiddenCategory(hidden, 'maint');
-        toggleHiddenCategory(hidden, 'ops');
+        toggleHiddenId(hidden, 'maint');
+        toggleHiddenId(hidden, 'ops');
         expect(hidden).toEqual(['ops']);
     });
 });

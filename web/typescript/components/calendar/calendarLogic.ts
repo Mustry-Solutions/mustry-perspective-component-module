@@ -358,10 +358,10 @@ export function cursorAfterZoneChange(cursor: Date, todayOldZone: Date, todayNew
 
 // --- legend category filter (state.hiddenCategories, two-way) ------------------
 
-/** The next hidden-category array after a legend click. The `state.hiddenCategories`
- *  prop is the source of truth: the component writes this result back and the
- *  re-render applies the filter (no internal copy). */
-export function toggleHiddenCategory(hidden: ReadonlyArray<string>, id: string): string[] {
+/** The next hidden-id array after a legend click, for `state.hiddenCategories`
+ *  and `state.hiddenCalendars`. The prop is the source of truth: the component
+ *  writes this result back and the re-render applies the filter (no internal copy). */
+export function toggleHiddenId(hidden: ReadonlyArray<string>, id: string): string[] {
     return hidden.indexOf(id) >= 0 ? hidden.filter((c) => c !== id) : [...hidden, id];
 }
 

@@ -36,7 +36,7 @@ import {
     cursorAfterZoneChange,
     followCursorStale,
     followScrollStale,
-    toggleHiddenCategory,
+    toggleHiddenId,
     filterHiddenCategories,
     filterHiddenCalendars,
     withCalendarColor,
@@ -835,14 +835,14 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
      *  the re-render applies the filter (pre-set / bound ids hide from first render). */
     private toggleCategory(id: string): void {
         this.props.store.props.write('state.hiddenCategories',
-            toggleHiddenCategory(this.props.props.hiddenCategories || [], id));
+            toggleHiddenId(this.props.props.hiddenCategories || [], id));
     }
 
     /** Toggle a calendar's visibility (calendar list click): writes the next
      *  `state.hiddenCalendars` back, the same two-way contract as the categories. */
     private toggleCalendar(id: string): void {
         this.props.store.props.write('state.hiddenCalendars',
-            toggleHiddenCategory(this.props.props.hiddenCalendars || [], id));
+            toggleHiddenId(this.props.props.hiddenCalendars || [], id));
     }
 
     private onEventClick = (ev: CalEvent, e: React.MouseEvent): void => {
