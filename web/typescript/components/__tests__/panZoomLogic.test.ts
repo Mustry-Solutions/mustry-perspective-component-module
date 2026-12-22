@@ -1,6 +1,6 @@
 import {
-    PZ_BOX_MIN_PX, PZ_EMPTY_HISTORY, PZ_HISTORY_MAX, PzHistory, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
-    canStep, edgeIndicator, fitZoom, flyStep, gestureAllowed, glideFrame, historyPush, historyStep, homeViewport, minimapAnchor,
+    PZ_BOX_MIN_PX, PZ_HISTORY_MAX, PzHistory, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
+    canStep, edgeIndicator, emptyHistory, fitZoom, flyStep, gestureAllowed, glideFrame, historyFor, historyPush, historyRecord, historyStep, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
     rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
@@ -448,11 +448,12 @@ describe('boxZoomViewport', () => {
 });
 
 describe('viewport history', () => {
+    const EMPTY = emptyHistory('Plant');
     const at = (x: number, zoom = 1): PzViewport => ({ zoom, center: { x, y: 600 } });
     const xs = (list: PzViewport[]): number[] => list.map((v) => v.center.x);
     /** Jump through `stops` starting at the first one; returns the history. */
     const visit = (...stops: number[]): PzHistory => stops.slice(1).reduce(
-        (h, x, i) => historyPush(h, at(stops[i]), at(x)), PZ_EMPTY_HISTORY);
+        (h, x, i) => historyPush(h, at(stops[i]), at(x)), EMPTY);
 
     it('a jump records the position it leaves', () => {
         const h = visit(100, 500, 900);
@@ -508,16 +509,61 @@ describe('viewport history', () => {
     });
 
     it('nothing to go to: null, and the buttons are disabled', () => {
-        expect(historyStep(PZ_EMPTY_HISTORY, at(0), -1)).toBeNull();
+        expect(historyStep(EMPTY, at(0), -1)).toBeNull();
         expect(historyStep(visit(100, 500), at(500), 1)).toBeNull();
         expect(canStep(visit(100, 500), at(500), -1)).toBe(true);
         expect(canStep(visit(100, 500), at(500), 1)).toBe(false);
         expect(canStep(visit(100, 500), at(100), -1)).toBe(false);   // panned back onto the only entry
     });
 
+    it('a stored entry that clamps onto where the user is (after a resize) is skipped', () => {
+        // the pan bounds now pull x 500 onto 600, where the user already is
+        const clamp = (v: PzViewport): PzViewport => (v.center.x === 500 ? { ...v, center: { ...v.center, x: 600 } } : v);
+        const h = visit(100, 500, 900);
+        expect(historyStep(h, at(600), -1, clamp)!.dest.center.x).toBe(100);
+        expect(canStep(visit(500, 900), at(600), -1, clamp)).toBe(false);
+        expect(canStep(visit(500, 900), at(600), -1)).toBe(true);   // without the clamp it would not move on screen
+    });
+
     it('zoom counts: same center at another zoom is another position', () => {
-        const h = historyPush(PZ_EMPTY_HISTORY, at(100, 1), at(100, 2));
+        const h = historyPush(EMPTY, at(100, 1), at(100, 2));
         expect(h.back).toHaveLength(1);
         expect(historyStep(h, at(100, 2), -1)!.dest.zoom).toBe(1);
+    });
+});
+
+describe('historyRecord / historyFor', () => {
+    const at = (x: number): PzViewport => ({ zoom: 1, center: { x, y: 600 } });
+    const open = { locked: false, wheelZoom: true, doubleClickZoom: true, boxZoom: true };
+    const one = historyPush(emptyHistory('Plant'), at(100), at(500));
+
+    it('records a jump in the view that is shown', () => {
+        expect(historyRecord(one, 'Plant', at(500), 'Plant', at(900), open).back.map((v) => v.center.x)).toEqual([100, 500]);
+    });
+
+    it('records nothing while locked: a script tour must not fill the operator history', () => {
+        const h = historyRecord(one, 'Plant', at(500), 'Plant', at(900), { ...open, locked: true });
+        expect(h.back.map((v) => v.center.x)).toEqual([100]);
+        expect(historyRecord(emptyHistory('Plant'), 'Plant', at(0), 'Plant', at(900), { ...open, locked: true }).back).toEqual([]);
+    });
+
+    it('another view\'s history reads as empty', () => {
+        expect(historyFor(one, 'Plant')).toBe(one);
+        expect(historyFor(one, 'Warehouse')).toEqual(emptyHistory('Warehouse'));
+    });
+
+    it('a jump in a new view starts its history afresh', () => {
+        const h = historyRecord(one, 'Warehouse', at(300), 'Warehouse', at(700), open);
+        expect(h.path).toBe('Warehouse');
+        expect(h.back.map((v) => v.center.x)).toEqual([300]);
+    });
+
+    it('viewPath and target in one write: the old view\'s position is not recorded in the new view', () => {
+        const h = historyRecord(one, 'Warehouse', at(500), 'Plant', at(700), open);
+        expect(h).toEqual(emptyHistory('Warehouse'));
+    });
+
+    it('steps keep the path', () => {
+        expect(historyStep(one, at(500), -1)!.history.path).toBe('Plant');
     });
 });

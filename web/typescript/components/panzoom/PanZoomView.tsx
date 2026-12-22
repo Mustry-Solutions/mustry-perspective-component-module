@@ -11,9 +11,9 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
-    PZ_EMPTY_HISTORY, PzHistory, PzPoi, PzPoint, PzRect, PzViewport, canStep, clampCenter, clampZoom,
-    contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
-    flyStep, gestureAllowed, glideFrame, historyPush, historyStep, homeViewport, minimapAnchor, minimapGrabOffset,
+    PzHistory, PzPoi, PzPoint, PzRect, PzViewport, canStep, clampCenter, clampZoom,
+    contentFullyVisible, contentToViewportPt, edgeIndicator, emptyHistory, fitZoom,
+    flyStep, gestureAllowed, glideFrame, historyFor, historyRecord, historyStep, homeViewport, minimapAnchor, minimapGrabOffset,
     minimapLayout, minimapMaxBox, minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
@@ -92,7 +92,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     constructor(props: ComponentProps<PanZoomProps>) {
         super(props);
         this.state = { viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0, box: null,
-            history: PZ_EMPTY_HISTORY };
+            history: emptyHistory(props.props.viewPath) };
     }
 
     componentDidMount(): void {
@@ -118,9 +118,6 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         if (m.show !== pm.show || m.preview !== pm.preview) {
             this.syncSnapshot();
         }
-        if (p.viewPath !== prevProps.props.viewPath && this.state.history !== PZ_EMPTY_HISTORY) {
-            this.setState({ history: PZ_EMPTY_HISTORY });   // its positions belong to the old view
-        }
         const d = this.state.draft;
         if (d && !this.flyRaf && Math.abs(p.zoom - d.zoom) < 1e-6
             && Math.abs(p.center.x - d.center.x) < 0.5
@@ -144,7 +141,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         if (p.target && p.target !== q.target && !this.pendingTarget) {
             const poi = p.pois.find((x) => x.name === p.target);
             if (poi) {
-                this.jump(this.poiViewport(poi), true);
+                // the position left was shown in the previous view when the same
+                // write also replaced config.viewPath
+                this.jump(this.poiViewport(poi), true, q.viewPath);
             } else {
                 this.props.store.props.write('state.target', '');
             }
@@ -387,11 +386,16 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     }
 
     /** A viewport clamped to the zoom limits and the pan bounds. */
-    private clampVp(v: PzViewport): PzViewport {
+    private clampVp = (v: PzViewport): PzViewport => {
         const p = this.props.props;
         const c = this.cs();
         const zoom = clampZoom(v.zoom, p.minZoom, p.maxZoom);
         return { zoom, center: clampCenter(v.center, zoom, c.w, c.h, this.state.viewportW, this.state.viewportH) };
+    };
+
+    /** The back/forward history of the view shown now (empty after a viewPath change). */
+    private history(): PzHistory {
+        return historyFor(this.state.history, this.props.props.viewPath);
     }
 
     /** The position a jump leaves: mid-flight that is where the flight lands
@@ -406,10 +410,11 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
      *  directly: travelling through the history must not add to it. Plain
      *  pans, wheel ticks, pinches, the +/- buttons and state.zoom/center
      *  writes don't come here. */
-    private jump(dest: PzViewport, fly: boolean): void {
+    private jump(dest: PzViewport, fly: boolean, leavingPath: string = this.props.props.viewPath): void {
+        const p = this.props.props;
         const to = this.clampVp(dest);
         const leaving = this.here();
-        this.setState((s) => ({ history: historyPush(s.history, leaving, to) }));
+        this.setState((s) => ({ history: historyRecord(s.history, p.viewPath, leaving, leavingPath, to, p) }));
         if (fly) {
             this.flyTo(to);
         } else {
@@ -422,7 +427,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         if (!gestureAllowed('history', this.props.props)) {
             return;
         }
-        const r = historyStep(this.state.history, this.here(), dir);
+        const r = historyStep(this.history(), this.here(), dir, this.clampVp);
         if (r) {
             this.setState({ history: r.history });
             this.flyTo(r.dest);
@@ -430,8 +435,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     }
 
     /** Fly to a destination the component picked itself (a POI, a box zoom, a
-     *  history step): write it (own write — no echo re-fly), clear the target
-     *  in the same write, and play the flight locally. */
+     *  history step): write it (our own write, so its echo doesn't fly again),
+     *  clear the target in the same write, and play the flight locally. */
     private flyTo(dest: PzViewport): void {
         const cur = this.vp();
         const target = this.clampVp(dest);
@@ -653,11 +658,11 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" /></svg>
                 </button>
                 <button type="button" className="mustry-pz-back" title={L.back} aria-label={L.back}
-                        disabled={!canStep(this.state.history, here, -1)} onClick={() => this.step(-1)}>
+                        disabled={!canStep(this.history(), here, -1, this.clampVp)} onClick={() => this.step(-1)}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z" /></svg>
                 </button>
                 <button type="button" className="mustry-pz-forward" title={L.forward} aria-label={L.forward}
-                        disabled={!canStep(this.state.history, here, 1)} onClick={() => this.step(1)}>
+                        disabled={!canStep(this.history(), here, 1, this.clampVp)} onClick={() => this.step(1)}>
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h12.2l-5.6-5.6L12 4l8 8-8 8-1.4-1.4 5.6-5.6H4z" /></svg>
                 </button>
             </div>

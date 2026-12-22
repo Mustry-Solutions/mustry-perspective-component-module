@@ -432,15 +432,26 @@ export function gestureAllowed(gesture: PzGesture, flags: PzGestureFlags): boole
 /** Back/forward viewport history, like a browser's: `back` holds the positions
  *  left by discrete moves (oldest first), `forward` the ones gone back from
  *  (the next one last). Only discrete moves are recorded, never pans, wheel
- *  ticks or pinches, so Back undoes a jump rather than the last nudge. */
+ *  ticks or pinches, so Back undoes a jump rather than the last nudge. `path`
+ *  is the config.viewPath the positions belong to: another view's history
+ *  reads as empty (historyFor). */
 export interface PzHistory {
+    path: string;
     back: PzViewport[];
     forward: PzViewport[];
 }
 
 export const PZ_HISTORY_MAX = 50;
 
-export const PZ_EMPTY_HISTORY: PzHistory = { back: [], forward: [] };
+export function emptyHistory(path: string): PzHistory {
+    return { path, back: [], forward: [] };
+}
+
+/** The history of the view at `path`: `h` itself, or empty when `h` belongs to
+ *  a view that was replaced. */
+export function historyFor(h: PzHistory, path: string): PzHistory {
+    return h.path === path ? h : emptyHistory(path);
+}
 
 /** Two viewports a user can't tell apart: the state write rounds the center to
  *  whole content px and the zoom to 4 decimals, so a position read back from
@@ -462,27 +473,48 @@ export function historyPush(h: PzHistory, leaving: PzViewport, dest: PzViewport,
     }
     const top = h.back[h.back.length - 1];
     const back = top && sameViewport(top, leaving) ? h.back : [...h.back, leaving];
-    return { back: back.slice(Math.max(0, back.length - max)), forward: [] };
+    return { path: h.path, back: back.slice(Math.max(0, back.length - max)), forward: [] };
+}
+
+/** The history after a discrete move in the view at `path`. Nothing is
+ *  recorded while the history is off (config.locked: the history is for an
+ *  operator, and a locked view has none, only scripts, whose tour would fill
+ *  it), or when the position left was shown in another view (a script that
+ *  writes config.viewPath and state.target together). */
+export function historyRecord(h: PzHistory, path: string, leaving: PzViewport, leavingPath: string,
+                              dest: PzViewport, flags: PzGestureFlags): PzHistory {
+    const cur = historyFor(h, path);
+    if (!gestureAllowed('history', flags) || leavingPath !== path) {
+        return cur;
+    }
+    return historyPush(cur, leaving, dest);
 }
 
 /** One step back (`dir` -1) or forward (+1) from `here`: the destination and
- *  the history after it, or null when there is nowhere to go. Entries equal to
- *  `here` are skipped (the user panned back onto one), so a step always moves.
- *  `here` goes onto the other stack, so the opposite step returns to it. */
-export function historyStep(h: PzHistory, here: PzViewport, dir: -1 | 1): { dest: PzViewport; history: PzHistory } | null {
+ *  the history after it, or null when there is nowhere to go. Entries that
+ *  land on `here` once clamped (the user panned back onto one, or a resize
+ *  moved the pan bounds) are skipped, so a step always moves. `here` goes
+ *  onto the other stack, so the opposite step returns to it. */
+export function historyStep(h: PzHistory, here: PzViewport, dir: -1 | 1,
+                            clamp: (v: PzViewport) => PzViewport = (v) => v):
+    { dest: PzViewport; history: PzHistory } | null {
     const from = (dir < 0 ? h.back : h.forward).slice();
     let dest = from.pop();
-    while (dest && sameViewport(dest, here)) {
+    while (dest && sameViewport(clamp(dest), here)) {
         dest = from.pop();
     }
     if (!dest) {
         return null;
     }
     const to = [...(dir < 0 ? h.forward : h.back), here];
-    return { dest, history: dir < 0 ? { back: from, forward: to } : { back: to, forward: from } };
+    return {
+        dest,
+        history: dir < 0 ? { path: h.path, back: from, forward: to } : { path: h.path, back: to, forward: from }
+    };
 }
 
 /** Whether a step in `dir` would move (drives the buttons' disabled state). */
-export function canStep(h: PzHistory, here: PzViewport, dir: -1 | 1): boolean {
-    return historyStep(h, here, dir) !== null;
+export function canStep(h: PzHistory, here: PzViewport, dir: -1 | 1,
+                        clamp?: (v: PzViewport) => PzViewport): boolean {
+    return historyStep(h, here, dir, clamp) !== null;
 }
