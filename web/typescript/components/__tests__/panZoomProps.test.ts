@@ -1,5 +1,5 @@
 import { mapPanZoomProps } from '../panzoom/panZoomProps';
-import { stubReader } from './_stubReader';
+import { propertyTreeReader, stubReader } from './_stubReader';
 
 describe('mapPanZoomProps: config.minimap', () => {
     it('defaults: shown, preview on, bottom-right, 160×110', () => {
@@ -50,5 +50,40 @@ describe('mapPanZoomProps: config.zoom', () => {
     });
     it('the current zoom stays state.zoom', () => {
         expect(mapPanZoomProps(stubReader({ config: { zoom: { min: 0.5 } }, state: { zoom: 2 } })).zoom).toBe(2);
+    });
+});
+
+describe('mapPanZoomProps: a section a binding left null', () => {
+    // A two-way binding whose source is missing or bad quality writes null into
+    // the prop it is bound to. PropertyTree throws on any path that runs
+    // through that null, so the mapper must not read below it.
+    const map = (data: any) => mapPanZoomProps(propertyTreeReader(data));
+
+    it('state.center null: center falls back to 0, the zoom is kept', () => {
+        const p = map({ state: { zoom: 1.5, center: null, target: '' } });
+        expect([p.zoom, p.center]).toEqual([1.5, { x: 0, y: 0 }]);
+    });
+
+    it('state null: zoom 0 (home), center 0, no target', () => {
+        const p = map({ state: null });
+        expect([p.zoom, p.center, p.target]).toEqual([0, { x: 0, y: 0 }, '']);
+    });
+
+    it('config.zoom, config.minimap and config.home null: their defaults', () => {
+        const p = map({ config: { zoom: null, minimap: null, home: null } });
+        expect([p.minZoom, p.maxZoom, p.zoomStep, p.wheelZoom, p.doubleClickZoom]).toEqual([0.1, 8, 1.25, true, true]);
+        expect(p.minimap).toEqual({ show: true, preview: true, position: 'bottom-right', width: 160, height: 110 });
+        expect(p.home).toEqual({ x: -1, y: -1, zoom: 0 });
+    });
+
+    it('config and data null: the defaults, no POIs', () => {
+        const p = map({ config: null, data: null });
+        expect([p.viewPath, p.showControls, p.flyToMs, p.pois]).toEqual(['', true, 350, []]);
+    });
+
+    it('a well-formed tree reads the same as before', () => {
+        const data = { config: { zoom: { min: 0.5 }, home: { x: 10, y: 20, zoom: 2 } },
+            state: { zoom: 2, center: { x: 300, y: 400 }, target: 'Pump 3' } };
+        expect(map(data)).toEqual(mapPanZoomProps(stubReader(data)));
     });
 });

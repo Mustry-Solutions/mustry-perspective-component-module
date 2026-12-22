@@ -33,7 +33,43 @@ export interface PanZoomProps {
     target: string;      // state.target (two-way) — write a POI name to fly there; cleared by the component
 }
 
-export function mapPanZoomProps(tree: PropReader): PanZoomProps {
+/** A reader that never runs a path through a value that is not an object.
+ *  PropertyTree logs an error and throws there, and a two-way binding whose
+ *  source is missing or bad quality writes null into the prop it is bound to
+ *  (state.center bound to a session property that does not exist yet, say).
+ *  Such a path reads as missing instead, so it gets its default. Each
+ *  top-level section is read once; reading a root key never throws. */
+function guarded(tree: PropReader): PropReader {
+    const sections = new Map<string, unknown>();
+    const reachable = (path: string): boolean => {
+        const keys = path.split('.');
+        const top = keys[0];
+        if (!sections.has(top)) {
+            sections.set(top, tree.read(top));
+        }
+        let cur = sections.get(top);
+        for (let i = 1; i < keys.length; i++) {
+            if (cur === undefined) {
+                return true;   // missing: PropertyTree gives the default
+            }
+            if (cur === null || typeof cur !== 'object' || Array.isArray(cur)) {
+                return false;
+            }
+            cur = (cur as Record<string, unknown>)[keys[i]];
+        }
+        return true;
+    };
+    return {
+        readString: (path, dflt = '') => (reachable(path) ? tree.readString(path, dflt) : dflt),
+        readBoolean: (path, dflt = false) => (reachable(path) ? tree.readBoolean(path, dflt) : dflt),
+        readNumber: <T>(path: string, dflt: T): T => (reachable(path) ? tree.readNumber(path, dflt) : dflt),
+        readArray: (path, dflt = []) => (reachable(path) ? tree.readArray(path, dflt) : dflt),
+        read: (path, dflt) => (path === undefined || reachable(path) ? tree.read(path, dflt) : dflt)
+    };
+}
+
+export function mapPanZoomProps(raw: PropReader): PanZoomProps {
+    const tree = guarded(raw);
     const num = (path: string, dflt: number): number => {
         const n = tree.readNumber(path, dflt);
         return Number.isFinite(n) ? n : dflt;

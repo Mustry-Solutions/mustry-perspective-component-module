@@ -15,7 +15,7 @@ Embeds any Perspective view and navigates it like a map. Component id `mustrysol
 
 Two or more Pan & Zoom Views can show the same position: a view on two pages, or two panels side by side. Share one property between them:
 
-1. Define the shared property in **Session Properties** (Designer), for example `session.custom.pzSync = {"zoom": 0, "center": {"x": 0, "y": 0}}`. Defining it there means it exists before the bindings start. Without it, every new session logs `Unexpected type while operating on path "state.center.x"`. Creating it from a startup script is not enough: the bindings can start first, and under load some new sessions still log the error.
+1. Define the shared property in **Session Properties** (Designer), for example `session.custom.pzSync = {"zoom": 0, "center": {"x": 0, "y": 0}}`. Defining it there means it exists before the bindings start; while it is missing, the views show home.
 2. On every view in the group, bind `props.state.zoom` to `session.custom.pzSync.zoom` and `props.state.center` to `session.custom.pzSync.center`: a property binding with **Bidirectional** on.
 
 Bind `zoom` and `center` only, not `state.target` or the whole `state`. A POI picked in one view flies that view and writes the destination; the others follow.

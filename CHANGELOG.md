@@ -36,6 +36,11 @@ deliberate decision, never an accident.
   the other change. The view now writes `state.zoom` and `state.center` as
   their own keys instead of replacing the whole `state` object, like the other
   components do (#319).
+- Pan & Zoom View: a binding that writes null into `state`, `state.center` or
+  a `config` group, because its source is missing or bad quality, made the
+  props reader throw and log "Unexpected type while operating on path" on
+  every change. Values below such a null now take their defaults, so a view
+  bound to a session property that does not exist yet opens at home (#319).
 - Data Grid: quick key presses on a column's resize handle could get lost, so
   the column ended narrower than asked, sometimes at the width of the first
   press. The first press adds the column to `state.columnLayout.widths`, and
