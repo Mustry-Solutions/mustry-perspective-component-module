@@ -141,7 +141,7 @@ describe('PanZoomGestureController.doubleClick', () => {
 /** A mouse drag of 80px to the right through the native listeners, then the
  *  click the browser sends on release. Returns whether that click was swallowed. */
 function dragThenClick(gestures: PanZoomGestureController, viewport: FakeEl): boolean {
-    const at = (x: number, t: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: 300, timeStamp: t, type: '' });
+    const at = (x: number, t: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, target: viewport, clientX: x, clientY: 300, timeStamp: t, type: '' });
     viewport.fire('pointerdown', {});
     gestures.pointerDown(at(400, 0) as unknown as React.PointerEvent);
     [420, 440, 460, 480].forEach((x, i) => viewport.fire('pointermove', at(x, 400 + i * 100)));
@@ -153,7 +153,7 @@ function dragThenClick(gestures: PanZoomGestureController, viewport: FakeEl): bo
 
 /** A press and release without moving: a click on the embedded view. */
 function clickInPlace(gestures: PanZoomGestureController, viewport: FakeEl): boolean {
-    const at = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 400, clientY: 300, timeStamp: 0, type: '' };
+    const at = { pointerId: 1, pointerType: 'mouse', button: 0, target: viewport, clientX: 400, clientY: 300, timeStamp: 0, type: '' };
     viewport.fire('pointerdown', {});
     gestures.pointerDown(at as unknown as React.PointerEvent);
     (windowListeners.get('pointerup') || []).forEach((fn) => fn({ ...at, type: 'pointerup' }));
@@ -175,6 +175,37 @@ describe('PanZoomGestureController and viewport history', () => {
         viewport.fire('wheel', { deltaY: -100, deltaMode: 0, clientX: 400, clientY: 300, preventDefault() {} });
         expect(applied).toHaveLength(1);
         expect(jumped).toHaveLength(0);
+    });
+});
+
+describe('PanZoomGestureController: a press during a flight', () => {
+    const press = (gestures: PanZoomGestureController, target: FakeEl): void => {
+        gestures.pointerDown({ pointerId: 1, pointerType: 'mouse', button: 0, target, clientX: 760, clientY: 40, timeStamp: 0, type: '' } as unknown as React.PointerEvent);
+    };
+
+    it('on the content freezes the view where it is', () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        press(gestures, new FakeEl('some-view-child', new FakeEl('mustry-pz-content', viewport)));
+        expect(applied).toHaveLength(1);
+    });
+
+    it('on a control button (Back during a Go-to flight) leaves the flight running', () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        press(gestures, new FakeEl('mustry-pz-back', new FakeEl('mustry-pz-controls', viewport)));
+        expect(applied).toHaveLength(0);
+    });
+
+    it('on an edge indicator leaves the flight running', () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        press(gestures, new FakeEl('', new FakeEl('mustry-pz-indicator', viewport)));
+        expect(applied).toHaveLength(0);
+    });
+
+    it("on a nested Pan & Zoom's controls is a press on this one's content", () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        const inner = new FakeEl('mustry-pz-viewport', new FakeEl('mustry-panzoom', new FakeEl('mustry-pz-content', viewport)));
+        press(gestures, new FakeEl('', new FakeEl('mustry-pz-controls', inner)));
+        expect(applied).toHaveLength(1);
     });
 });
 
@@ -215,7 +246,7 @@ describe('PanZoomGestureController with config.locked', () => {
     it('a lock that arrives with one finger down stops the second finger from pinching', () => {
         const over: Partial<PzGestureEnv> = {};
         const { gestures, applied, viewport } = setup(over);
-        const touch = (id: number, x: number) => ({ pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: 300, timeStamp: 0, type: '' });
+        const touch = (id: number, x: number) => ({ pointerId: id, pointerType: 'touch', button: 0, target: viewport, clientX: x, clientY: 300, timeStamp: 0, type: '' });
         gestures.pointerDown(touch(1, 300) as unknown as React.PointerEvent);   // unlocked: tracked
         over.locked = true;
         gestures.pointerDown(touch(2, 500) as unknown as React.PointerEvent);

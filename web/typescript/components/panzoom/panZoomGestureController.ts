@@ -149,6 +149,15 @@ export class PanZoomGestureController {
             // lost (alt-tab, an OS menu mid-drag), so drop it and start afresh.
             this.endBox();
         }
+        // The controls and edge indicators are buttons, not a pan surface: a press
+        // on one starts no gesture and, above all, must not freeze a running
+        // flight, or Back pressed mid-flight would record the point in the air
+        // instead of where the flight lands. A nested Pan & Zoom's overlays are
+        // content to this one.
+        const overlay = (e.target as Element).closest('.mustry-pz-controls, .mustry-pz-indicator');
+        if (overlay && overlay.closest('.mustry-pz-viewport') === el) {
+            return;
+        }
         // Mouse only: a touch or pen drag pans even with a keyboard's shift held.
         // A Pan & Zoom nested in the embedded view draws its own box.
         if (e.pointerType === 'mouse' && e.shiftKey && gestureAllowed('boxZoom', this.host.env())
