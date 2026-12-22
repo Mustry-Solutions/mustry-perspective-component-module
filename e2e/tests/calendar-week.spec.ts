@@ -174,6 +174,13 @@ test('work week: a four-day workDays list stays four days, and Friday is shaded 
     await expect.poll(() => bands('2026-06-19')).toEqual([[0, 24 * HOUR_PX]]);
 });
 
+test('search: with no events at all, the list keeps the author\'s empty message (#271)', async ({ page }) => {
+    await openShortWeek(page);
+    const empty = page.locator('#shortweek-empty');
+    await expect(empty.getByRole('searchbox', { name: 'Search' })).toHaveValue('pump');
+    await expect(empty.locator('.mustry-cal-list-empty')).toHaveText('Nothing planned');
+});
+
 /** Every toolbar control lies inside the calendar's box (nothing pushed off the edge). */
 async function expectToolbarInside(cal: Locator) {
     const box = (await cal.boundingBox())!;
