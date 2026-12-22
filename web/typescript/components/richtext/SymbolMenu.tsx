@@ -1,12 +1,14 @@
 // The toolbar's engineering symbols menu: a button that opens the symbol
 // groups as a cascading menu (group list, and the active group's symbols
 // beside it). Picking a symbol hands its text to the editor, which inserts it
-// at the cursor. Key handling and placement rules live in symbolMenuLogic.ts.
+// at the cursor. Key handling lives in symbolMenuLogic.ts, placement in
+// shared/popupPlacement.ts.
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { NamedSymbolGroup } from '../../shared/symbols';
 import { themeOf } from '../../shared/portalTheme';
-import { MenuKeyResult, groupListKey, placePopup, symbolGridKey } from './symbolMenuLogic';
+import { placePopup } from '../../shared/popupPlacement';
+import { MenuKeyResult, groupListKey, symbolGridKey } from './symbolMenuLogic';
 
 interface SymbolMenuProps {
     label: string;
