@@ -15,12 +15,14 @@ Embeds any Perspective view and navigates it like a map. Component id `mustrysol
 
 Two or more Pan & Zoom Views can show the same position: a view on two pages, or two panels side by side. Share one property between them:
 
-1. Define the shared property in **Session Properties** (Designer), for example `session.custom.pzSync = {"zoom": 0, "center": {"x": 0, "y": 0}}`. Defining it there means it exists before the bindings start. Without it, every new session logs `Unexpected type while operating on path "state.center.x"`.
+1. Define the shared property in **Session Properties** (Designer), for example `session.custom.pzSync = {"zoom": 0, "center": {"x": 0, "y": 0}}`. Defining it there means it exists before the bindings start. Without it, every new session logs `Unexpected type while operating on path "state.center.x"`. Creating it from a startup script is not enough: the bindings can start first, and under load some new sessions still log the error.
 2. On every view in the group, bind `props.state.zoom` to `session.custom.pzSync.zoom` and `props.state.center` to `session.custom.pzSync.center`: a property binding with **Bidirectional** on.
 
 Bind `zoom` and `center` only, not `state.target` or the whole `state`. A POI picked in one view flies that view and writes the destination; the others follow.
 
 Only the view the user navigates writes the state. The others animate to the new position over `config.flyToMs` and write nothing back, so the views never feed each other. A script that writes the shared property flies every view in the group. During a drag the write is debounced, so followers catch up when the pointer pauses or lets go. A session property shares the position between the views of one session, including other tabs.
+
+One case does not settle: when two views of a group on one page both write within the same round trip to the gateway (navigated in practically the same instant), each can keep its own position, because Perspective sends neither the other's value. The next navigation in either view brings them together again.
 
 Reference: the `/panzoom-sync` route of the verify project (`PanZoomSync`), with counters that show which view wrote.
 
