@@ -6,13 +6,13 @@ The module also builds against Inductive Automation's Perspective SDK (`@inducti
 
 ## License summary
 
-- MIT: 214
+- MIT: 215
 - BSD-2-Clause: 9
 - ISC: 2
 - Python-2.0: 1
 - MIT*: 1
 
-## Components (227)
+## Components (228)
 
 - **@babel/runtime** `7.0.0` — MIT — https://github.com/babel/babel.git#master
 - **@babel/runtime** `7.29.7` — MIT — https://github.com/babel/babel
@@ -51,6 +51,7 @@ The module also builds against Inductive Automation's Perspective SDK (`@inducti
 - **@tiptap/extension-gapcursor** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-hard-break** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-heading** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
+- **@tiptap/extension-highlight** `3.35.3` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-history** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-horizontal-rule** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap
 - **@tiptap/extension-image** `2.27.2` — MIT — https://github.com/ueberdosis/tiptap

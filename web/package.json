@@ -24,6 +24,7 @@
         "@inductiveautomation/perspective-client": "^2.3.11",
         "@lezer/highlight": "^1.2.5",
         "@tiptap/core": "^3.35.3",
+        "@tiptap/extension-highlight": "^3.35.3",
         "@tiptap/extension-image": "^3.35.3",
         "@tiptap/extension-list": "^3.34.0",
         "@tiptap/extension-mention": "^3.35.3",
