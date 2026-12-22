@@ -45,7 +45,8 @@ deliberate decision, never an accident.
   view-only. `editable` is a UI hint, not access control: the docs and the
   `calendarAuth` reference library show how the `onChange` script authorizes
   each write. `onChange` and `onEventClick` carry `calendarId` when the event has
-  one. New labels `calendar`, `calendars` and `readOnly` (#272).
+  one. New labels `calendar`, `calendars`, `readOnly` and `calendarReadOnly`
+  (#272).
 
 ### Changed
 - The component reference moved out of the README into one page per component
