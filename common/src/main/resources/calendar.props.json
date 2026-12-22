@@ -13,6 +13,7 @@
         "showExport": false,
         "showExportIcs": false,
         "showSearch": false,
+        "showWorkWeek": false,
         "editable": false,
         "selectable": false,
         "weekStart": "monday",
@@ -82,6 +83,11 @@
           "type": "boolean",
           "default": false,
           "description": "Show a search box in the toolbar. Typing writes state.filter (after a short pause), which hides the events that do not match."
+        },
+        "showWorkWeek": {
+          "type": "boolean",
+          "default": false,
+          "description": "Add a Work week button to the toolbar view switcher: the week view showing only config.workDays (state.view = workweek)."
         },
         "weekStart": {
           "enum": [
@@ -254,6 +260,10 @@
             "week": {
               "type": "string",
               "description": "View-switcher button: week view."
+            },
+            "workWeek": {
+              "type": "string",
+              "description": "View-switcher button: work week view (config.showWorkWeek)."
             },
             "day": {
               "type": "string",
@@ -659,11 +669,12 @@
           "enum": [
             "month",
             "week",
+            "workweek",
             "day",
             "list"
           ],
           "default": "month",
-          "description": "The active view (two-way): the toolbar writes the user's choice back here, and setting it switches the view."
+          "description": "The active view (two-way): the toolbar writes the user's choice back here, and setting it switches the view. 'workweek' is the week view showing only config.workDays; it works whether or not config.showWorkWeek puts its button in the toolbar."
         },
         "followNow": {
           "type": "boolean",

@@ -5,7 +5,7 @@ import {
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
-    isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, CalEvent
+    isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -1036,5 +1036,33 @@ describe('working hours (#271)', () => {
 
     it('dims nothing when shading is off', () => {
         expect(offHoursBands(6, null, week, 0, 1440)).toEqual([]);
+    });
+});
+
+describe('workWeekDays (#271)', () => {
+    const isos = (cols: { iso: string }[]): string[] => cols.map((c) => c.iso);
+    const wed = new Date(2026, 5, 17);
+
+    it('shows Monday to Friday of the cursor week', () => {
+        expect(isos(workWeekDays(wed, 1, [1, 2, 3, 4, 5], td)))
+            .toEqual(['2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18', '2026-06-19']);
+    });
+
+    it('keeps the week order of a Sunday start, with a Sunday to Thursday work week', () => {
+        expect(isos(workWeekDays(wed, 0, [0, 1, 2, 3, 4], td)))
+            .toEqual(['2026-06-14', '2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18']);
+    });
+
+    it('shows a six-day or a gapped work week as configured', () => {
+        expect(isos(workWeekDays(wed, 1, [1, 2, 3, 4, 5, 6], td))).toHaveLength(6);
+        expect(isos(workWeekDays(wed, 1, [1, 3, 5], td))).toEqual(['2026-06-15', '2026-06-17', '2026-06-19']);
+    });
+
+    it('stays on the cursor week when the cursor is on a day off', () => {
+        expect(isos(workWeekDays(new Date(2026, 5, 21), 1, [1, 2, 3, 4, 5], td))[0]).toBe('2026-06-15');
+    });
+
+    it('marks today', () => {
+        expect(workWeekDays(wed, 1, [1, 2, 3, 4, 5], td).filter((c) => c.isToday).map((c) => c.iso)).toEqual(['2026-06-17']);
     });
 });

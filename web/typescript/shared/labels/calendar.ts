@@ -14,6 +14,7 @@ import { primaryLang } from './common';
 export interface CalLabels {
     // toolbar
     month: string; week: string; day: string; list: string;
+    workWeek: string;             // view-switcher button: the week view showing only config.workDays (config.showWorkWeek)
     today: string;
     followNow: string;            // toolbar live-follow toggle ('Live')
     exportCsv: string;            // export button tooltip / accessible label
@@ -90,6 +91,7 @@ export const EN_CALENDAR_LABELS: CalLabels = {
     weekNumber: 'Week {n}',
     search: 'Search',
     noMatches: 'No events match the search',
+    workWeek: 'Work week',
     save: 'Save', create: 'Create', cancel: 'Cancel', delete: 'Delete'
 };
 
@@ -129,6 +131,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         weekNumber: 'Semaine {n}',
         search: 'Rechercher',
         noMatches: 'Aucun événement ne correspond à la recherche',
+        workWeek: 'Semaine de travail',
         save: 'Enregistrer', create: 'Créer', cancel: 'Annuler', delete: 'Supprimer'
     },
     de: {
@@ -166,6 +169,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         weekNumber: 'KW {n}',
         search: 'Suchen',
         noMatches: 'Keine Termine entsprechen der Suche',
+        workWeek: 'Arbeitswoche',
         save: 'Speichern', create: 'Erstellen', cancel: 'Abbrechen', delete: 'Löschen'
     },
     es: {
@@ -203,6 +207,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         weekNumber: 'Semana {n}',
         search: 'Buscar',
         noMatches: 'Ningún evento coincide con la búsqueda',
+        workWeek: 'Semana laboral',
         save: 'Guardar', create: 'Crear', cancel: 'Cancelar', delete: 'Eliminar'
     },
     nl: {
@@ -240,6 +245,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         weekNumber: 'Week {n}',
         search: 'Zoeken',
         noMatches: 'Geen afspraken gevonden voor deze zoekopdracht',
+        workWeek: 'Werkweek',
         save: 'Opslaan', create: 'Aanmaken', cancel: 'Annuleren', delete: 'Verwijderen'
     },
     it: {
@@ -277,6 +283,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         weekNumber: 'Settimana {n}',
         search: 'Cerca',
         noMatches: 'Nessun evento corrisponde alla ricerca',
+        workWeek: 'Settimana lavorativa',
         save: 'Salva', create: 'Crea', cancel: 'Annulla', delete: 'Elimina'
     },
     pt: {
@@ -314,6 +321,7 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         weekNumber: 'Semana {n}',
         search: 'Pesquisar',
         noMatches: 'Nenhum evento corresponde à pesquisa',
+        workWeek: 'Semana de trabalho',
         save: 'Salvar', create: 'Criar', cancel: 'Cancelar', delete: 'Excluir'
     }
 };
