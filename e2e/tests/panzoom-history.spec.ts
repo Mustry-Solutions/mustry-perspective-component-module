@@ -133,7 +133,7 @@ test('panzoom history: home, fit, a POI indicator, a minimap dot and state.targe
     await goesBack(page, 'a minimap POI dot', () => page.locator('.mustry-pz-mini-poi[title="Tank 101"]').click());
     await goesBack(page, 'state.target', () => page.getByRole('button', { name: 'Fly to Pump 3' }).click());
     await goesBack(page, 'Reset view', () => page.getByRole('button', { name: 'Reset view' }).click());
-    await pickPoi(page, 'Boiler');
+    await pickPoi(page, 'Mixer 1');   // zoomed in (1.2), so Fit moves
     await settled(page);
     await goesBack(page, 'Fit to view', () => page.getByRole('button', { name: 'Fit to view' }).click());
 });
