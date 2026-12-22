@@ -61,7 +61,10 @@ export function parseCalendars(raw: ReadonlyArray<unknown> | null | undefined): 
     return out;
 }
 
-function mapEvent(e: any): CalEvent {
+/** One bound row. `withCalendar` is false when data.calendars is empty: a row's
+ *  calendarId column is then dropped, so a view without calendars sends exactly
+ *  the payloads it sent before calendars existed. */
+function mapEvent(e: any, withCalendar: boolean): CalEvent {
     return {
         id: String((e && e.id) || ''),
         title: String((e && e.title) || ''),
@@ -70,7 +73,7 @@ function mapEvent(e: any): CalEvent {
         allDay: !!(e && e.allDay),
         color: e && e.color ? String(e.color) : undefined,
         category: e && e.category ? String(e.category) : undefined,
-        calendarId: e && e.calendarId ? String(e.calendarId) : undefined,
+        calendarId: withCalendar && e && e.calendarId ? String(e.calendarId) : undefined,
         status: e && e.status ? String(e.status) : undefined,
         description: e && e.description ? String(e.description) : undefined,
         display: e && e.display ? String(e.display) : undefined,
@@ -83,6 +86,8 @@ function mapEvent(e: any): CalEvent {
 
 export function mapCalendarProps(tree: PropReader): CalendarProps {
     const locale = tree.readString('config.locale', '');
+    const calendars = parseCalendars(tree.readArray('data.calendars', []));
+    const toEvent = (e: any): CalEvent => mapEvent(e, calendars.length > 0);
     return {
         view: tree.readString('state.view', 'month') as CalView,
         showToolbar: tree.readBoolean('config.showToolbar', true),
@@ -130,9 +135,9 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         hiddenCalendars: (tree.readArray('state.hiddenCalendars', []) || [])
             .map((id: any) => String(id ?? ''))
             .filter((id: string) => id),
-        calendars: parseCalendars(tree.readArray('data.calendars', [])),
+        calendars,
         labels: mapLabels(tree, locale),
-        events: (tree.readArray('data.events', []) || []).map(mapEvent),
-        recurringEvents: (tree.readArray('data.recurringEvents', []) || []).map(mapEvent)
+        events: (tree.readArray('data.events', []) || []).map(toEvent),
+        recurringEvents: (tree.readArray('data.recurringEvents', []) || []).map(toEvent)
     };
 }

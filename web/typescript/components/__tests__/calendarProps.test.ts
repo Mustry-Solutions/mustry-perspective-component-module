@@ -1,5 +1,6 @@
 import { DEFAULT_LABELS, mapCalendarProps, parseCalendars } from '../calendar/calendarProps';
 import { stubReader } from './_stubReader';
+import { moveResizeSpec } from '../calendar/calendarEditorLogic';
 
 describe('mapCalendarProps (calendar reducer)', () => {
     it('applies defaults when config/data/state are empty', () => {
@@ -269,6 +270,17 @@ describe('calendars (#272)', () => {
         expect(p.events[0].calendarId).toBe('prod');
         expect(p.events[1].calendarId).toBeUndefined();
         expect(p.hiddenCalendars).toEqual(['prod']);
+    });
+
+    it('without calendars a row\'s calendarId column is dropped, so payloads stay as they were', () => {
+        const row = { id: 'a', title: 'A', start: '2026-06-17T09:00:00', end: '2026-06-17T10:00:00', calendarId: 'prod' };
+        const p = mapCalendarProps(stubReader({ data: { events: [row], recurringEvents: [{ ...row, id: 's', rrule: { freq: 'daily' } }] } }));
+        expect(p.events[0]).not.toHaveProperty('calendarId', 'prod');
+        expect(p.events[0].calendarId).toBeUndefined();
+        expect(p.recurringEvents[0].calendarId).toBeUndefined();
+        const spec = moveResizeSpec('move', p.events[0], { start: '2026-06-18T09:00:00', end: '2026-06-18T10:00:00' }, 'UTC');
+        expect(spec.event).not.toHaveProperty('calendarId');
+        expect(spec.previous).not.toHaveProperty('calendarId');
     });
 
     it('visible and editable read true unless explicitly off, also from a database', () => {
