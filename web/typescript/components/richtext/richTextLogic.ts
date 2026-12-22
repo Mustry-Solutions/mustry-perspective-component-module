@@ -242,17 +242,22 @@ export function charCountOf(plain: string): number {
     return countChars(plain.replace(/\n/g, ''));
 }
 
-// A mention as getHTML writes it: no markup inside, the label is escaped text.
+// A mention span as getHTML writes it: no markup inside, the label is escaped text.
 const MENTION_SPAN = /<span\b[^>]*\bdata-type="mention"[^>]*>[^<]*<\/span>/gi;
+// Only a span with a non-blank data-id parses as a mention (mentionNode).
+const HAS_ID = /\bdata-id="\s*[^"\s][^"]*"/i;
 
 /**
  * output.charCount of an HTML document. A mention is a single node, and the
  * limit (CharacterCount, pasteTrimToLimit) counts every leaf node as one
  * character, so its "@Label" text counts as one here too: charCount stays
- * within charLimit for a document the editor accepted.
+ * within charLimit for a document the editor accepted. A span that the
+ * editor shows as text (no data-id, or `mentionOn` false because
+ * config.features.mention is off) counts as that text.
  */
-export function charCountOfHtml(html: string): number {
-    return charCountOf(plainTextOf(html.replace(MENTION_SPAN, '@')));
+export function charCountOfHtml(html: string, mentionOn: boolean): number {
+    const collapsed = mentionOn ? html.replace(MENTION_SPAN, (span) => (HAS_ID.test(span) ? '@' : span)) : html;
+    return charCountOf(plainTextOf(collapsed));
 }
 
 export function wordCountOf(text: string): number {

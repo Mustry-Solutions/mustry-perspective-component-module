@@ -99,7 +99,7 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         return {
             plainText: plain,
             wordCount: wordCountOf(plain),
-            charCount: charCountOfHtml(html)
+            charCount: charCountOfHtml(html, this.props.props.features.mention)
         };
     }
 

@@ -213,7 +213,17 @@ describe('a mention in the text outputs', () => {
     });
 
     it('counts as one character, as the charLimit counts it (one node)', () => {
-        expect(charCountOfHtml(html)).toBe('Ask @ now'.length);
-        expect(charCountOfHtml('<p>Ask Jan</p>')).toBe(7);
+        expect(charCountOfHtml(html, true)).toBe('Ask @ now'.length);
+        expect(charCountOfHtml('<p>Ask Jan</p>', true)).toBe(7);
+    });
+
+    it('counts a span without an id as its text: it is plain text in the editor', () => {
+        const ghost = '<p>Hi <span data-type="mention" data-label="Ghost">@Ghost</span></p>';
+        expect(charCountOfHtml(ghost, true)).toBe('Hi @Ghost'.length);
+        expect(charCountOfHtml('<p><span data-type="mention" data-id="  ">@x</span></p>', true)).toBe(2);
+    });
+
+    it('counts every mention as its text with config.features.mention off', () => {
+        expect(charCountOfHtml(html, false)).toBe('Ask @Jan Peeters now'.length);
     });
 });
