@@ -119,7 +119,7 @@ function renderPopover(
             </div>
             <div className="mustry-cal-popover-time">{ev.busy === false ? `${timeStr} · ${labels.free}` : timeStr}</div>
             {calendar ? (
-                <div className="mustry-cal-popover-location mustry-cal-popover-calendar">
+                <div className="mustry-cal-popover-calendar">
                     <span className="mustry-cal-popover-key">{labels.calendar}</span> {calendar.name}
                     {calendar.editable ? null : <span className="mustry-cal-popover-key"> · {labels.readOnly}</span>}
                 </div>
