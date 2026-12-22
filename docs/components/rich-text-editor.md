@@ -12,7 +12,7 @@ True WYSIWYG editing (and safe read-only display) of rich text: operator instruc
 - **Undo/redo**: toolbar buttons (touch-friendly) plus Ctrl+Z/Ctrl+Y; bound-content arrivals are history-exempt, so undo can never blank the document.
 - **Image library picker**: bind `data.imageLibrary` (`[{label, src}]`) to offer a dropdown of known images; gateway Image Management paths (`/system/images/...`) work directly and stay session-authenticated.
 - **Font allowlist** (`config.fonts`, default off): list the families operators may apply (e.g. a monospace for part numbers); display mode always renders saved fonts.
-- **Engineering symbols menu** (`config.features.symbols`, on by default): the Ω toolbar button opens the symbol groups (Degree, Temperature, Fractions, Math, Greek lower and upper case, Resistance, Capacitance, Voltage, Current, Power, Pressure, Length, Flow); a group opens its symbols beside it, and a pick inserts the symbol as plain text at the cursor. Works by touch, mouse and keyboard (see below). `config.symbols` changes the groups.
+- **Engineering symbols menu** (`config.features.symbols`, on by default): the Ω toolbar button opens the symbol groups (Degree, Temperature, Fractions, Math, Greek lower and upper case, Resistance, Capacitance, Voltage, Current, Power, Pressure, Length, Flow); a click or tap on a group opens its symbols beside it (hovering does not, so the pointer can cross other groups on its way), and a pick inserts the symbol as plain text at the cursor. Works by touch, mouse and keyboard (see below). `config.symbols` changes the groups.
 - `config.charLimit` (0 = unlimited) enforced while typing; `config.placeholder`; localization (same 7 languages + `config.labels` overrides); print stylesheet (toolbar and chrome drop out).
 - **Outputs**: `output.isDirty`, `output.plainText` (for DB search/indexing), `output.wordCount`, `output.charCount` (same measure as `charLimit`: user-perceived characters, block line breaks not counted), updated on save/rebind, not per keystroke.
 
@@ -40,7 +40,7 @@ Built-in ids: `degree`, `temperature`, `fraction`, `math`, `greekLower`, `greekU
 }
 ```
 
-Keyboard: with the Ω button focused, Enter or Space opens the menu on the first group. Up and Down move through the groups, Right or Enter opens one, the arrow keys move through its symbols, Enter picks, Left (on the first column) or Escape goes back to the groups. Escape or Tab from the groups closes the menu. A pick or a close returns focus to the editor at the cursor. Opened by mouse or touch, focus stays in the editor, so the on-screen keyboard of a tablet stays up.
+Keyboard: with the Ω button focused, Enter or Space opens the menu on the first group. Up and Down move through the groups, Right or Enter opens one, the arrow keys move through its symbols, Enter picks, Left (on the first column) or Escape goes back to the groups. Escape from the groups, or Tab anywhere in the menu, closes it. A pick or a close returns focus to the editor at the cursor. Opened by mouse or touch, focus stays in the editor, so the on-screen keyboard of a tablet stays up.
 
 ## Theming
 

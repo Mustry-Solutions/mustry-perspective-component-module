@@ -29,7 +29,8 @@ interface SymbolMenuState {
     theme: React.CSSProperties;
 }
 
-/** Symbols per row in a group's grid; the arrow keys move by the same count. */
+/** Symbols per row in a group's grid (richtext.scss sets the same count);
+ *  the arrow keys move by it. */
 const COLS = 5;
 
 /** The --rte-* variables the popup's styles read. */
@@ -47,11 +48,18 @@ const keepFocus = (e: React.MouseEvent): void => e.preventDefault();
  * Enter into a group, arrows across its symbols, Left or Escape back, Escape
  * or Tab out to the editor). Opened by pointer or touch, focus stays in the
  * editor and Escape just closes the menu.
+ *
+ * A group opens on click or tap (or keyboard focus), not on hover: the grid
+ * sits beside the list at its top, so a pointer moving from a low group
+ * toward its symbols crosses the groups above, and hover would switch the
+ * grid under it. Click works the same for mouse and touch, the panels this
+ * menu is meant for, and needs no hover-intent timer.
  */
 export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState> {
 
     private btnEl: HTMLButtonElement | null = null;
     private popEl: HTMLDivElement | null = null;
+    private buttonWatch: IntersectionObserver | null = null;
 
     constructor(props: SymbolMenuProps) {
         super(props);
@@ -100,7 +108,26 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
         window.addEventListener('keydown', this.onWindowKey, true);
         window.addEventListener('scroll', this.onScroll, true);
         window.addEventListener('resize', this.follow, true);
+        this.watchButton(this.btnEl);
     };
+
+    /** Close once the button is out of sight: scrolled out of the window, or
+     *  clipped by a scrolling container around the editor while still inside
+     *  the window. The popup sits above everything, so left open it would
+     *  float over the neighbouring components. The observer sees the
+     *  clipping by every scroll ancestor, which a rect check against the
+     *  window does not. */
+    private watchButton(btn: HTMLElement): void {
+        if (typeof IntersectionObserver === 'undefined') {
+            return;
+        }
+        this.buttonWatch = new IntersectionObserver((entries) => {
+            if (entries.some((e) => !e.isIntersecting)) {
+                this.close();
+            }
+        });
+        this.buttonWatch.observe(btn);
+    }
 
     /** Measure the rendered popup and move it fully into the viewport. */
     private place(): void {
@@ -124,6 +151,10 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
         window.removeEventListener('keydown', this.onWindowKey, true);
         window.removeEventListener('scroll', this.onScroll, true);
         window.removeEventListener('resize', this.follow, true);
+        if (this.buttonWatch) {
+            this.buttonWatch.disconnect();
+            this.buttonWatch = null;
+        }
         if (this.state.open) {
             this.setState({ open: false });
         }
@@ -148,21 +179,13 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
         }
     };
 
-    /** Keep the popup on its button through a scroll or a resize, and close it
-     *  only once the button has left the viewport. Closing on any scroll (as
-     *  RowMenu does) shut the menu as it opened: Perspective's view container
-     *  can still be finishing a smooth scroll from the tap that placed the
-     *  cursor, and a touch panel's soft keyboard resizes the window. */
+    /** Keep the popup on its button through a scroll or a resize; closing
+     *  is watchButton's call. Closing on any scroll (as RowMenu does) shut
+     *  the menu as it opened: Perspective's view container can still be
+     *  finishing a smooth scroll from the tap that placed the cursor, and a
+     *  touch panel's soft keyboard resizes the window. */
     private follow = (): void => {
-        if (!this.btnEl) {
-            return;
-        }
-        const a = this.btnEl.getBoundingClientRect();
-        if (a.bottom < 0 || a.top > window.innerHeight || a.right < 0 || a.left > window.innerWidth) {
-            this.close();
-        } else {
-            this.place();
-        }
+        this.place();
     };
 
     /** Escape while focus is still in the editor (menu opened by pointer).
@@ -257,7 +280,10 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                         <div className="mustry-rte-symbols-groups" role="menu" aria-label={label}>
                             {groups.map((g, i) => (
                                 <button
-                                    key={`${g.id}-${i}`}
+                                    // Ids are unique once resolved, but a custom group may have none;
+                                    // the list only changes as a whole, so its index is a stable key.
+                                    // eslint-disable-next-line @eslint-react/no-array-index-key
+                                    key={g.id || `#${i}`}
                                     type="button"
                                     role="menuitem"
                                     tabIndex={-1}
@@ -266,7 +292,6 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                                     data-group={i}
                                     className={`mustry-rte-symbols-group${i === activeIndex ? ' is-active' : ''}`}
                                     onMouseDown={keepFocus}
-                                    onMouseEnter={() => this.setState({ active: i })}
                                     onFocus={() => this.setState({ active: i })}
                                     onClick={() => this.setState({ active: i })}
                                 >
@@ -279,7 +304,6 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                             className="mustry-rte-symbols-grid"
                             role="menu"
                             aria-label={active.name}
-                            style={{ gridTemplateColumns: `repeat(${COLS}, minmax(44px, auto))` }}
                         >
                             {active.symbols.map((sym, j) => (
                                 <button
@@ -289,6 +313,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                                     tabIndex={-1}
                                     data-symbol={j}
                                     className="mustry-rte-symbols-item"
+                                    title={sym}
                                     onMouseDown={keepFocus}
                                     onClick={() => this.pick(sym)}
                                 >

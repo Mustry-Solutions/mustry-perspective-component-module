@@ -200,6 +200,11 @@
     text-align: left;
     white-space: nowrap;
 
+    // Groups open on click, so hover only hints at it.
+    &:hover {
+        background: color-mix(in srgb, var(--rte-accent) 7%, transparent);
+    }
+
     &.is-active {
         background: color-mix(in srgb, var(--rte-accent) 14%, transparent);
     }
@@ -211,6 +216,9 @@
 
 .mustry-rte-symbols-grid {
     display: grid;
+    // A long custom entry is clipped to its column (full text in its title)
+    // instead of stretching the popup past the window.
+    grid-template-columns: repeat(5, minmax(44px, 120px));
     gap: 2px;
     max-height: calc(100vh - 26px);
     overflow-y: auto;
@@ -219,8 +227,11 @@
 }
 
 .mustry-rte-symbols-item {
+    min-width: 0;
     min-height: 40px;
     padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     border: 1px solid transparent;
     border-radius: 4px;
     background: transparent;
