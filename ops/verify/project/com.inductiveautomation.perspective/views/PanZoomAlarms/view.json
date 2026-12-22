@@ -118,8 +118,8 @@
               },
               {
                 "name": "Valve 8",
-                "x": 600,
-                "y": 500,
+                "x": 560,
+                "y": 300,
                 "zoom": 1.2,
                 "flagged": true,
                 "priority": "Critical",
