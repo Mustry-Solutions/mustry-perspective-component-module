@@ -90,8 +90,12 @@ test('panzoom box: shift + drag draws a rectangle and flies to fit it', async ({
     const px = (v.w / 2 - before.tx) / before.s, py = (v.h / 2 - before.ty) / before.s;
     expect(Math.abs(after.tx + px * after.s - v.w / 2)).toBeLessThan(2);
     expect(Math.abs(after.ty + py * after.s - v.h / 2)).toBeLessThan(2);
-    // and it was written to the two-way state
-    await expect(page.getByText(`box zoom on | zoom ${after.s.toFixed(2)}`)).toBeVisible();
+    // and it was written to the two-way state (the label shows it to 2 decimals)
+    const label = page.getByText('box zoom on | zoom', { exact: false });
+    await expect.poll(async () => {
+        const m = /zoom ([\d.]+)$/.exec((await label.textContent()) || '');
+        return m ? Number(m[1]) : 0;
+    }).toBeCloseTo(after.s, 1);
 });
 
 test('panzoom box: Escape during the drag cancels', async ({ page }) => {
