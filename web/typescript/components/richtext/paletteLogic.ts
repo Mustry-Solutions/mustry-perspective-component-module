@@ -5,7 +5,8 @@ import { PaletteColorId, PaletteNames } from '../../shared/labels/richtext';
 
 export type PaletteKind = 'color' | 'highlight';
 
-/** One swatch: `value` is the CSS colour stored in data.content as written. */
+/** One swatch. `value` is the CSS colour as configured; data.content holds
+ *  the browser's spelling of it (see matchPalette). */
 export interface PaletteEntry {
     value: string;
     name: string;

@@ -287,7 +287,7 @@
                 "properties": {
                   "value": {
                     "type": "string",
-                    "description": "A CSS colour, stored in data.content as written: a theme variable such as 'var(--error, #de1b1b)' follows the session's theme; '#c00000' is fixed. Letters, digits, # % . , - _ / + ( ) and spaces only; anything else drops the entry."
+                    "description": "A CSS colour. data.content stores it in the browser's spelling: a value with a theme variable, such as 'var(--error, #de1b1b)', as written, and it follows the session's theme; a literal colour such as '#c00000' as 'rgb(192, 0, 0)', fixed. Either still matches the palette when the note is loaded again. Letters, digits, # % . , - _ / + ( ) and spaces only; anything else drops the entry."
                   },
                   "name": {
                     "type": "string",
@@ -306,7 +306,7 @@
                 "properties": {
                   "value": {
                     "type": "string",
-                    "description": "A CSS colour, stored in data.content as written: a theme variable such as 'var(--error, #de1b1b)' follows the session's theme; '#c00000' is fixed. Letters, digits, # % . , - _ / + ( ) and spaces only; anything else drops the entry."
+                    "description": "A CSS colour. data.content stores it in the browser's spelling: a value with a theme variable, such as 'var(--error, #de1b1b)', as written, and it follows the session's theme; a literal colour such as '#c00000' as 'rgb(192, 0, 0)', fixed. Either still matches the palette when the note is loaded again. Letters, digits, # % . , - _ / + ( ) and spaces only; anything else drops the entry."
                   },
                   "name": {
                     "type": "string",
