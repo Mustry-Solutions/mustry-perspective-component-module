@@ -18,7 +18,9 @@
         "flyToMs": 350,
         "minimap": { "show": true, "preview": true, "position": "bottom-right", "width": 160, "height": 110 },
         "showPoiList": true,
-        "home": { "x": -1, "y": -1, "zoom": 0 }
+        "home": { "x": -1, "y": -1, "zoom": 0 },
+        "zoomLevels": [],
+        "zoomLevelParam": "zoomLevel"
       },
       "properties": {
         "viewPath": {
@@ -117,6 +119,17 @@
             "y": { "type": "number", "description": "Center y in content coordinates (-1 = content center).", "default": -1 },
             "zoom": { "type": "number", "description": "Zoom factor (0 = fit the whole content).", "default": 0 }
           }
+        },
+        "zoomLevels": {
+          "type": "array",
+          "description": "Zoom thresholds for decluttering, e.g. [0.5, 1, 2]. The embedded view gets a step number as the config.zoomLevelParam param: 0 below the first threshold, 1 from the first, up to the number of thresholds from the last. It changes only when a threshold is crossed. Sorted and de-duplicated; entries that are not positive numbers are ignored. Empty (default) = no param.",
+          "default": [],
+          "items": { "type": "number" }
+        },
+        "zoomLevelParam": {
+          "type": "string",
+          "description": "Name of the embedded view's input param that receives the zoom step. The view must define it. A param of the same name in config.viewParams wins.",
+          "default": "zoomLevel"
         }
       }
     },
@@ -174,11 +187,16 @@
       "type": "object",
       "additionalProperties": false,
       "description": "Read-only derived values.",
-      "default": { "viewState": "" },
+      "default": { "viewState": "", "zoomLevel": 0 },
       "properties": {
         "viewState": {
           "type": "string",
           "description": "The embedded view's load state: loading / valid / notFound / error / access-denied."
+        },
+        "zoomLevel": {
+          "type": "integer",
+          "description": "The zoom step passed to the embedded view (see config.zoomLevels). 0 while config.zoomLevels is empty.",
+          "default": 0
         }
       }
     },

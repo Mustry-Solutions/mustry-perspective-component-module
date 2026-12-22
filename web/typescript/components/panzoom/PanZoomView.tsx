@@ -22,6 +22,7 @@ import { PoiOverlays } from './PoiOverlays';
 import { poiAlertMarks } from './poiAlertLogic';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
+import { PzZoomLevel } from './zoomLevelLogic';
 
 // Must match PanZoomView.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.display.panzoomview';
@@ -64,6 +65,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     // the minimap's content preview: an inert clone of the embedded view
     private snapshot = new MinimapSnapshot(() => this.contentRef.current);
     private pendingTarget = '';   // state.target pre-set before the first measure
+    // the config.zoomLevels step passed to the embedded view
+    private zoomLevel = new PzZoomLevel();
 
     // Pan/pinch/wheel/double-click live in the controller; it reads the live
     // viewport and hands releases back to the animation machinery here.
@@ -105,6 +108,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.pendingTarget = this.props.props.target;
         }
         this.syncSnapshot();
+        this.syncZoomLevelOutput();
     }
 
     componentDidUpdate(prevProps: ComponentProps<PanZoomProps>): void {
@@ -137,6 +141,16 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             } else {
                 this.props.store.props.write('state.target', '');
             }
+        }
+        this.syncZoomLevelOutput();
+    }
+
+    /** Mirror the step the last render passed to the embedded view, for other
+     *  components to bind to. Written only when it changes. */
+    private syncZoomLevelOutput(): void {
+        const level = this.zoomLevel.level;
+        if (level !== this.props.props.outputZoomLevel) {
+            this.props.store.props.write('output.zoomLevel', level);
         }
     }
 
@@ -564,6 +578,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const vp = this.vp();
         const t = viewTransform(vp, this.state.viewportW, this.state.viewportH);
         const mountPath = `${store.view.mountPath}.pz${store.addressPath.join('_')}`;
+        // a draft means a gesture or animation is live: the hysteresis band applies
+        const params = this.zoomLevel.params(p.viewParams, p.zoomLevels, p.zoomLevelParam,
+            vp.zoom, this.state.draft !== null);
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
                 <div
@@ -587,7 +604,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                                 resourcePath={p.viewPath}
                                 mountPath={mountPath}
                                 parent={store}
-                                params={p.viewParams}
+                                params={params}
                                 useDefaultWidth={auto}
                                 useDefaultHeight={auto}
                                 onViewSizeChange={(size: Size2d) => {

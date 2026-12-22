@@ -87,3 +87,23 @@ describe('mapPanZoomProps: a section a binding left null', () => {
         expect(map(data)).toEqual(mapPanZoomProps(stubReader(data)));
     });
 });
+
+describe('mapPanZoomProps: config.zoomLevels', () => {
+    const levelsOf = (config: Record<string, unknown>, output?: Record<string, unknown>) => {
+        const p = mapPanZoomProps(stubReader({ config, output }));
+        return [p.zoomLevels, p.zoomLevelParam, p.outputZoomLevel];
+    };
+    it('defaults: no levels, param zoomLevel, output 0', () => {
+        expect(levelsOf({})).toEqual([[], 'zoomLevel', 0]);
+    });
+    it('sorts the thresholds and drops the bad ones', () => {
+        expect(levelsOf({ zoomLevels: [2, 'x', 0.5, 2, -1], zoomLevelParam: 'detail' }))
+            .toEqual([[0.5, 2], 'detail', 0]);
+    });
+    it('a blank param name falls back to zoomLevel', () => {
+        expect(levelsOf({ zoomLevelParam: '  ' })[1]).toBe('zoomLevel');
+    });
+    it('reads the current output.zoomLevel', () => {
+        expect(levelsOf({}, { zoomLevel: 2 })[2]).toBe(2);
+    });
+});
