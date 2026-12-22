@@ -8,6 +8,8 @@ import {
     isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const td = new Date(2026, 5, 17); // fixed "today": Wed 2026-06-17 (Jun 1 2026 is a Monday)
 
@@ -1064,5 +1066,30 @@ describe('workWeekDays (#271)', () => {
 
     it('marks today', () => {
         expect(workWeekDays(wed, 1, [1, 2, 3, 4, 5], td).filter((c) => c.isToday).map((c) => c.iso)).toEqual(['2026-06-17']);
+    });
+});
+
+describe('workdayStart / workdayEnd schema patterns (#271)', () => {
+    // The Designer flags a value the pattern rejects, so the pattern must accept
+    // exactly what parseWorkHours reads (or '' = off) and reject the rest.
+    const schema = JSON.parse(fs.readFileSync(
+        path.join(__dirname, '../../../../common/src/main/resources/calendar.props.json'), 'utf8'));
+    const props = schema.properties.config.properties;
+    const startRe = new RegExp(props.workdayStart.pattern);
+    const endRe = new RegExp(props.workdayEnd.pattern);
+    const samples = ['', ' ', '7:30', '07:30', ' 07:30 ', '0:00', '00:00', '23:59', '24:00', '24:30', '25:00',
+        '7:5', '07:60', '7h30', '0730', '-1:00', '12:00:00', 'abc'];
+
+    it('accepts a start exactly when the parser reads it as one (with 24:00 as the end)', () => {
+        for (const v of samples) {
+            expect([v, startRe.test(v)]).toEqual([v, v.trim() === '' || parseWorkHours(v, '24:00') !== null]);
+        }
+    });
+
+    it('accepts an end exactly when the parser reads it as one (with 00:00 as the start)', () => {
+        for (const v of samples.filter((x) => !/^\s*0?0:00\s*$/.test(x))) {
+            expect([v, endRe.test(v)]).toEqual([v, v.trim() === '' || parseWorkHours('00:00', v) !== null]);
+        }
+        expect(endRe.test('00:00')).toBe(true);   // a valid time; only the pair 00:00 to 00:00 is empty
     });
 });
