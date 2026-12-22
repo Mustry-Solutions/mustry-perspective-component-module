@@ -40,7 +40,7 @@ export function Toolbar(props: ToolbarProps): React.ReactElement {
         onToggleMini, onSetView, onExport, onExportIcs, onSearch, onToggleFollow, onPrev, onToday, onNext
     } = props;
     return (
-        <div className="mustry-cal-toolbar">
+        <div className={`mustry-cal-toolbar${showSearch ? ' mustry-cal-toolbar--search' : ''}`}>
             {showMiniNav ? (
                 <button
                     type="button"

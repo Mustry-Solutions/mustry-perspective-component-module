@@ -134,14 +134,6 @@
         display: flex;
         align-items: center;
         gap: 4px;
-        // On a narrow calendar the nav gives way before the title: only the search
-        // box inside can shrink (down to its min-width), the buttons keep their size.
-        flex: 0 4 auto;
-        min-width: 0;
-
-        > button {
-            flex-shrink: 0;
-        }
     }
 
     // Export (CSV) toolbar button — an icon button matching the nav buttons.
@@ -185,12 +177,36 @@
         line-height: 1;
     }
 
-    // Toolbar search box (config.showSearch, writes state.filter). Shrinks before
-    // the nav buttons do on a narrow calendar.
+    // A toolbar with the search box (config.showSearch) has more to fit, so it
+    // gets its own layout; a toolbar without one keeps the original. The nav
+    // group (search + buttons) wraps onto a second row when the row is too
+    // narrow, rather than pushing its buttons off the edge, and on its row the
+    // search box takes the room the buttons leave. The view buttons never wrap
+    // their labels (Work week).
+    .mustry-cal-toolbar--search {
+        flex-wrap: wrap;
+        row-gap: 6px;
+
+        .mustry-cal-nav {
+            flex: 1 1 auto;
+            justify-content: flex-end;
+            min-width: 0;
+
+            > button {
+                flex-shrink: 0;
+            }
+        }
+
+        .mustry-cal-view-btn {
+            white-space: nowrap;
+        }
+    }
+
+    // Toolbar search box (config.showSearch, writes state.filter).
     .mustry-cal-search {
-        flex: 0 1 160px;
+        flex: 1 1 70px;
         min-width: 70px;
-        width: 160px;
+        max-width: 180px;
         height: 28px;
         padding: 0 8px;
         font: inherit;
@@ -555,14 +571,12 @@
     // --- view switcher (toolbar) ---
     .mustry-cal-views {
         display: flex;
-        flex-shrink: 0;
     }
 
     .mustry-cal-view-btn {
         font-family: inherit;
         font-size: 12px;
         padding: 4px 10px;
-        white-space: nowrap;   // a two-word label (Work week) stays one line; the search box gives way
         border: 1px solid var(--cal-border);
         background: var(--cal-bg);
         color: var(--cal-accent);
