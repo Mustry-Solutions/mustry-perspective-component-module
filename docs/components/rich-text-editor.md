@@ -25,9 +25,9 @@ Same philosophy as every component in this module: **controlled, read-from-data*
 `config.symbols` has two keys:
 
 - `mode`: `'extend'` (default) keeps the built-in groups and merges `groups` into them. `'replace'` shows only `groups`.
-- `groups`: `[{id, name, symbols}]`, in menu order. With `extend`, an entry whose `id` is built in replaces that group's symbols where it stands (an empty `symbols` list hides it); any other entry is added after the built-in groups.
+- `groups`: `[{id, name, symbols}]`, in menu order. An entry whose `id` is already in the menu (a built-in group with `extend`, or an earlier entry) updates that group where it stands: it takes the entry's `name` and `symbols` when given and keeps its own otherwise. An empty `symbols` list hides the group. Any other entry is added at the end.
 
-Built-in ids: `degree`, `temperature`, `fraction`, `math`, `greekLower`, `greekUpper`, `resistance`, `capacitance`, `voltage`, `current`, `power`, `pressure`, `length`, `flow`. Their names follow `config.locale`; `name` overrides one. A custom group needs its own `name`.
+Built-in ids: `degree`, `temperature`, `fraction`, `math`, `greekLower`, `greekUpper`, `resistance`, `capacitance`, `voltage`, `current`, `power`, `pressure`, `length`, `flow`. Their names follow `config.locale`. So `{"id": "degree", "name": "Angle"}` renames a group, and with `replace`, `{"id": "pressure"}` picks a built-in group as it is. A custom group without a `name` is named by its `id`, or else by its first symbols.
 
 ```json
 "symbols": {

@@ -24,12 +24,19 @@ export interface NamedSymbolGroup extends SymbolGroup {
     name: string;
 }
 
+/** One `config.symbols.groups` entry. Leaving out `name` keeps the group's
+ *  name; leaving out `symbols` keeps its symbols (see resolveSymbolGroups). */
+export interface SymbolGroupConfig {
+    id: string;
+    name?: string;
+    symbols?: string[];
+}
+
 /** `config.symbols`: 'extend' merges `groups` into the built-in ones,
  *  'replace' shows only `groups`. */
 export interface SymbolConfig {
     mode: 'extend' | 'replace';
-    /** `name` is optional: a built-in id falls back to its locale-pack name. */
-    groups: Array<SymbolGroup & { name?: string }>;
+    groups: SymbolGroupConfig[];
 }
 
 const chars = (s: string): string[] => Array.from(s);
@@ -56,10 +63,7 @@ export const DEFAULT_SYMBOL_GROUPS: ReadonlyArray<{ readonly id: SymbolGroupId; 
 ];
 
 /** Non-empty strings, first occurrence kept. */
-function cleanSymbols(raw: unknown): string[] {
-    if (!Array.isArray(raw)) {
-        return [];
-    }
+function cleanSymbols(raw: unknown[]): string[] {
     const out: string[] = [];
     raw.forEach((s) => {
         const v = s === null || s === undefined ? '' : String(s);
@@ -84,40 +88,56 @@ export function readSymbolConfig(raw: unknown): SymbolConfig {
             return {
                 id: e.id === null || e.id === undefined ? '' : String(e.id).trim(),
                 ...(name.trim() !== '' ? { name } : {}),
-                symbols: cleanSymbols(e.symbols)
+                // A missing list (not an empty one) means "keep the symbols".
+                ...(Array.isArray(e.symbols) ? { symbols: cleanSymbols(e.symbols) } : {})
             };
         })
     };
 }
 
+const has = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
+
 /**
  * The groups to offer, in order, with their names resolved.
  *
- * 'extend' starts from the built-in groups. A configured group whose id is
- * already in the list replaces that group's symbols where it stands (and its
- * name, when given); one with an empty `symbols` list removes the group. Other
- * configured groups are appended. 'replace' starts from an empty list.
+ * 'extend' starts from the built-in groups, 'replace' from an empty list.
+ * Each configured entry then either updates the group with its id that is
+ * already in the list, where it stands, or is appended. Updating takes the
+ * entry's `name` and `symbols` when given and keeps the group's own
+ * otherwise; an empty `symbols` list removes the group. So a later entry with
+ * the same id as an earlier one updates it, and in 'replace' an entry with a
+ * built-in id and no `symbols` brings that built-in group back.
  *
  * A group's name is its configured `name`, else the locale pack's name for its
- * id, else the id itself. A group that ends up with no symbols is left out.
+ * id, else the id itself, else its first symbols. A group that ends up with no
+ * symbols is left out.
  */
 export function resolveSymbolGroups(cfg: SymbolConfig, names: { [id: string]: string }): NamedSymbolGroup[] {
+    const builtIn = (id: string): string[] => {
+        const g = DEFAULT_SYMBOL_GROUPS.find((d) => d.id === id);
+        return g ? g.symbols.slice() : [];
+    };
     const list: Array<SymbolGroup & { name?: string }> = cfg.mode === 'replace'
         ? []
         : DEFAULT_SYMBOL_GROUPS.map((g) => ({ id: g.id, symbols: g.symbols.slice() }));
     cfg.groups.forEach((g) => {
         const at = g.id ? list.findIndex((x) => x.id === g.id) : -1;
         if (at >= 0) {
-            list[at] = { ...g, name: g.name !== undefined ? g.name : list[at].name };
+            list[at] = {
+                id: g.id,
+                name: g.name !== undefined ? g.name : list[at].name,
+                symbols: g.symbols !== undefined ? g.symbols : list[at].symbols
+            };
         } else {
-            list.push(g);
+            list.push({ id: g.id, name: g.name, symbols: g.symbols !== undefined ? g.symbols : builtIn(g.id) });
         }
     });
     return list
         .filter((g) => g.symbols.length > 0)
         .map((g) => ({
             id: g.id,
-            name: g.name !== undefined ? g.name : (names[g.id] || g.id || g.symbols.slice(0, 3).join(' ')),
+            name: g.name !== undefined ? g.name
+                : (has(names, g.id) && names[g.id]) || g.id || g.symbols.slice(0, 3).join(' '),
             symbols: g.symbols.slice()
         }));
 }

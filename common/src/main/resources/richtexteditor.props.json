@@ -245,12 +245,12 @@
                 "replace"
               ],
               "default": "extend",
-              "description": "'extend' = the built-in groups plus 'groups': an entry with a built-in id replaces that group's symbols in place (an empty symbols list hides it), any other entry is added after them. 'replace' = only 'groups'."
+              "description": "'extend' = the built-in groups plus 'groups': an entry with a built-in id updates that group in place, any other entry is added after them. 'replace' = only 'groups'."
             },
             "groups": {
               "type": "array",
               "default": [],
-              "description": "Custom groups, in menu order.",
+              "description": "Custom groups, in menu order. An entry whose id is already in the menu (built in, or an earlier entry) updates that group: its name and symbols when given, the existing ones otherwise.",
               "items": {
                 "type": "object",
                 "additionalProperties": false,
@@ -261,11 +261,11 @@
                   },
                   "name": {
                     "type": "string",
-                    "description": "Menu name. Optional for a built-in id, which then keeps its translated name."
+                    "description": "Menu name. Optional for a built-in id, which then keeps its translated name. Without one, a custom group is named by its id, else its first symbols."
                   },
                   "symbols": {
                     "type": "array",
-                    "description": "Entries to offer, each inserted as written: a symbol or a short unit such as 'kΩ'.",
+                    "description": "Entries to offer, each inserted as written: a symbol or a short unit such as 'kΩ'. Leave the key out to keep a built-in group's symbols (e.g. to rename it, or to pick it in 'replace' mode); an empty list hides the group.",
                     "items": {
                       "type": "string"
                     }

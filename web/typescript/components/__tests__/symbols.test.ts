@@ -66,6 +66,39 @@ describe('config.symbols', () => {
         expect(ids(groups)).not.toContain('greekUpper');
     });
 
+    it('extend: a name alone renames a built-in group and keeps its symbols', () => {
+        const groups = resolve({ groups: [{ id: 'degree', name: 'Angle' }] });
+        expect(groups[0]).toEqual({ id: 'degree', name: 'Angle', symbols: ['°', '′', '″'] });
+        expect(groups).toHaveLength(DEFAULT_SYMBOL_GROUPS.length);
+    });
+
+    it('a missing symbols list keeps the symbols, only an explicit empty one hides the group', () => {
+        expect(ids(resolve({ groups: [{ id: 'flow', symbols: null }] }))).toContain('flow');
+        expect(ids(resolve({ groups: [{ id: 'flow', symbols: [] }] }))).not.toContain('flow');
+    });
+
+    it('a later entry with the same id updates the earlier one', () => {
+        const groups = resolve({
+            mode: 'replace',
+            groups: [
+                { id: 'site', name: 'Site', symbols: ['P-101'] },
+                { id: 'site', symbols: ['P-102'] },
+                { id: 'site', name: 'Line 3' }
+            ]
+        });
+        expect(groups).toEqual([{ id: 'site', name: 'Line 3', symbols: ['P-102'] }]);
+    });
+
+    it('replace: a built-in id without symbols brings that built-in group back', () => {
+        const groups = resolve({ mode: 'replace', groups: [{ id: 'pressure' }, { id: 'site', name: 'Site' }] }, 'fr');
+        expect(groups).toEqual([{ id: 'pressure', name: 'Pression', symbols: DEFAULT_SYMBOL_GROUPS.find((g) => g.id === 'pressure')!.symbols }]);
+    });
+
+    it('an id that is an Object.prototype member is just an id', () => {
+        const groups = resolve({ mode: 'replace', groups: [{ id: 'constructor', symbols: ['a'] }, { id: 'toString', symbols: ['b'] }] });
+        expect(groups.map((g) => g.name)).toEqual(['constructor', 'toString']);
+    });
+
     it('replace: only the configured groups', () => {
         const groups = resolve({
             mode: 'replace',
