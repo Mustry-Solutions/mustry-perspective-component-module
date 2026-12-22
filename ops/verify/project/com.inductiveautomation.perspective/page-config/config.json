@@ -80,6 +80,10 @@
    "viewPath": "RteSymbols",
    "viewParams": {}
   },
+  "/rte-mentions": {
+   "viewPath": "RteMentions",
+   "viewParams": {}
+  },
   "/code": {
    "viewPath": "CodeDemo",
    "viewParams": {}
