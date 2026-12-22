@@ -19,7 +19,7 @@
         "type": "ia.display.label",
         "version": 0,
         "props": {
-          "text": "Pan & Zoom View demo (M0/M1) \u2014 the SynopticDemo view (2400\u00d71500) embedded and navigable: drag to pan, wheel to zoom toward the cursor, +/\u2212/home/fit controls, zoom badge. Click the button INSIDE the synoptic to prove embedded interactivity survives. 'Fly to Pump 3' writes the two-way state from a script. Shift + drag draws a box to zoom to.",
+          "text": "Pan & Zoom View demo (M0/M1) \u2014 the SynopticDemo view (2400\u00d71500) embedded and navigable: drag to pan, wheel to zoom toward the cursor, +/\u2212/home/fit controls, zoom badge. Click the button INSIDE the synoptic to prove embedded interactivity survives. 'Fly to Pump 3' writes the two-way state from a script.",
           "style": {
             "fontSize": "13px"
           }
