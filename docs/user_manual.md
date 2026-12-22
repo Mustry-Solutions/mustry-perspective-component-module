@@ -153,7 +153,9 @@ alarm.
 TipTap-based WYSIWYG for formatted operational text: headings, lists,
 tables, task lists, images (URL or library picker), fonts from an
 allowlist. Draft-based with Save/Discard; `display` mode renders read-only
-with live checklist write-back (`onTaskToggle`).
+with live checklist write-back (`onTaskToggle`). A symbols menu inserts
+units and symbols (°, Ω, µF, ±, ¼) by touch, mouse or keyboard;
+`config.symbols` extends or replaces its groups.
 
 ## 10. Code / JSON Editor
 
