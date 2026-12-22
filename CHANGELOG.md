@@ -8,6 +8,15 @@ deliberate decision, never an accident.
 
 ## [Unreleased]
 
+### Added
+- Pan & Zoom View docs: two recipes, both with a reference route in the verify
+  project. **Sync groups**: bind `state.zoom` and `state.center` of several
+  views bidirectionally to one session property, and they show the same
+  position without feeding each other (`/panzoom-sync`). **Opens where you
+  left it**: save the viewport per user from a change script and restore it on
+  startup (`/panzoom-restore`, with a `pzViewport` library script that keeps
+  one memory tag per user). e2e tests cover both (#319).
+
 ### Changed
 - The component reference moved out of the README into one page per component
   under `docs/components/`, linked from a components table in the README. The

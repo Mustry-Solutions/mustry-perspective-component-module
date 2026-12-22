@@ -11,6 +11,40 @@ Embeds any Perspective view and navigates it like a map. Component id `mustrysol
 - **Minimap** (`config.minimap`): corner overview with a **live preview of the embedded view** (`preview`; an inert copy refreshed at most once per second), a view rectangle you drag from where you grab it, and POI dots that show their name on hover and fly there on click. `show` toggles it, `position` picks the corner (it steps aside for the zoom controls and the Go-to dropdown), `width`/`height` set its maximum size (at most half the component). Hides itself while the whole content fits.
 - **Auto content size**: `config.contentWidth`/`contentHeight` set the coordinate space; `0` (default) measures the embedded view automatically.
 
+## Sync groups
+
+Two or more Pan & Zoom Views can show the same position: a view on two pages, or two panels side by side. Share one property between them:
+
+1. Define the shared property in **Session Properties** (Designer), for example `session.custom.pzSync = {"zoom": 0, "center": {"x": 0, "y": 0}}`. Defining it there means it exists before the bindings start. If it is missing, the bindings write `null` into the state and the session logs errors.
+2. On every view in the group, bind `props.state.zoom` to `session.custom.pzSync.zoom` and `props.state.center` to `session.custom.pzSync.center`: a property binding with **Bidirectional** on.
+
+Bind `zoom` and `center` only, not `state.target` or the whole `state`. A POI picked in one view flies that view and writes the destination; the others follow.
+
+Only the view the user navigates writes the state. The others animate to the new position over `config.flyToMs` and write nothing back, so the views never feed each other. A script that writes the shared property flies every view in the group. During a drag the write is debounced, so followers catch up when the pointer pauses or lets go. A session property shares the position between the views of one session, including other tabs.
+
+Reference: the `/panzoom-sync` route of the verify project (`PanZoomSync`), with counters that show which view wrote.
+
+## Opens where you left it
+
+The component stores nothing between sessions. To restore each user's viewport, save it to a user-scoped store and read it back on startup. A memory tag per user or a database row keyed by user name both work.
+
+- **Save**: a change script on the component's `props.state`. Check `origin == 'Browser'`, so only the user's own navigation is saved, not the restore below or other scripts. The component already debounces its writes.
+- **Restore**: the component's `onStartup` script. Write the whole state in one go; writing `zoom` and then `center` separately animates twice.
+
+```python
+# props.state change script
+if str(origin) == 'Browser' and currentValue is not None:
+    s = self.props.state
+    pzViewport.save(self.session.props.auth.user.userName, 'plant-overview', s.zoom, s.center.x, s.center.y)
+
+# onStartup
+saved = pzViewport.load(self.session.props.auth.user.userName, 'plant-overview')
+if saved:
+    self.props.state = {'zoom': saved['zoom'], 'center': saved['center'], 'target': ''}
+```
+
+`pzViewport` is a reference project library in the verify project (`ops/verify/project/ignition/script-python/pzViewport`). It keeps one String memory tag per user and screen under `[default]PanZoom/Viewports`. See it working on the `/panzoom-restore` route. Without a login, every anonymous user shares one saved view. In a sync group, restore into the shared property instead of `props.state`.
+
 ## Theming
 
 Override the `--pz-*` variables via a style class / project stylesheet: `--pz-accent`, `--pz-alert`, `--pz-text`, `--pz-muted`, `--pz-border`, `--pz-bg`, `--pz-canvas`.
