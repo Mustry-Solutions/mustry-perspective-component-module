@@ -17,7 +17,7 @@ import { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import {
     Mentionable, RteFeatures, countChars, imageSrcWithinPolicy, mentionRelabels, pasteTrimRanges, sanitizeUrl
 } from './richTextLogic';
-import { PaletteEntry, RtePalettes, matchPalette } from './paletteLogic';
+import { ColorSpelling, PaletteEntry, RtePalettes, matchPalette } from './paletteLogic';
 
 /** What the extension set (and so the document schema) is built from. */
 export interface RteSchemaOpts {
@@ -197,6 +197,30 @@ export function policyImage(maxKb: number) {
 }
 
 /**
+ * The browser's spelling of a CSS colour: what it writes into a style
+ * attribute, which is what the editor's HTML holds (matchPalette says why it
+ * matters). Under node, with no document, values are compared as written.
+ */
+export function browserColorSpelling(): ColorSpelling {
+    if (typeof document === 'undefined') {
+        return (v) => v;
+    }
+    const probe = document.createElement('span').style;
+    const seen = new Map<string, string>();
+    return (v) => {
+        let out = seen.get(v);
+        if (out === undefined) {
+            probe.color = '';
+            probe.color = v;
+            // Not a colour the browser knows: compare it as written.
+            out = probe.color || v;
+            seen.set(v, out);
+        }
+        return out;
+    };
+}
+
+/**
  * TextStyle (the `<span style>` mark that carries fonts and text colour),
  * parsing only a span with a style this schema keeps: a font family when
  * fonts are on, a palette colour when text colour is on. Stock TextStyle
@@ -205,9 +229,9 @@ export function policyImage(maxKb: number) {
  * colour was dropped. The stock rule still runs first: it copies an outer
  * span's style onto nested spans, which the check then sees.
  */
-export function paletteTextStyle(fonts: boolean, colors: PaletteEntry[] | null) {
+export function paletteTextStyle(fonts: boolean, colors: PaletteEntry[] | null, spell: ColorSpelling = browserColorSpelling()) {
     const keeps = (el: HTMLElement): boolean => (fonts && !!getStyleProperty(el, 'font-family'))
-        || (!!colors && matchPalette(getStyleProperty(el, 'color'), colors) !== null);
+        || (!!colors && matchPalette(getStyleProperty(el, 'color'), colors, spell) !== null);
     return TextStyle.extend({
         parseHTML() {
             return ((this.parent?.() || []) as TagParseRule[]).map((rule) => ({
@@ -223,12 +247,13 @@ export function paletteTextStyle(fonts: boolean, colors: PaletteEntry[] | null) 
 
 /**
  * TipTap's Color, held to the palette: markup can only bring in a colour
- * the palette lists, stored in the palette's own spelling (matchPalette),
- * and the style written out is `color: <palette value>` and nothing else.
+ * the palette lists, kept in the document in the palette's own spelling
+ * (matchPalette), and the style written out is `color: <palette value>`
+ * and nothing else.
  * Whatever else a crafted style attribute declares never reaches the
  * document. The controller is rebuilt when the palette changes.
  */
-export function paletteColor(palette: PaletteEntry[]) {
+export function paletteColor(palette: PaletteEntry[], spell: ColorSpelling = browserColorSpelling()) {
     return Color.extend({
         addGlobalAttributes() {
             return [{
@@ -236,9 +261,9 @@ export function paletteColor(palette: PaletteEntry[]) {
                 attributes: {
                     color: {
                         default: null,
-                        parseHTML: (el: HTMLElement) => matchPalette(getStyleProperty(el, 'color'), palette),
+                        parseHTML: (el: HTMLElement) => matchPalette(getStyleProperty(el, 'color'), palette, spell),
                         renderHTML: (attrs: Record<string, unknown>) => {
-                            const c = matchPalette(attrs.color as string | null, palette);
+                            const c = matchPalette(attrs.color as string | null, palette, spell);
                             return c ? { style: `color: ${c}` } : {};
                         }
                     }
@@ -258,9 +283,9 @@ export function paletteColor(palette: PaletteEntry[]) {
  * and the Mod-Shift-H shortcut are off: they set a highlight without a
  * colour, which the next parse would drop.
  */
-export function paletteHighlight(palette: PaletteEntry[]) {
+export function paletteHighlight(palette: PaletteEntry[], spell: ColorSpelling = browserColorSpelling()) {
     const pick = (el: HTMLElement): string | null =>
-        matchPalette(el.getAttribute('data-color') || getStyleProperty(el, 'background-color'), palette);
+        matchPalette(el.getAttribute('data-color') || getStyleProperty(el, 'background-color'), palette, spell);
     return Highlight.extend({
         addAttributes() {
             return {
@@ -268,7 +293,7 @@ export function paletteHighlight(palette: PaletteEntry[]) {
                     default: null,
                     parseHTML: pick,
                     renderHTML: (attrs: Record<string, unknown>) => {
-                        const c = matchPalette(attrs.color as string | null, palette);
+                        const c = matchPalette(attrs.color as string | null, palette, spell);
                         return c ? { 'data-color': c, style: `background-color: ${c}; color: inherit` } : {};
                     }
                 }

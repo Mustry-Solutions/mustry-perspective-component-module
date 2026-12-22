@@ -289,7 +289,7 @@
       }
      },
      "data": {
-      "content": "<p><span style=\"color: #C00000\">alarm</span> and <span style=\"color: var(--error, #de1b1b)\">built-in red</span>, <mark data-color=\"rgb(255 230 0 / 40%)\">marker</mark>.</p>"
+      "content": "<p><span style=\"color: #C00000\">alarm</span>, <span style=\"color: rgb(192, 0, 0);\">saved alarm</span> and <span style=\"color: var(--error, #de1b1b)\">built-in red</span>, <mark data-color=\"rgb(255 230 0 / 40%)\">marker</mark>.</p>"
      }
     },
     "meta": {

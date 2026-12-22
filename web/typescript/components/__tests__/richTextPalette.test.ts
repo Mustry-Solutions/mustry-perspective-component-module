@@ -82,6 +82,17 @@ describe('matchPalette: only palette colours enter the document', () => {
         expect(matchPalette(' var( --error , #de1b1b ) ', PALETTES.color)).toBe(RED);
     });
 
+    it('matches the browser\'s spelling of a palette colour, as a saved note holds it', () => {
+        // What a browser writes into a style attribute: literal colours as
+        // rgb(), values with var() as written.
+        const browser = (v: string): string => (v.toLowerCase() === '#c00000' ? 'rgb(192, 0, 0)' : v);
+        const own = [{ value: '#C00000', name: 'Alarm' }];
+        expect(matchPalette('rgb(192, 0, 0)', own, browser)).toBe('#C00000');
+        expect(matchPalette('#c00000', own, browser)).toBe('#C00000');
+        expect(matchPalette('rgb(192, 0, 1)', own, browser)).toBeNull();
+        expect(matchPalette('rgb(192, 0, 0)', own)).toBeNull();
+    });
+
     it('drops a colour outside the palette, even one that looks the same on screen', () => {
         expect(matchPalette('red', PALETTES.color)).toBeNull();
         expect(matchPalette('#de1b1b', PALETTES.color)).toBeNull();

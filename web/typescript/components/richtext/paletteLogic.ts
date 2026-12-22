@@ -77,19 +77,27 @@ function sameKey(v: string): string {
     return v.toLowerCase().replace(/\s*([(),/])\s*/g, '$1').replace(/\s+/g, ' ').trim();
 }
 
+/** How a colour is spelled before comparing (see matchPalette). */
+export type ColorSpelling = (value: string) => string;
+
 /**
  * The palette entry a colour read from markup stands for, as the palette
  * writes it, or null when it is not in the palette. Parsing keeps only
- * palette colours, so data.content holds a palette value or nothing, and
- * returning the palette's own spelling makes the round trip exact.
+ * palette colours, so the document holds a palette value or nothing.
+ *
+ * `spell` puts both sides in one spelling first. The browser rewrites a
+ * style attribute when the editor writes its HTML: a palette '#C00000' is
+ * stored as 'rgb(192, 0, 0)', and only a value with var() in it stays as
+ * written. The editor passes the browser's own spelling, so a saved note
+ * matches its palette again on the next load.
  */
-export function matchPalette(raw: string | null | undefined, palette: PaletteEntry[]): string | null {
+export function matchPalette(raw: string | null | undefined, palette: PaletteEntry[], spell: ColorSpelling = (v) => v): string | null {
     const v = safeCssColor(raw);
     if (!v) {
         return null;
     }
-    const key = sameKey(v);
-    const hit = palette.find((e) => sameKey(e.value) === key);
+    const key = sameKey(spell(v));
+    const hit = palette.find((e) => sameKey(spell(e.value)) === key);
     return hit ? hit.value : null;
 }
 

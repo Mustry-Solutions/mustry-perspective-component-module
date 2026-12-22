@@ -31,8 +31,8 @@ deliberate decision, never an accident.
   they work by touch, mouse and keyboard. `config.palette.color` and
   `.highlight` replace the built-in palettes, which use Perspective theme
   variables (`var(--error, #de1b1b)`) and translucent tints, so notes stay
-  readable in light and dark themes. The palette value is stored in
-  `data.content` as written; any other colour is dropped when content is
+  readable in light and dark themes. `data.content` holds the palette value
+  (theme variables as written); any other colour is dropped when content is
   bound or pasted. Adds the TipTap Highlight extension to the bundle (#287).
 
 ### Changed

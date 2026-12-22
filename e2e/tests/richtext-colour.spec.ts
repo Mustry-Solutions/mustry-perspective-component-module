@@ -61,9 +61,10 @@ test('richtext colour: bound content keeps palette colours and drops everything 
     await open(page);
     for (const root of [editor(page), display(page)]) {
         await expect(root.locator('span[style]')).toHaveCount(2);
-        await expect(root.getByText('leak')).toHaveAttribute('style', `color: ${RED}`);
+        // The browser's spelling of the style: a var() value as written.
+        await expect(root.getByText('leak')).toHaveAttribute('style', `color: ${RED};`);
         // A crafted style keeps only its palette colour: no position, no url().
-        await expect(root.getByText('crafted')).toHaveAttribute('style', 'color: var(--success, #038537)');
+        await expect(root.getByText('crafted')).toHaveAttribute('style', 'color: var(--success, #038537);');
         await expect(root.getByText('crafted')).not.toHaveAttribute('onclick', /.*/);
         // An off-palette colour is dropped, text and all kept.
         await expect(root).toContainText('Pasted: lime, crafted');
@@ -89,12 +90,12 @@ test('richtext colour: a swatch colours the selection and Save stores the palett
     await expect(popup(page).getByRole('menuitemradio')).toHaveCount(6);
     await popup(page).getByRole('menuitemradio', { name: 'Blue' }).click();
     await expect(popup(page)).toHaveCount(0);
-    await expect(editor(page).getByText('Pump')).toHaveAttribute('style', `color: ${BLUE}`);
+    await expect(editor(page).getByText('Pump')).toHaveAttribute('style', `color: ${BLUE};`);
     // The button's bar shows the selection's colour.
     await expect(button.locator('.mustry-rte-palette-bar')).toHaveAttribute('style', /background-color/);
     await save(page);
-    await expect(saved(page)).toContainText(`<span style="color: ${BLUE}">Pump</span>`);
-    await expect(display(page).getByText('Pump')).toHaveAttribute('style', `color: ${BLUE}`);
+    await expect(saved(page)).toContainText(`<span style="color: ${BLUE};">Pump</span>`);
+    await expect(display(page).getByText('Pump')).toHaveAttribute('style', `color: ${BLUE};`);
 });
 
 test('richtext colour: the highlight popup works from the keyboard', async ({ page }) => {
@@ -122,7 +123,7 @@ test('richtext colour: the highlight popup works from the keyboard', async ({ pa
     await expect(editor(page)).toBeFocused();
     await save(page);
     await expect(saved(page)).toContainText(
-        `<mark data-color="${ORANGE_HL}" style="background-color: ${ORANGE_HL}; color: inherit">restart</mark>`
+        `<mark data-color="${ORANGE_HL}" style="background-color: ${ORANGE_HL}; color: inherit;">restart</mark>`
     );
 });
 
@@ -158,7 +159,7 @@ test('richtext colour: with the features off the buttons go and the colours are 
     // Back on: the bound note shows its colours again.
     await page.getByRole('button', { name: 'Toggle text colour' }).click();
     await page.getByRole('button', { name: 'Toggle highlight' }).click();
-    await expect(editor(page).getByText('leak')).toHaveAttribute('style', `color: ${RED}`);
+    await expect(editor(page).getByText('leak')).toHaveAttribute('style', `color: ${RED};`);
     await expect(editor(page).locator('mark')).toHaveCount(1);
 });
 
@@ -166,8 +167,11 @@ test('richtext colour: config.palette replaces the built-in palette', async ({ p
     await open(page);
     const root = customRoot(page);
     const pm = root.locator('.ProseMirror');
-    // Stored in the palette's spelling; the built-in red is not in this palette.
-    await expect(pm.getByText('alarm')).toHaveAttribute('style', 'color: #C00000');
+    // '#C00000' as the browser writes it. A saved note holds that spelling
+    // ("saved alarm") and still matches the palette; the built-in red is not
+    // in this palette.
+    await expect(pm.getByText('alarm', { exact: true })).toHaveAttribute('style', 'color: rgb(192, 0, 0);');
+    await expect(pm.getByText('saved alarm')).toHaveAttribute('style', 'color: rgb(192, 0, 0);');
     await expect(pm.locator('span', { hasText: 'built-in red' })).toHaveCount(0);
     await expect(pm.locator('mark')).toHaveAttribute('data-color', 'rgb(255 230 0 / 40%)');
     await root.getByRole('button', { name: 'Tekstkleur' }).click();
@@ -188,7 +192,7 @@ test('richtext colour: the theme variables follow a switch to the dark theme', a
     await expect(editor(page).getByText('leak')).toHaveCSS('color', 'rgb(245, 83, 83)');
     await expect(display(page).getByText('crafted')).toHaveCSS('color', 'rgb(10, 166, 72)');
     // The stored value does not change with the theme.
-    await expect(editor(page).getByText('leak')).toHaveAttribute('style', `color: ${RED}`);
+    await expect(editor(page).getByText('leak')).toHaveAttribute('style', `color: ${RED};`);
     await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
     await page.getByRole('button', { name: 'Light theme' }).click();
     await expect(editor(page).getByText('leak')).toHaveCSS('color', 'rgb(222, 27, 27)');
