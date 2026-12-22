@@ -6,7 +6,10 @@
 # component stores nothing itself; any user-scoped store works the same way
 # (a database row keyed by user name, for example).
 
+import hashlib
+
 BASE = "[default]PanZoom/Viewports"
+MAX_NAME = 255   # Ignition rejects a longer tag name as "not a valid tag name"
 
 log = system.util.getLogger("MustryPanZoom.verify")
 
@@ -16,16 +19,27 @@ SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
 def _encode(text):
     # Keeps ASCII letters and digits and escapes everything else, "_" included,
-    # as "_" plus four hex digits. Every name maps to its own tag name: "j.doe",
-    # "j-doe" and "j_doe" stay apart.
-    return "".join(c if c in SAFE else "_%04x" % ord(c) for c in text)
+    # as "_" plus six hex digits: wide enough for any code point, so every name
+    # maps to its own tag name. "j.doe", "j-doe" and "j_doe" stay apart, and so
+    # do U+1F600 and U+1F60 followed by "0".
+    return "".join(c if c in SAFE else "_%06x" % ord(c) for c in text)
+
+
+def _tagName(text):
+    # An escape takes seven characters, so a name of about 37 non-ASCII
+    # characters already passes MAX_NAME. Those get a SHA-256 of the name
+    # instead, marked "_h", which _encode never produces ("h" is not hex).
+    name = _encode(text)
+    if len(name) <= MAX_NAME:
+        return name
+    return "_h" + hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def _path(user, screen):
     # A folder per user keeps (user, screen) pairs apart. No login: the
     # anonymous folder, a name _encode never produces ("n" is not hex).
-    folder = _encode(user) if user else "_anonymous"
-    return "%s/%s/%s" % (BASE, folder, _encode(screen))
+    folder = _tagName(user) if user else "_anonymous"
+    return "%s/%s/%s" % (BASE, folder, _tagName(screen))
 
 
 def save(user, screen, zoom, x, y):

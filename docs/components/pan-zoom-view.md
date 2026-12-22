@@ -47,7 +47,7 @@ if saved:
     self.props.state = {'zoom': saved['zoom'], 'center': saved['center'], 'target': ''}
 ```
 
-`pzViewport` is the reference [project library in the verify project](../../ops/verify/project/ignition/script-python/pzViewport/code.py). It keeps one String memory tag per user and screen at `[default]PanZoom/Viewports/<user>/<screen>`, escaping every character but ASCII letters and digits so that no two users share a tag. See it working on the `/panzoom-restore` route. Without a login, every anonymous user shares one saved view. In a sync group, restore into the shared property instead of `props.state`.
+`pzViewport` is the reference [project library in the verify project](../../ops/verify/project/ignition/script-python/pzViewport/code.py). It keeps one String memory tag per user and screen at `[default]PanZoom/Viewports/<user>/<screen>`, escaping every character but ASCII letters and digits so that no two users share a tag. A name too long for a tag name (255 characters) gets a hash instead. See it working on the `/panzoom-restore` route. Without a login, every anonymous user shares one saved view. In a sync group, restore into the shared property instead of `props.state`.
 
 ## Theming
 
