@@ -68,14 +68,15 @@ To publish one:
    It isn't a required check, so `main` can be red on it. The workflow stops if
    the commit isn't on `main`, if the job didn't pass, if the tag's SDK isn't the
    one in `ops/ignition-2027.env`, or if `X.Y.Z` isn't higher than every published
-   beta build's. If you tagged before the job finished, wait
-   for it, then re-run the failed Release run: the tag doesn't need replacing.
+   beta build's. If the job was pending when you tagged, wait for it to pass.
+   Confirm from the failed run that signing never started, then push a fresh
+   release tag for a new build. Reruns can only restore signed artifacts.
 2. Tag that commit `vX.Y.Z-ignition<sdk>`, with `X.Y.Z` taken from the fallback
    version in `build.gradle.kts` on `main` as it is now (not at an older commit
    you may be tagging), and push the tag:
    ```bash
-   git tag -a v0.9.2-ignition2027.2.0-beta1 -m "0.9.2 for Ignition 2027.2.0-beta1"
-   git push origin v0.9.2-ignition2027.2.0-beta1
+   git tag -a v0.10.1-ignition2027.2.0-beta3 -m "0.10.1 for Ignition 2027.2.0-beta3"
+   git push origin v0.10.1-ignition2027.2.0-beta3
    ```
 
 The Release workflow reads the SDK from the tag, builds and signs on Java 25, and:
@@ -109,26 +110,14 @@ step isn't implemented yet because the final SDK doesn't exist.
 
 ## Signing secrets
 
-Signing runs only in the Release workflow, from repository secrets
-(**Settings → Secrets and variables → Actions**). Add all five:
+Only a pushed release tag uses DigiCert KeyLocker. The release builds unsigned,
+then signs each tested `.modl` once and verifies its contents. Ignition requires
+a signature for each file inside the module. Manuals and other downloads stay
+outside this step. CI and manual dry runs use no DigiCert signatures.
 
-| Secret | What |
-|---|---|
-| `SIGNING_KEYSTORE_B64` | Base64 of the signing keystore (`.p12`/`.jks`) — `base64 -i keystore.p12` |
-| `SIGNING_CERT_B64` | Base64 of the certificate chain (`.pem`) |
-| `SIGNING_KEYSTORE_PASSWORD` | Keystore password |
-| `SIGNING_CERT_ALIAS` | Key alias inside the keystore |
-| `SIGNING_CERT_PASSWORD` | Key password (often the same as the keystore password) |
-
-To check the secrets without releasing, run the **Release** workflow by hand
-(**Actions → Release → Run workflow**) with a plain `x.y.z` version, or a
-`x.y.z-ignition<sdk>` one to check a beta build. A manual run is always a dry run: it builds and signs, and uploads the signed `.modl`
-as a workflow artifact. Only a pushed tag publishes a release.
-
-If any are missing, the release fails fast with a message naming them. The
-signing material is **never** committed; the local dev keystore under
-`ops/signing/` (git-ignored, self-signed) is for the dev gateway only and is
-unrelated to release signing.
+The signing action needs the organisation secrets `SM_HOST`, `SM_API_KEY`,
+`SM_CLIENT_CERT_FILE_B64`, `SM_CLIENT_CERT_PASSWORD` and `SM_KEYPAIR_ALIAS`.
+A run that already reached signing refuses another attempt for the same target.
 
 ## Local / dev builds
 

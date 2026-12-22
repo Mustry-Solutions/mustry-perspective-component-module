@@ -1,6 +1,6 @@
 # ops/ — local development gateway
 
-Helper scripts for running a disposable **Ignition 8.3.10** gateway in Docker so you
+Helper scripts for running a disposable **Ignition 8.3.11** gateway in Docker so you
 can build, install, and test this module locally. The gateway is defined in
 [`../docker-compose.yml`](../docker-compose.yml).
 
@@ -47,7 +47,7 @@ module with no prompt. You only commission again after `teardown.sh --purge`.
 > lets anonymous sessions write from the sample views. Anyone who can reach those views can take
 > over the gateway's user source, including setting `admin`'s password, and
 > `docker-compose.yml` publishes the ports on all interfaces, not only localhost. See
-> "Capability flags are not security" in the main README.
+> ["Capability flags are not security"](../docs/components/admin-family.md#capability-flags-are-not-security).
 
 ## Scripts
 
@@ -77,7 +77,7 @@ ops/teardown.sh     # stop when done (keeps state)
 
 ## How it works
 
-- The gateway is `inductiveautomation/ignition:8.3.10`, edition `standard` (includes Perspective).
+- The gateway is `inductiveautomation/ignition:8.3.11`, edition `standard` (includes Perspective).
 - `ops/lib.sh` generates a self-signed dev keystore under `ops/signing/` (once), then
   builds **and signs** the module by passing `-Pignition.signing.*` to Gradle. A plain
   `./gradlew build` with no signing properties still works and produces an *unsigned* build.

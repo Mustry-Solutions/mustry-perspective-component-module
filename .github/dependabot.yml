@@ -3,6 +3,18 @@ version: 2
 # suite), so tooling that ships nothing updates monthly and in one PR per
 # directory. Security updates for npm and Actions do not wait for these
 # schedules. /web (the code that ships) and Gradle keep a weekly schedule.
+
+# Inductive Automation's npm registry (web/.npmrc). Dependabot's proxy only
+# reaches hosts declared here, and GitHub wants a secret credential even for a
+# public registry. IA_NPM_TOKEN is a placeholder, "public.anonymous": Nexus
+# returns 401 for a made-up token unless it contains a dot. Undocumented, so
+# if the weekly /web run starts failing with a 401, check this first.
+registries:
+  inductive-automation:
+    type: npm-registry
+    url: https://nexus.inductiveautomation.com/repository/node-packages/
+    token: ${{secrets.IA_NPM_TOKEN}}
+
 updates:
   # Root lint workspace (ESLint + typescript-eslint + plugins). Separate from
   # /web: it ships nothing, so majors here are safe to take automatically — a
@@ -11,7 +23,7 @@ updates:
   # Grouped because these packages are peer-locked to each other and CANNOT
   # move independently: `@eslint/js@10` declares `peerDependencies:
   # {eslint: ^10.0.0}`, so a lone bump of either is unmergeable by
-  # construction, and eslint-plugin-react's peer range gates the whole set.
+  # construction, and typescript-eslint's peer range gates the whole set.
   # Ungrouped, dependabot opened two permanently-red PRs (#86, #88) for one
   # upgrade. One PR that goes green when the ecosystem is ready is the point.
   #
@@ -36,6 +48,7 @@ updates:
           - "typescript-eslint"
           - "@typescript-eslint/*"
           - "eslint-plugin-*"
+          - "@eslint-react/*"
       eslint-major:
         update-types: ["major"]
         patterns:
@@ -44,10 +57,13 @@ updates:
           - "typescript-eslint"
           - "@typescript-eslint/*"
           - "eslint-plugin-*"
+          - "@eslint-react/*"
 
   # Web components (React / TypeScript / webpack toolchain)
   - package-ecosystem: npm
     directory: /web
+    registries:
+      - inductive-automation
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

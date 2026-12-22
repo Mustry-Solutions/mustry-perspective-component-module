@@ -48,8 +48,14 @@ jobs:
           # so HEAD^1..HEAD is exactly what the PR changes.
           fetch-depth: 2
 
-      # build:    anything but docs. README.md counts as code: the Jest suite
-      #           checks it against the components (docSync.test.ts).
+      - name: Check module signing policy
+        uses: Mustry-Solutions/.github/actions/check-signing@6633211d753921525c7e84656bdd46cc1554c00c
+        with:
+          mode: single
+
+      # build:    anything but docs. README.md and docs/components/ count as
+      #           code: the Jest suite checks them against the components
+      #           (docSync.test.ts).
       # e2e:      anything but docs and README.md.
       # e2e_2027: the advisory 2027 suite runs on every main commit (the beta
       #           release gate needs it there) and on demand; on a PR only when
@@ -68,7 +74,7 @@ jobs:
           while IFS= read -r f; do
             [ -n "$f" ] || continue
             case "$f" in
-              README.md) build=true ;;
+              README.md|docs/components/*) build=true ;;
               docs/*|.claude/*|.github/ISSUE_TEMPLATE/*|.github/CODEOWNERS|.github/dependabot.yml|*.md|LICENSE) ;;
               *) build=true; e2e=true ;;
             esac

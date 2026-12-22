@@ -166,7 +166,7 @@ export class RolesEditor extends React.Component<RolesEditorProps, RolesEditorSt
                         <button
                             type="button"
                             className={'mustry-users-manage-btn' + (managing ? ' mustry-users-manage-btn--active' : '')}
-                            onClick={() => this.setState({ managing: !this.state.managing, renaming: null, confirming: null })}
+                            onClick={() => this.setState((s) => ({ managing: !s.managing, renaming: null, confirming: null }))}
                         >
                             <span className="mustry-confirm-stack">
                                 <span className={managing ? 'mustry-confirm-ghost' : undefined}>{labels.manageRoles}</span>

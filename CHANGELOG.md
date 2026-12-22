@@ -8,6 +8,21 @@ deliberate decision, never an accident.
 
 ## [Unreleased]
 
+### Changed
+- The component reference moved out of the README into one page per component
+  under `docs/components/`, linked from a components table in the README. The
+  Designer descriptions of the admin managers' capability flags now point to
+  `docs/components/admin-family.md` instead of the README.
+
+### Fixed
+- Data Grid: quick key presses on a column's resize handle could get lost, so
+  the column ended narrower than asked, sometimes at the width of the first
+  press. The first press adds the column to `state.columnLayout.widths`, and
+  the gateway's confirmation of that write replaced any width written before it
+  arrived. The grid now writes a width only once the previous one is confirmed,
+  each press builds on the width the one before asked for, and the last width
+  is the one stored. A mouse resize goes the same way (#91).
+
 ## [0.10.0] - 2026-11-18
 
 ### Security: the admin reference scripts authorize their writes

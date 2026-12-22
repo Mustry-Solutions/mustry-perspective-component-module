@@ -622,9 +622,7 @@ export class ResourceTimeline extends Component<ComponentProps<TimelineProps>, R
     }
 
     private updateEditor(patch: Partial<TlEditor>): void {
-        if (this.state.editor) {
-            this.setState({ editor: { ...this.state.editor, ...patch } });
-        }
+        this.setState((s) => (s.editor ? { editor: { ...s.editor, ...patch } } : null));
     }
 
     private editorCancel = (): void => {
@@ -662,7 +660,8 @@ export class ResourceTimeline extends Component<ComponentProps<TimelineProps>, R
             this.writeWindow(pageCustomWindow(c, dir, this.props.props.timezone));
             return;
         }
-        this.setState({ anchorMs: pageAnchorMs(this.state.anchorMs, dir, this.props.props.zoom, this.props.props.timezone) });
+        const { zoom, timezone } = this.props.props;
+        this.setState((s) => ({ anchorMs: pageAnchorMs(s.anchorMs, dir, zoom, timezone) }));
     }
 
     private prev = (): void => this.step(-1);

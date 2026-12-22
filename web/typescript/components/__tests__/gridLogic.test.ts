@@ -1,5 +1,5 @@
 import {
-    GridColumn, MIN_COL_PX, OVERSCAN_ROWS, keyResizeWidth,
+    GridColumn, MIN_COL_PX, OVERSCAN_ROWS, keyResizeWidth, widthsByField, withColumnWidths,
     cellText, columnLayout, gridIsEmpty, visibleRowRange
 } from '../grid/gridLogic';
 import { mapGridProps } from '../grid/gridProps';
@@ -653,5 +653,19 @@ describe('keyResizeWidth (#91)', () => {
         expect(keyResizeWidth(120, 'ArrowLeft', { ...none, alt: true })).toBeNull();
         expect(keyResizeWidth(120, 'ArrowRight', { ...none, ctrl: true })).toBeNull();
         expect(keyResizeWidth(120, 'ArrowRight', { ...none, meta: true })).toBeNull();
+    });
+});
+
+describe('column widths in state.columnLayout.widths (#91)', () => {
+    it('reads the entries by field and drops unusable ones', () => {
+        expect(widthsByField([{ field: 'qty', width: 80 }, { field: '', width: 90 }, { field: 'a', width: 0 },
+            { field: 'b', width: 'wide' }, null, { field: 'c', width: '120' }])).toEqual({ qty: 80, c: 120 });
+        expect(widthsByField(null)).toEqual({});
+    });
+    it('sets the changed columns, keeping the others in their order', () => {
+        expect(withColumnWidths({ a: 100, qty: 80, b: 60 }, { qty: 90 }))
+            .toEqual([{ field: 'a', width: 100 }, { field: 'qty', width: 90 }, { field: 'b', width: 60 }]);
+        expect(withColumnWidths({ a: 100 }, { qty: 80, b: 50 }))
+            .toEqual([{ field: 'a', width: 100 }, { field: 'qty', width: 80 }, { field: 'b', width: 50 }]);
     });
 });

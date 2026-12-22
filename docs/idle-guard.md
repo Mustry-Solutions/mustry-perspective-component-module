@@ -1,8 +1,8 @@
 # Idle Guard: engineering reference
 
 How the Idle Guard (`mustrysolutions.perspective.screensaver.idleguard`) works,
-its props, and how it is tested. The user-facing section is in the
-[README](../README.md#idle-guard-screensaver).
+its props, and how it is tested. The user-facing page is
+[components/idle-guard.md](components/idle-guard.md).
 
 **It is a browser overlay, not an access control or a safety function.**
 Anyone with the browser's developer tools can remove it. Never document or
@@ -389,7 +389,7 @@ Never call a guard change done because the build is green: open
 the console is clean.
 
 What the e2e suite proves, on a real gateway (the dev/e2e gateway runs
-Ignition 8.3.10; the module supports 8.3.6 and newer):
+Ignition 8.3.11; the module supports 8.3.6 and newer):
 
 - idle after the timeout, wake on movement beyond the jitter threshold, page
   state intact;

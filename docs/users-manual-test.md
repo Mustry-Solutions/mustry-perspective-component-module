@@ -30,7 +30,7 @@ The committed demo at `/users` (verify project) binds the gateway's
       (roles and re-read flags, `adminAuth.refusal` in the reference scripts),
       `props.config` is `PROTECTED`, and `DEMO_ANONYMOUS_VIEWS` is deleted. A
       security level doesn't replace this: see "Capability flags are not
-      security" in the README.
+      security" in `docs/components/admin-family.md`.
 - [ ] `config.allowPasswordChange` is OFF unless the page is TLS-terminated
       end-to-end; verify the staged password never appears in
       `output.*`, `state.*`, session props or the browser console.

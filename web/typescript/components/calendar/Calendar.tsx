@@ -406,9 +406,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     }
 
     private updateEditor(patch: Partial<Editor>): void {
-        if (this.state.editor) {
-            this.setState({ editor: { ...this.state.editor, ...patch } });
-        }
+        this.setState((s) => (s.editor ? { editor: { ...s.editor, ...patch } } : null));
     }
 
     private toggleEditorAllDay(allDay: boolean): void {
@@ -668,12 +666,12 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             return;
         }
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        this.setState({
+        this.setState((s) => ({
             mini: {
                 rect: { top: r.top, bottom: r.bottom, left: r.left, right: r.right },
-                month: startOfMonth(this.state.cursor)
+                month: startOfMonth(s.cursor)
             }
-        });
+        }));
         this.miniDismiss.open();
     };
 

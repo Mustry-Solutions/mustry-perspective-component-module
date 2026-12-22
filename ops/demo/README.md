@@ -28,7 +28,7 @@ full-screen (Cmd-Ctrl-F in Chrome).
 
 The demo has no login, so the Admin tab's writes rely on a demo-only exemption for
 anonymous sessions (`DEMO_ANONYMOUS_VIEWS` in the `adminAuth` project library). A real
-project deletes it: see "Capability flags are not security" in the main README.
+project deletes it: see ["Capability flags are not security"](../../docs/components/admin-family.md#capability-flags-are-not-security).
 
 **Keep the demo and verify projects off any network you don't fully trust.** Anyone who
 can reach those views can take over the gateway's user source without logging in,

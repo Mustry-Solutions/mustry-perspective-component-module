@@ -100,24 +100,17 @@ describe('formatValue / valueToDraft', () => {
 
 // The numpad shell with config.liveUpdate: each key writes value.value, the
 // write comes back as a bound-value change, and the shell keeps the draft only
-// when that change is its own echo. Mirrors OnScreenKeyboard.onKeypadKey +
-// componentDidUpdate.
+// when that change is its own echo. Mirrors OnScreenKeyboard.onKeypadKey; here
+// every bound change is the keyboard's own write, so the draft always survives
+// (isLiveEcho, which tells a foreign change apart, is tested below).
 const typeLive = (keys: string, range: RangeOpts, start = 0) => {
     let bound = start;
-    let draft: string | null = null;
-    let lastLive: number | null = null;
+    let draft = '';
     for (const k of keys.split('')) {
-        draft = applyKey(draft === null ? '' : draft, k as any, opts());
+        draft = applyKey(draft, k as any, opts());
         const live = liveValue(draft, range);
         if (live !== null) {
-            lastLive = live;
-            if (live !== bound) {
-                bound = live;
-                if (!isLiveEcho(bound, lastLive)) {
-                    draft = null;
-                    lastLive = null;
-                }
-            }
+            bound = live;
         }
     }
     return { bound, draft };

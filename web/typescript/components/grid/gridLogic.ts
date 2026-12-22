@@ -62,6 +62,28 @@ export function keyResizeWidth(
     }
     return Math.min(Math.max(width, MAX_KEY_COL_PX), Math.max(MIN_COL_PX, next));
 }
+
+/** state.columnLayout.widths ([{field, width}]) as field -> px; drops unusable entries. */
+export function widthsByField(entries: unknown[] | null | undefined): Record<string, number> {
+    const out: Record<string, number> = {};
+    (entries || []).forEach((e: any) => {
+        const f = String((e && e.field) || '');
+        const n = Number(e && e.width);
+        if (f && Number.isFinite(n) && n > 0) {
+            out[f] = n;
+        }
+    });
+    return out;
+}
+
+/** The state.columnLayout.widths value with the `changed` columns' widths applied. */
+export function withColumnWidths(
+    widths: Record<string, number>, changed: Record<string, number>
+): Array<{ field: string; width: number }> {
+    const next = { ...widths, ...changed };
+    return Object.keys(next).map((f) => ({ field: f, width: next[f] }));
+}
+
 export const ROW_H_MIN = 20;
 export const ROW_H_MAX = 80;
 

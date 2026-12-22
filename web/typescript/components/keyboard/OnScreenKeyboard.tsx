@@ -215,8 +215,7 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
         } else if ((k.action === 'char' || k.action === 'space') && k.value !== undefined) {
             draft = appendChar(base, k.value, p.maxLength);
         }
-        const resetShift = this.state.shift && k.action === 'char';
-        this.setState({ draft, shift: resetShift ? false : this.state.shift });
+        this.setState((s) => ({ draft, shift: k.action === 'char' ? false : s.shift }));
 
         this.props.store.props.write('output.draft', draft);
         this.fireEvent('onChange', { draft, value: draft });
