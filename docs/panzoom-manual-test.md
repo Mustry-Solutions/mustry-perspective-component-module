@@ -33,6 +33,11 @@ embeds `SynopticDemo` (2400×1500) with fly-to buttons.
       wheeling over the viewport.
 - [ ] **Double-click zoom** (`config.zoom.doubleClick`): two zoom steps toward
       the click point.
+- [ ] **Box zoom** (`config.zoom.box`, mouse): shift + drag draws a rectangle
+      and the view flies to fit it; Escape mid-drag or a rectangle under
+      10 px cancels; a shift-click on a button inside the embedded view still
+      counts. On a tablet with a keyboard, a finger drag with shift held
+      pans and never draws a rectangle.
 - [ ] **Controls** (`config.showControls`): + / − step at the viewport center;
       home resets to `config.home` (zoom 0 = fit, x/y −1 = content center);
       fit always fits; tooltips follow `config.locale` (en/fr/de/es/nl/it/pt).
