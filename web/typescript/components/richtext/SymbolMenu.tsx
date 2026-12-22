@@ -135,7 +135,13 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
             return;
         }
         const a = this.btnEl.getBoundingClientRect();
-        const p = this.popEl.getBoundingClientRect();
+        // Measure at the left edge: a fixed box near the right edge shrinks
+        // to the space left of it, then grows back once moved left, past the
+        // margin. Both style writes land before the browser paints.
+        const el = this.popEl;
+        el.style.left = '0px';
+        const p = el.getBoundingClientRect();
+        el.style.left = `${this.state.left}px`;
         const { top, left } = placePopup(
             { left: a.left, top: a.top, bottom: a.bottom },
             { width: p.width, height: p.height },

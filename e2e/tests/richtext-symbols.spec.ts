@@ -45,14 +45,14 @@ async function shiftTabTo(page: Page, btn: Locator): Promise<void> {
 const editorWith = (page: Page, label: string): Locator =>
     page.locator('.mustry-rte', { has: page.locator(`.mustry-rte-btn[aria-label="${label}"]`) });
 
-/** The popup's box lies inside the window. */
+/** The popup's box lies inside the window, with placePopup's 8px margin. */
 async function insideWindow(page: Page, loc: Locator): Promise<void> {
     const box = (await loc.boundingBox())!;
     const vp = page.viewportSize()!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
-    expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+    expect(box.x).toBeGreaterThanOrEqual(8);
+    expect(box.y).toBeGreaterThanOrEqual(8);
+    expect(Math.round(box.x + box.width)).toBeLessThanOrEqual(vp.width - 8);
+    expect(Math.round(box.y + box.height)).toBeLessThanOrEqual(vp.height - 8);
 }
 
 /** The element painted at the centre of `loc`, as seen by a tap there. */
@@ -306,6 +306,6 @@ test('richtext symbols: the menu follows a window resize and stays inside it', a
     await expect(popup(page)).toBeVisible();
     await expect.poll(async () => {
         const b = (await popup(page).boundingBox())!;
-        return b.x + b.width <= 760 && b.y + b.height <= 520 && b.y >= 0;
+        return Math.round(b.x + b.width) <= 760 - 8 && Math.round(b.y + b.height) <= 520 - 8 && b.y >= 8;
     }).toBe(true);
 });
