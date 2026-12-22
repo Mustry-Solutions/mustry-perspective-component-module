@@ -166,6 +166,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     /** Mirror the step the last render passed to the embedded view, for other
      *  components to bind to. Written only when it changes. */
     private syncZoomLevelOutput(): void {
+        if (!this.zoomStepReady()) {
+            return;
+        }
         const level = this.zoomLevel.level;
         if (level !== this.props.props.outputZoomLevel) {
             this.props.store.props.write('output.zoomLevel', level);
@@ -207,6 +210,16 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const p = this.props.props;
         return (p.contentWidth > 0 || this.state.measuredW > 0)
             && (p.contentHeight > 0 || this.state.measuredH > 0);
+    }
+
+    /** The zoom step goes out only once the viewport and the content size are
+     *  known. Before that the zoom is a guess (fit in an unmeasured viewport is
+     *  1), and a wrong first step shows every label of a zoomed-out view until
+     *  the next one arrives. A view that never reports a size counts once it
+     *  has loaded: the viewport stands in for its size from then on. */
+    private zoomStepReady(): boolean {
+        const vs = this.state.viewState;
+        return this.state.viewportW > 0 && (this.measured() || (vs !== '' && vs !== 'loading'));
     }
 
     /** The effective content size: the configured one, or — when configured 0
@@ -597,8 +610,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const t = viewTransform(vp, this.state.viewportW, this.state.viewportH);
         const mountPath = `${store.view.mountPath}.pz${store.addressPath.join('_')}`;
         // a draft means a gesture or animation is live: the hysteresis band applies
-        const params = this.zoomLevel.params(p.viewParams, p.zoomLevels, p.zoomLevelParam,
-            vp.zoom, this.state.draft !== null);
+        const params = this.zoomStepReady()
+            ? this.zoomLevel.params(p.viewParams, p.zoomLevels, p.zoomLevelParam, vp.zoom, this.state.draft !== null)
+            : p.viewParams;
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
                 <div

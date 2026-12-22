@@ -585,6 +585,21 @@ test('panzoom levels: scripted flights cross each threshold once, in order', asy
     await expect(pz.locator('.mustry-pz-pulse')).toHaveCount(1);
 });
 
+test('panzoom levels: at startup with fit and an auto size, only the final step goes out', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels-fit', '.psc-pz-fit');
+    const pz = page.locator('.psc-pz-fit');
+    await expect(pz.locator('.mustry-pz-content').getByText('zoomLevel = 0', { exact: true }))
+        .toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(2_000);
+    // fit is about 32%: step 0 is the only value the embedded view may receive
+    expect(await seenLog(pz)).toEqual(['0']);
+    // output.zoomLevel is 0 by default: written at most once, and only as 0
+    const out = await outLog(page);
+    expect(out.length).toBeLessThanOrEqual(1);
+    expect(out.every((v) => v === '0')).toBe(true);
+    await expect(page.getByText('output.zoomLevel = 0', { exact: true })).toBeVisible();
+});
+
 test('panzoom levels: without zoomLevels the embedded view gets no param', async ({ page }) => {
     await openRoute(page, '/panzoom-levels', '.psc-pz-nolevels');
     const off = page.locator('.psc-pz-nolevels');
