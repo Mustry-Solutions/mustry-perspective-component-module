@@ -1145,6 +1145,9 @@ describe('calendars (data.calendars, #272)', () => {
         expect(filterHiddenCalendars(evs, cals, []).map((e) => e.id)).toEqual(['1', '2', '4', '5']);
         expect(filterHiddenCalendars(evs, cals, ['hol']).map((e) => e.id)).toEqual(['1', '4', '5']);
         expect(filterHiddenCalendars(evs, [], [])).toBe(evs);   // nothing hidden -> untouched
+        // Only listed calendars can be toggled: an unlisted id in hidden hides nothing.
+        expect(filterHiddenCalendars(evs, cals, ['ghost']).map((e) => e.id)).toEqual(['1', '2', '4', '5']);
+        expect(filterHiddenCalendars(evs, [], ['ghost'])).toBe(evs);
         // A recurring series hides with its calendar, so none of its occurrences is drawn.
         const series = ev('s', 'hol', { rrule: { freq: 'daily' } });
         const shown = filterHiddenCalendars([series], cals, ['hol']);

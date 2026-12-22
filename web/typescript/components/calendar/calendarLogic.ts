@@ -427,15 +427,17 @@ export function listedCalendars(calendars: ReadonlyArray<CalendarDef>): Calendar
     return calendars.filter((c) => c.visible);
 }
 
-/** Drop the events of hidden calendars: those in `hidden` (state.hiddenCalendars,
- *  the list's toggles) and those listed with visible: false. An event with no
- *  calendar, or one that isn't listed, stays (it is drawn view-only). */
+/** Drop the events of hidden calendars: listed ones that are in `hidden`
+ *  (state.hiddenCalendars, the list's toggles) or have visible: false. An event
+ *  with no calendar, or one that isn't listed, stays (it is drawn view-only):
+ *  the list can't toggle it, so an unlisted id in `hidden` hides nothing. */
 export function filterHiddenCalendars<T extends { calendarId?: string }>(
     events: T[], calendars: ReadonlyArray<CalendarDef>, hidden: ReadonlyArray<string>
 ): T[] {
-    const h = new Set(hidden || []);
+    const toggled = new Set(hidden || []);
+    const h = new Set<string>();
     calendars.forEach((c) => {
-        if (!c.visible) {
+        if (!c.visible || toggled.has(c.id)) {
             h.add(c.id);
         }
     });
