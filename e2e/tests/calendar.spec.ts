@@ -855,3 +855,41 @@ for (const [view, item] of [['Day', '.mustry-cal-tg-event'], ['List', '.mustry-c
         await expect(page.locator('.mustry-cal-editor')).toBeVisible();
     });
 }
+
+// A window too small for any free spot puts the popover on the event itself. Then
+// nothing of it may take the event's pointer: not its body, not its Join row.
+test('calendar: in a window too small for the popover, the event keeps every click (#270)', async ({ page }) => {
+    await page.setViewportSize({ width: 400, height: 230 });
+    await openLinks(page);
+    await page.getByRole('button', { name: 'Day', exact: true }).click();
+    await expect(page.locator('.mustry-cal-tg-col')).toHaveCount(1);
+    const ev = page.locator('.mustry-cal-tg-event', { hasText: 'Line review' });
+    await ev.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await ev.hover();
+    await expect(page.locator('.mustry-cal-popover')).toBeVisible();
+
+    const hits = await ev.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const left = Math.max(r.left, 0) + 2;
+        const right = Math.min(r.right, window.innerWidth) - 2;
+        const top = Math.max(r.top, 0) + 2;
+        const bottom = Math.min(r.bottom, window.innerHeight) - 2;
+        let onPopover = 0;
+        let sampled = 0;
+        for (let x = left; x <= right; x += (right - left) / 10) {
+            for (let y = top; y <= bottom; y += (bottom - top) / 6) {
+                sampled++;
+                const hit = document.elementFromPoint(x, y);
+                if (hit && hit.closest('.mustry-cal-popover')) {
+                    onPopover++;
+                }
+            }
+        }
+        return { onPopover, sampled };
+    });
+    expect(hits.sampled).toBeGreaterThan(20);
+    expect(hits.onPopover, 'no point of the event may land on the popover').toBe(0);
+    await ev.click();
+    await expect(page.locator('.mustry-cal-editor')).toBeVisible();
+});

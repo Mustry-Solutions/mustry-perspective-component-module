@@ -47,9 +47,21 @@ export function safeEventUrl(url: string | undefined): string | null {
 
 export interface Box { top: number; bottom: number; left: number; right: number }
 
+/** The part of `a` inside `b`; an empty box (zero height or width) when they don't meet. */
+export function intersectBox(a: Box, b: Box): Box {
+    const top = Math.max(a.top, b.top);
+    const left = Math.max(a.left, b.left);
+    return { top, left, bottom: Math.max(top, Math.min(a.bottom, b.bottom)), right: Math.max(left, Math.min(a.right, b.right)) };
+}
+
+/** Whether two boxes share any area. */
+export function boxesOverlap(a: Box, b: Box): boolean {
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
 /**
- * Where a hover popover of `size` goes for an event at `rect`, inside a
- * `viewport` (both in viewport pixels): beside the event (right, then left),
+ * Where a hover popover of `size` goes for an event at `rect` (its visible part,
+ * see Calendar.visibleEventRect), inside a `viewport` (both in viewport pixels): beside the event (right, then left),
  * else below, else above, each kept `margin` inside the viewport. The first
  * spot that doesn't cover the event wins; when none is free (an event taller
  * and wider than the room around it), the one that covers it least. A popover

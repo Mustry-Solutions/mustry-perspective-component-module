@@ -206,7 +206,10 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
                         <input type="text" inputMode="url" value={ed.url} onChange={(e) => onUpdate({ url: e.target.value })} />
                     </label>
                     {link && (
-                        <a className="mustry-cal-editor-join" href={link} target="_blank" rel="noopener noreferrer">{labels.join}</a>
+                        <a
+                            className="mustry-cal-editor-join" href={link} target="_blank" rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}   // the portal bubbles to the component root
+                        >{labels.join}</a>
                     )}
                 </div>
                 <label className="mustry-cal-editor-field">

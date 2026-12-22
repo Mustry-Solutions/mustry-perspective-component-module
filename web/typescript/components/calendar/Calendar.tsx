@@ -39,6 +39,8 @@ import {
     filterHiddenCategories,
     visibleRangeMs,
     safeEventUrl,
+    intersectBox,
+    Box,
     CalendarNav,
     CalEvent,
     DayCol,
@@ -71,6 +73,21 @@ import { Toolbar } from './Toolbar';
 import { MonthView } from './MonthView';
 import { TimeGrid } from './TimeGrid';
 import { ListView } from './ListView';
+
+/** The part of an event element the user can see: its box cut down by every
+ *  scrolling or clipping ancestor (the time grid scrolls), so the popover is
+ *  placed against what is on screen, not rows scrolled out of view. */
+function visibleEventRect(el: HTMLElement): Box {
+    const box = (r: DOMRect): Box => ({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+    let rect = box(el.getBoundingClientRect());
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const cs = window.getComputedStyle(p);
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+            rect = intersectBox(rect, box(p.getBoundingClientRect()));
+        }
+    }
+    return rect;
+}
 
 // Must match Calendar.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.display.calendar';
@@ -359,8 +376,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (this.gestures.active) {
             return;   // no detail popovers while a drag is in flight
         }
-        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const rect = { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+        const rect = visibleEventRect(e.currentTarget as HTMLElement);
         this.clearHoverTimer();
         this.hoverTimer = window.setTimeout(() => this.setState({ hover: { event: ev, rect } }), 350);
     };
@@ -383,7 +399,10 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     };
 
     private leavePopover = (): void => {
-        this.hideHover();
+        // Short delay: back onto the event, its mouseenter cancels this instead
+        // of the popover closing and reopening (flicker).
+        this.clearHoverTimer();
+        this.hoverTimer = window.setTimeout(() => this.hideHover(), 150);
     };
 
     /** Common hover props for any event element (chip / block / list row). */

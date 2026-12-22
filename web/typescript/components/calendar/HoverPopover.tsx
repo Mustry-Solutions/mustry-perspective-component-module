@@ -3,7 +3,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { addDays, intlFormat, parseDate } from '../../shared/dateUtils';
-import { isTimed, hhmm, popoverPlacement, safeEventUrl, timeMinutes } from './calendarLogic';
+import { boxesOverlap, isTimed, hhmm, popoverPlacement, safeEventUrl, timeMinutes } from './calendarLogic';
 import { Category, HoverInfo, DEFAULT_DUR_MIN } from './calendarTypes';
 import { resolveColor, eventIcon } from '../../shared/eventStyle';
 import { CalLabels } from '../../shared/labelPacks';
@@ -21,9 +21,14 @@ const WIDTH = 240;
 
 /** Placed after it is measured, so its real height keeps it on screen; hidden
  *  until then (one layout pass, before the browser paints). */
-export class HoverPopover extends React.Component<HoverPopoverProps, { spot: { top: number; left: number } | null }> {
+interface PopoverState {
+    spot: { top: number; left: number } | null;
+    joinInert: boolean;   // the Join row landed on the event: it must not take the event's clicks
+}
+
+export class HoverPopover extends React.Component<HoverPopoverProps, PopoverState> {
     private ref = React.createRef<HTMLDivElement>();
-    state = { spot: null as { top: number; left: number } | null };
+    state: PopoverState = { spot: null, joinInert: false };
 
     componentDidMount(): void {
         this.place();
@@ -44,15 +49,22 @@ export class HoverPopover extends React.Component<HoverPopoverProps, { spot: { t
             this.props.hover.rect, { width: WIDTH, height: el.offsetHeight },
             { width: window.innerWidth, height: window.innerHeight }
         );
+        // Only when no spot is free does the popover sit on its event; then its
+        // Join row (the one part that takes the pointer) may cover the event too.
+        const row = el.querySelector('.mustry-cal-popover-link') as HTMLElement | null;
+        const joinInert = !!row && boxesOverlap(this.props.hover.rect, {
+            top: spot.top + row.offsetTop, bottom: spot.top + row.offsetTop + row.offsetHeight,
+            left: spot.left + row.offsetLeft, right: spot.left + row.offsetLeft + row.offsetWidth
+        });
         const was = this.state.spot;
-        if (!was || spot.top !== was.top || spot.left !== was.left) {
-            this.setState({ spot });
+        if (!was || spot.top !== was.top || spot.left !== was.left || joinInert !== this.state.joinInert) {
+            this.setState({ spot, joinInert });
         }
     }
 
     render(): React.ReactElement {
-        const { spot } = this.state;
-        return renderPopover(this.props, this.ref, spot
+        const { spot, joinInert } = this.state;
+        return renderPopover(this.props, this.ref, joinInert, spot
             ? { ...spot, width: WIDTH }
             : { top: 0, left: 0, width: WIDTH, visibility: 'hidden' });
     }
@@ -60,7 +72,7 @@ export class HoverPopover extends React.Component<HoverPopoverProps, { spot: { t
 
 function renderPopover(
     { hover, locale, categories, labels, onEnter, onLeave }: HoverPopoverProps,
-    ref: React.RefObject<HTMLDivElement>, style: React.CSSProperties
+    ref: React.RefObject<HTMLDivElement>, joinInert: boolean, style: React.CSSProperties
 ): React.ReactElement {
     const ev = hover.event;
     const dFmt = intlFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -113,8 +125,13 @@ function renderPopover(
             {link ? (
                 // The only part that takes the pointer: the rest stays see-through, so
                 // the popover never takes a click, a drag or a wheel meant for the grid.
-                <div className="mustry-cal-popover-link" onMouseEnter={onEnter} onMouseLeave={onLeave}>
-                    <a href={link} target="_blank" rel="noopener noreferrer">{labels.join}</a>
+                <div
+                    className={'mustry-cal-popover-link' + (joinInert ? ' mustry-cal-popover-link--inert' : '')}
+                    onMouseEnter={onEnter} onMouseLeave={onLeave}
+                >
+                    {/* The portal still bubbles through the React tree to the component
+                        root; a Join click is not a click on the calendar. */}
+                    <a href={link} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>{labels.join}</a>
                     <span className="mustry-cal-popover-host">{new URL(link).host}</span>
                 </div>
             ) : null}

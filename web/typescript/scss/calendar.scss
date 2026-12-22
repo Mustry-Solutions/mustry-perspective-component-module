@@ -990,6 +990,9 @@
         font-size: 12px;
         pointer-events: auto;
 
+        // Sitting on its own event (no free spot): see-through, so the event keeps its clicks.
+        &.mustry-cal-popover-link--inert { pointer-events: none; }
+
         a {
             flex: 0 0 auto;
             font-weight: 600;

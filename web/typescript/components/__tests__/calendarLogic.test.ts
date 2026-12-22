@@ -4,7 +4,7 @@ import {
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
-    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, CalEvent
+    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -825,9 +825,27 @@ describe('popoverPlacement (#270)', () => {
     });
 
     it('covers the event as little as it can when nothing is free', () => {
-        const huge = rect(20, 20, 780, 760);
-        const spot = popoverPlacement(huge, size, vp);
-        expect(spot.left).toBeGreaterThanOrEqual(8);
-        expect(spot.top + size.height).toBeLessThanOrEqual(792);
+        // Covered area per spot: right 88x120, left 228x120, below and above 240x108.
+        const big = rect(20, 20, 640, 760);
+        expect(popoverPlacement(big, size, vp)).toEqual({ left: 572, top: 20 });
+    });
+});
+
+describe('intersectBox / boxesOverlap (#270)', () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+
+    it('cuts an event down to what a scroller shows', () => {
+        expect(intersectBox(box(70, -200, 670, 900), box(16, 200, 676, 740))).toEqual(box(70, 200, 670, 740));
+    });
+
+    it('gives an empty box, not an inverted one, when they do not meet', () => {
+        const none = intersectBox(box(0, 0, 10, 10), box(20, 20, 30, 30));
+        expect(none.right - none.left).toBe(0);
+        expect(none.bottom - none.top).toBe(0);
+    });
+
+    it('overlap needs shared area: touching edges do not count', () => {
+        expect(boxesOverlap(box(0, 0, 10, 10), box(5, 5, 15, 15))).toBe(true);
+        expect(boxesOverlap(box(0, 0, 10, 10), box(10, 0, 20, 10))).toBe(false);
     });
 });
