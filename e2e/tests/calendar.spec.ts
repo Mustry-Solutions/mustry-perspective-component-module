@@ -653,3 +653,157 @@ test('calendar: moving an occurrence by days with "All events" moves the series 
         'log: edit shiftSeries Shift series 2026-03-03T10:00:00-05:00 2026-03-03T11:00:00-05:00 ex=2026-03-06;'
     );
 });
+
+// --- #270: location, url and busy on events, previous in onChange -------------------
+// UTC week of 2026-06-14, built-in editor on; the fixture doesn't persist, so each
+// test starts from the bound data. Every onChange appends one line to #links-log.
+const LINKS_NOW = new Date('2026-06-17T12:00:00Z');
+const JOIN_URL = 'https://teams.example.com/l/meetup-join/19%3Aabc';
+
+async function openLinks(page: Page) {
+    await page.clock.setFixedTime(LINKS_NOW);
+    const root = await openRoute(page, '/calendar-event-links', '.mustry-calendar');
+    await expect(root.locator('.mustry-cal-tg-col')).toHaveCount(7);
+    return root;
+}
+const linksLog = (page: Page) => page.locator('#links-log');
+const chipOf = (page: Page, title: string, day?: string) =>
+    page.locator(`.mustry-cal-tg-col${day ? `[data-day="${day}"]` : ''} .mustry-cal-tg-event`, { hasText: title });
+
+async function hoverChip(page: Page, title: string) {
+    const chip = chipOf(page, title);
+    await chip.scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await chip.hover();
+    const popover = page.locator('.mustry-cal-popover');
+    await expect(popover).toBeVisible();
+    return popover;
+}
+
+test('calendar: the hover popover shows the location and a Join link that opens in a new tab (#270)', async ({ page }) => {
+    await page.context().route('https://teams.example.com/**', (r) => r.fulfill({ contentType: 'text/html', body: '<p>joined</p>' }));
+    await openLinks(page);
+    const popover = await hoverChip(page, 'Line review');
+    await expect(popover.locator('.mustry-cal-popover-location')).toHaveText('Location Hall 2, Line 3');
+    const join = popover.getByRole('link', { name: 'Join' });
+    await expect(join).toHaveAttribute('href', JOIN_URL);
+    await expect(join).toHaveAttribute('target', '_blank');
+    await expect(join).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(popover.locator('.mustry-cal-popover-host')).toHaveText('teams.example.com');
+
+    // Crossing from the chip onto the popover keeps it open, so the link can be clicked.
+    const box = (await join.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+    await page.waitForTimeout(600);
+    await expect(popover).toBeVisible();
+    const [popup] = await Promise.all([page.waitForEvent('popup'), join.click()]);
+    await popup.waitForLoadState();
+    expect(popup.url()).toBe(JOIN_URL);
+    expect(await popup.evaluate(() => window.opener)).toBeNull();
+    await popup.close();
+});
+
+test('calendar: a javascript: url never renders as a link (#270)', async ({ page }) => {
+    await openLinks(page);
+    const popover = await hoverChip(page, 'Unsafe link');
+    await expect(popover.locator('.mustry-cal-popover-location')).toHaveText('Location Office');
+    await expect(popover.locator('a')).toHaveCount(0);
+    await expect(popover).not.toContainText('javascript');
+
+    await page.mouse.move(5, 5);
+    await chipOf(page, 'Unsafe link').click();
+    const editor = page.locator('.mustry-cal-editor');
+    await expect(editor.getByLabel('Link')).toHaveValue('javascript:alert(1)');
+    await expect(editor.locator('a')).toHaveCount(0);
+});
+
+test('calendar: an event with busy false is drawn faded and says it is free (#270)', async ({ page }) => {
+    await openLinks(page);
+    const chip = chipOf(page, 'Free slot');
+    await expect(chip).toHaveClass(/mustry-cal-ev--free/);
+    expect(await chip.evaluate((el) => getComputedStyle(el).opacity)).toBe('0.5');
+    await expect(chipOf(page, 'Line review')).not.toHaveClass(/mustry-cal-ev--free/);
+    const popover = await hoverChip(page, 'Free slot');
+    await expect(popover.locator('.mustry-cal-popover-time')).toContainText('· Free');
+});
+
+test('calendar: the editor edits location and link, offers Join for http(s) only, and saves with previous (#270)', async ({ page }) => {
+    await openLinks(page);
+    await chipOf(page, 'Line review').click();
+    const editor = page.locator('.mustry-cal-editor');
+    await expect(editor.getByLabel('Location')).toHaveValue('Hall 2, Line 3');
+    const link = editor.getByLabel('Link');
+    await expect(link).toHaveValue(JOIN_URL);
+    const join = editor.getByRole('link', { name: 'Join' });
+    await expect(join).toHaveAttribute('href', JOIN_URL);
+    await expect(join).toHaveAttribute('target', '_blank');
+    await expect(join).toHaveAttribute('rel', 'noopener noreferrer');
+    await link.fill('javascript:alert(1)');
+    await expect(join).toHaveCount(0);
+    await link.fill(JOIN_URL);
+    await editor.getByLabel('Location').fill('Hall 4');
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(linksLog(page)).toHaveText(
+        `log: edit linked Line review prev=linked|Line review|2026-06-17T09:00:00+00:00|2026-06-17T10:00:00+00:00 loc=Hall 4 url=${JOIN_URL};`
+    );
+});
+
+test('calendar: onChange carries previous for a drag and a delete, and none for a create (#270)', async ({ page }) => {
+    await openLinks(page);
+    const box = (await chipOf(page, 'Line review').boundingBox())!;
+    const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await drag(page, from, from.y + 42);   // one hour down (hourHeightPx(30) = 42)
+    await expect(linksLog(page)).toHaveText(
+        'log: move linked Line review prev=linked|Line review|2026-06-17T09:00:00+00:00|2026-06-17T10:00:00+00:00'
+        + ` loc=Hall 2, Line 3 url=${JOIN_URL};`
+    );
+    // The pointer is still on the chip: let its link popover (which takes the pointer) close.
+    await page.mouse.move(5, 5);
+    await expect(page.locator('.mustry-cal-popover')).toHaveCount(0);
+
+    await chipOf(page, 'Free slot').click();
+    await page.locator('.mustry-cal-editor').getByRole('button', { name: 'Delete' }).click();
+    await expect(linksLog(page)).toContainText(
+        'delete free Free slot prev=free|Free slot|2026-06-18T09:00:00+00:00|2026-06-18T10:00:00+00:00 loc= url=;'
+    );
+
+    await page.locator('.mustry-cal-tg-daycreate[data-head-day="2026-06-19"]').focus();
+    await page.keyboard.press('Enter');
+    const editor = page.locator('.mustry-cal-editor');
+    await editor.getByRole('textbox').first().fill('Created');
+    await editor.getByLabel('Location').fill('Dock 1');
+    await editor.getByRole('button', { name: 'Create' }).click();
+    await expect(linksLog(page)).toHaveText(/;create evt-\d+ Created prev=- loc=Dock 1 url=;$/);
+});
+
+test('calendar: previous for a series edit is the occurrence ("This event") or the series ("All events") (#270)', async ({ page }) => {
+    await openLinks(page);
+    const editor = page.locator('.mustry-cal-editor');
+    await chipOf(page, 'Standup', '2026-06-17').click();
+    const inputs = editor.locator('input[type="datetime-local"]');
+    await inputs.nth(0).fill('2026-06-17T07:30');
+    await inputs.nth(1).fill('2026-06-17T08:00');
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(linksLog(page)).toHaveText(
+        'log: edit standup-x-2026-06-17 Standup prev=standup-x-2026-06-17|Standup|2026-06-17T07:00:00+00:00|2026-06-17T07:30:00+00:00'
+        + ' loc=Room 1 url=;'
+    );
+
+    await chipOf(page, 'Standup', '2026-06-18').click();
+    await editor.getByRole('radio', { name: 'All events' }).check();
+    await editor.getByRole('textbox').first().fill('Daily standup');
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await expect(linksLog(page)).toContainText(
+        'edit standup Daily standup prev=standup|Standup|2026-06-15T07:00:00+00:00|2026-06-15T07:30:00+00:00 loc=Room 1 url=;'
+    );
+});
+
+test('calendar: the .ics export writes LOCATION, URL and TRANSP, and no unsafe link (#270)', async ({ page }) => {
+    await openLinks(page);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.mustry-cal-export-ics-btn').click()]);
+    const text = fs.readFileSync(await download.path(), 'utf8').replace(/\r\n /g, '');
+    expect(text).toContain('\r\nLOCATION:Hall 2\\, Line 3\r\n');
+    expect(text).toContain(`\r\nURL:${JOIN_URL}\r\n`);
+    expect(text).toContain('\r\nTRANSP:TRANSPARENT\r\n');
+    expect(text).not.toContain('javascript');
+});
