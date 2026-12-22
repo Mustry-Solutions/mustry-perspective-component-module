@@ -7,9 +7,32 @@ Embeds any Perspective view and navigates it like a map. Component id `mustrysol
 - **Embed any view**: `config.viewPath` + `config.viewParams` (`[{name, value}]`); the embedded view stays **fully interactive** (clicks inside it survive pan/zoom gestures). `output.viewState` reports `loading` / `valid` / `notFound` / `error` / `access-denied`.
 - **Map-feel navigation**: drag to pan with inertia glide on release, iOS-style rubber-band overpan with spring-back at the bounds, wheel zoom toward the cursor (`config.zoom.wheel`, proportional for trackpad pinches), double-click zoom (`config.zoom.doubleClick`), **pinch zoom on touch** (one finger hands over to two and back), and +/−/home/fit controls with `config.locale` tooltips (`config.showControls`).
 - **Scriptable viewport, two-way**: `state.zoom` / `state.center` (content coordinates): write either from a script or binding and the viewport **animates there** over `config.flyToMs` (log-space easing). `config.home` is the reset target and initial position; zoom is clamped to `config.zoom.min`/`max`, and `config.zoom.step` is the multiplier per wheel tick or button press.
-- **POIs** (`data.pois`): named fly-to targets: write a name to `state.target` to fly there (the component clears it back to `''`), or pick from the **"Go to…" dropdown** (`config.showPoiList`). Off-screen POIs show **edge indicators**; clicking one flies to it.
+- **POIs** (`data.pois`): named fly-to targets: write a name to `state.target` to fly there (the component clears it back to `''`), or pick from the **"Go to…" dropdown** (`config.showPoiList`). Flagged POIs pulse on screen and show **edge indicators** off screen, coloured by alarm priority; clicking one flies to it. See [Alarm indicators](#alarm-indicators).
 - **Minimap** (`config.minimap`): corner overview with a **live preview of the embedded view** (`preview`; an inert copy refreshed at most once per second), a view rectangle you drag from where you grab it, and POI dots that show their name on hover and fly there on click. `show` toggles it, `position` picks the corner (it steps aside for the zoom controls and the Go-to dropdown), `width`/`height` set its maximum size (at most half the component). Hides itself while the whole content fits.
 - **Auto content size**: `config.contentWidth`/`contentHeight` set the coordinate space; `0` (default) measures the embedded view automatically.
+
+## Alarm indicators
+
+On a large drawing the operator should not miss an alarm because it is outside the viewport. Three fields on each `data.pois[]` item control this:
+
+- `flagged`: shows the POI's marks. Nothing shows without it, whatever the priority.
+- `priority`: `Diagnostic`, `Low`, `Medium`, `High` or `Critical` (any case), or `0` to `4`. Colours the marks and decides which POI leads a group.
+- `color`: any CSS colour. Overrides the priority colour.
+
+A flagged POI gets a pulse ring while it is on screen, a clickable chip at the viewport edge (arrow toward it) while it is off screen, and a coloured dot on the minimap. All three take the same colour: `color` if set, else the priority's colour, else `--pz-alert` (the look before priorities existed).
+
+**Grouping.** An edge chip sits where the POI would be, pulled in to the viewport edge. Chips whose centres would be less than 120 px apart horizontally and 22 px vertically would overlap, so they become one chip with a count. It sits where the most urgent POI's chip would be, points at it, takes its colour and flies to it when clicked. Most urgent means the highest priority; on a tie, the POI nearest the viewport centre. POIs without a priority come last. The chip's accessible name and tooltip read like "3 flagged, most urgent Pump 4, priority Critical"; `config.locale` translates it.
+
+**Binding to a tag's alarms.** Every tag with at least one alarm configured gets an `Alarm Metrics` folder of read-only properties you can bind to (Ignition 8.3 docs, [Tag Alarm Properties](https://www.docs.inductiveautomation.com/docs/8.3/platform/tags/tag-properties/tag-alarm-properties): "entered directly using the syntax: `<TagPath>/Alarm Metrics.<Alarm Metric property>`"). For each POI, add two tag bindings (Direct, not bidirectional):
+
+| Property | Tag path |
+|---|---|
+| `props.data.pois[2].flagged` | `[default]Plant/Pump 4/Alarm Metrics.HasActive` |
+| `props.data.pois[2].priority` | `[default]Plant/Pump 4/Alarm Metrics.HighestActivePriority` |
+
+`HasActive` flags the POI while any of the tag's alarms is active. `HighestActivePriority` gives the priority name (`High`), and null while nothing is active. `HasUnacknowledged` stays true after the alarm clears, until someone acknowledges it, but turns false for an acknowledged alarm that is still active; to keep cleared alarms flagged until acknowledged, combine the two with `||` in an expression binding. A folder has its own `Alarm Metrics` that cover every alarm below it, so one POI can stand for a whole area. These properties can be bound but not read: `system.tag.readBlocking` returns `Bad_Unsupported`. Checked on Ignition 8.3 with a memory tag and an Equality alarm.
+
+Reference: the `/panzoom-alarms` route of the verify project (`PanZoomAlarms`). Its POIs bind to view custom properties instead of tags, so the e2e tests can change the alarm state without raising real alarms (alarms are gateway-wide).
 
 ## Sync groups
 
@@ -52,6 +75,8 @@ if saved:
 ## Theming
 
 Override the `--pz-*` variables via a style class / project stylesheet: `--pz-accent`, `--pz-alert`, `--pz-text`, `--pz-muted`, `--pz-border`, `--pz-bg`, `--pz-canvas`.
+
+Alarm priority colours: `--pz-prio-critical` (`#ff4d4f`), `--pz-prio-high` (`#ff8a3d`), `--pz-prio-medium` (`#f2c94c`), `--pz-prio-low` (`#5ab0f0`) and `--pz-prio-diagnostic` (`#a0a8b5`), the same ramp as the Idle Guard's alarm banner. The text on a priority chip uses `--pz-prio-ink` (`#111827`), so keep the ramp light. A POI's own `color` gets dark or white text depending on how light it is (hex colours only; other forms get white).
 
 > Manual test checklist: [`docs/panzoom-manual-test.md`](../panzoom-manual-test.md).
 >
