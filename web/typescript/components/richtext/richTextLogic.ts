@@ -29,6 +29,16 @@ export const ALL_FEATURES: RteFeatures = {
 };
 
 /**
+ * The features that shape the document schema, as a comparable key: the
+ * editor is rebuilt when it changes. `symbols` is left out: the menu only
+ * inserts text, and a rebuild would drop the undo history and the cursor.
+ */
+export function schemaFeaturesKey(f: RteFeatures): string {
+    const { symbols: _toolbarOnly, ...schema } = f;
+    return JSON.stringify(schema);
+}
+
+/**
  * Allow http(s), mailto, tel and same-origin relative URLs; reject everything
  * else (javascript:, data:, vbscript:, file:, ...). Content is stored in a
  * database and rendered into every operator's session, so link hrefs are an

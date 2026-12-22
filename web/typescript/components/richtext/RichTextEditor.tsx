@@ -8,7 +8,7 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { ControlledDraftHost } from '../../shared/controlledDraftHost';
 import { RichTextController } from './richTextController';
-import { charCountOf, plainTextOf, wordCountOf } from './richTextLogic';
+import { charCountOf, plainTextOf, schemaFeaturesKey, wordCountOf } from './richTextLogic';
 import { RichTextProps, mapRteProps } from './richTextProps';
 import { RteToolbar } from './RteToolbar';
 
@@ -58,7 +58,7 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         const p = this.props.props;
         const q = prev.props;
         // Schema-shaping props changed: rebuild the editor around the current doc.
-        if (JSON.stringify(p.features) !== JSON.stringify(q.features)
+        if (schemaFeaturesKey(p.features) !== schemaFeaturesKey(q.features)
             || p.mode !== q.mode || p.placeholder !== q.placeholder
             || p.charLimit !== q.charLimit || p.maxImageKb !== q.maxImageKb
             || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts)) {
