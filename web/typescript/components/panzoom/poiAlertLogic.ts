@@ -85,7 +85,8 @@ export const PZ_EDGE_INSET_Y = 18;
 /** Where the flagged POIs show. On screen: a pulse ring each. Off screen: an
  *  edge indicator each, except that indicators which would overlap are folded
  *  into one. Off-screen POIs are taken most urgent first (highest priority,
- *  then nearest to the viewport centre, then list order); each one joins the
+ *  then first in the list; not distance, which would swap the lead and move
+ *  the chip while panning); each one joins the
  *  first indicator already placed within PZ_GROUP_DX × PZ_GROUP_DY of its own
  *  spot, or places a new one. So an indicator sits where its most urgent POI's
  *  would, points at it, takes its colour and flies to it, and no two
@@ -94,7 +95,7 @@ export function poiAlertMarks(pois: PzPoi[], toViewport: (pt: PzPoint) => PzPoin
                               viewportW: number, viewportH: number, isColor: PzColorCheck):
     { pulses: PzPulse[]; edges: PzEdgeMark[] } {
     const pulses: PzPulse[] = [];
-    const off: { poi: PzPoi; index: number; dist: number; x: number; y: number; angle: number }[] = [];
+    const off: { poi: PzPoi; index: number; x: number; y: number; angle: number }[] = [];
     pois.forEach((poi, index) => {
         if (!poi.flagged) {
             return;
@@ -104,11 +105,10 @@ export function poiAlertMarks(pois: PzPoi[], toViewport: (pt: PzPoint) => PzPoin
         if (ind.onScreen) {
             pulses.push({ poi, index, x: pt.x, y: pt.y, paint: poiPaint(poi, isColor) });
         } else {
-            const dist = Math.hypot(pt.x - viewportW / 2, pt.y - viewportH / 2);
-            off.push({ poi, index, dist, x: ind.x, y: ind.y, angle: ind.angle });
+            off.push({ poi, index, x: ind.x, y: ind.y, angle: ind.angle });
         }
     });
-    off.sort((a, b) => (b.poi.priority - a.poi.priority) || (a.dist - b.dist) || (a.index - b.index));
+    off.sort((a, b) => (b.poi.priority - a.poi.priority) || (a.index - b.index));
     const edges: PzEdgeMark[] = [];
     for (const o of off) {
         const near = edges.find((e) => Math.abs(e.x - o.x) < PZ_GROUP_DX && Math.abs(e.y - o.y) < PZ_GROUP_DY);

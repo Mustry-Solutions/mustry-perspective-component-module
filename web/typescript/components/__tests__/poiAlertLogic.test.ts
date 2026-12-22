@@ -89,9 +89,20 @@ describe('poiAlertMarks', () => {
         expect([e.x, e.y]).toEqual([64, 310]);
         expect(Math.abs(e.angle)).toBeGreaterThan(179);   // due left
     });
-    it('a priority tie goes to the POI nearest the viewport centre', () => {
+    it('a priority tie goes to the POI listed first', () => {
         const m = marks([poi('Far', -900, 300, { priority: 3 }), poi('Near', -20, 300, { priority: 3 })]);
-        expect([m.edges[0].poi.name, m.edges[0].count]).toEqual(['Near', 2]);
+        expect([m.edges[0].poi.name, m.edges[0].count]).toEqual(['Far', 2]);
+    });
+    it('panning a few px does not change the lead or move the chip', () => {
+        // equally far from the centre now; a 2 px pan either way would make one nearer
+        const pois = [poi('A', -100, 290), poi('B', -100, 310)];
+        const lead = (dy: number) => {
+            const e = poiAlertMarks(pois, (pt) => ({ x: pt.x, y: pt.y + dy }), 800, 600, isColor).edges;
+            return e.map((x) => [x.poi.name, x.count, x.y]);
+        };
+        expect(lead(-2)).toEqual([['A', 2, 288]]);
+        expect(lead(0)).toEqual([['A', 2, 290]]);
+        expect(lead(2)).toEqual([['A', 2, 292]]);
     });
     it('the same side but far apart along the edge: not grouped', () => {
         const m = marks([poi('Top', -100, 40, { priority: 4 }), poi('Bottom', -100, 560, { priority: 4 })]);
