@@ -29,8 +29,12 @@ deliberate decision, never an accident.
   in a sync group, zooming in on one, then on the other, then back out on the
   first left the first view on its own: its write was dropped as a repeat, so
   the shared state and the other view stayed zoomed in. A change from a script
-  or another view now counts as the current state, and the write goes out
-  (#319).
+  or another view now counts as the current state, and the write goes out.
+  It also drops the view's own write that is still waiting out the 200 ms
+  debounce (a wheel or a drag pause), which used to land afterwards and undo
+  the other change. The view now writes `state.zoom` and `state.center` as
+  their own keys instead of replacing the whole `state` object, like the other
+  components do (#319).
 - Data Grid: quick key presses on a column's resize handle could get lost, so
   the column ended narrower than asked, sometimes at the width of the first
   press. The first press adds the column to `state.columnLayout.widths`, and

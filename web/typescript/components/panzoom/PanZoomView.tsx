@@ -11,7 +11,7 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
-    PzPoi, PzPoint, PzViewport, PzWriteEcho, clampCenter, clampZoom,
+    PzPoi, PzPoint, PzStateWriter, PzViewport, clampCenter, clampZoom,
     contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
     flyStep, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
@@ -49,8 +49,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     private viewportRef = React.createRef<HTMLDivElement>();
     private resizeObs: ResizeObserver | null = null;
-    private writeTimer = 0;
-    private echo = new PzWriteEcho();
+    // Debounced two-way write of zoom/center, and echo detection for it.
+    private writer = new PzStateWriter((vpt) => this.sendState(vpt));
+    private sending = false;   // our own zoom/center writes are landing
     // fly-to animation (visual only — the target is already in props)
     private flyRaf = 0;
     private flyTimeout = 0;
@@ -122,7 +123,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const changed = Math.abs(p.zoom - q.zoom) > 1e-6
             || Math.abs(p.center.x - q.center.x) > 0.5
             || Math.abs(p.center.y - q.center.y) > 0.5;
-        if (changed && !this.echo.received({ zoom: p.zoom, center: p.center })) {
+        if (changed && !this.sending && !this.writer.received({ zoom: p.zoom, center: p.center })) {
             this.startFly(q);
         }
         // A name written to state.target flies to that POI (and clears the target
@@ -144,9 +145,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         if (this.resizeObs) {
             this.resizeObs.disconnect();
         }
-        if (this.writeTimer) {
-            window.clearTimeout(this.writeTimer);
-        }
+        this.writer.cancel();
     }
 
     private measure(): void {
@@ -313,7 +312,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.setState({ draft: next });
             if (Math.hypot(vx, vy) < 0.02) {
                 this.glideRaf = 0;
-                this.writeState(next);
+                this.writer.write(next);
                 return;
             }
             this.glideRaf = window.requestAnimationFrame(step);
@@ -338,32 +337,26 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 ? { zoom, center: rubberBandCenter(next.center, zoom, c.w, c.h, s.viewportW, s.viewportH) }
                 : clamped
         }));
-        if (this.writeTimer) {
-            window.clearTimeout(this.writeTimer);
-        }
-        const write = (): void => this.writeState(clamped);
-        if (immediate) {
-            write();
-        } else {
-            this.writeTimer = window.setTimeout(write, 200);
-        }
+        this.writer.write(clamped, immediate ? 0 : 200);
     }
 
-    /** Write a viewport to the two-way state (sig-guarded so its echo never
-     *  re-animates). Always writes the WHOLE state object — including a cleared
-     *  target — because an object write replaces the subtree. */
-    private writeState(vpt: PzViewport): void {
-        if (this.echo.write(vpt)) {
-            this.props.store.props.write('state', {
-                zoom: vpt.zoom,
-                center: { x: Math.round(vpt.center.x), y: Math.round(vpt.center.y) },
-                target: ''
-            });
+    /** Write zoom and center as their own keys, like the bindings that sync
+     *  them: replacing the whole `state` object would also replace the bound
+     *  keys under a binding that may be pushing into them. The props update
+     *  per key, so the half-written state in between must not count as an
+     *  external change. */
+    private sendState(vpt: PzViewport): void {
+        this.sending = true;
+        try {
+            this.props.store.props.write('state.zoom', vpt.zoom);
+            this.props.store.props.write('state.center', { x: Math.round(vpt.center.x), y: Math.round(vpt.center.y) });
+        } finally {
+            this.sending = false;
         }
     }
 
     /** Fly to a POI: write the destination (own write — no echo re-fly), clear the
-     *  target in the same write, and play the flight locally. */
+     *  target, and play the flight locally. */
     private flyToPoi(poi: PzPoi): void {
         const p = this.props.props;
         const c = this.cs();
@@ -378,8 +371,11 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         // the target synchronously, and without a draft that render would paint
         // the destination for a frame (flash) before the animation starts
         this.setState({ draft: cur });
-        this.echo.forget();   // force the write even if we're already there
-        this.writeState(target);
+        this.writer.forget();   // force the write even if we're already there
+        this.writer.write(target);
+        if (p.target) {
+            this.props.store.props.write('state.target', '');   // so the same name can fly again
+        }
         this.animateTo(cur, target);
     }
 

@@ -3,7 +3,7 @@ import {
     edgeIndicator, fitZoom, flyStep, glideFrame, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
-    PzWriteEcho, rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
+    PzStateWriter, rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
 } from '../panzoom/panZoomLogic';
 
 // content 2000x1200, viewport 800x600 throughout
@@ -347,41 +347,81 @@ describe('panRelease (drag release decision)', () => {
     });
 });
 
-describe('PzWriteEcho', () => {
+describe('PzStateWriter', () => {
     const at = (zoom: number, x: number, y: number) => ({ zoom, center: { x, y } });
+    let sent: { zoom: number; x: number; y: number }[];
+    const writer = (): PzStateWriter => new PzStateWriter((vp) => sent.push({ zoom: vp.zoom, ...vp.center }));
+
+    beforeEach(() => {
+        sent = [];
+        jest.useFakeTimers();
+    });
+    afterEach(() => jest.useRealTimers());
 
     it('recognises the echo of its own write, so it does not re-animate', () => {
-        const echo = new PzWriteEcho();
-        expect(echo.write(at(1.25, 1200, 750))).toBe(true);
-        expect(echo.received(at(1.25, 1200, 750))).toBe(true);
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(1);
+        expect(w.received(at(1.25, 1200, 750))).toBe(true);
     });
 
-    it('skips a write the state already holds', () => {
-        const echo = new PzWriteEcho();
-        echo.write(at(1.25, 1200, 750));
-        expect(echo.write(at(1.25, 1200, 750))).toBe(false);
+    it('skips a repeat of its own last write', () => {
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(1);
     });
 
     it('treats a change from elsewhere as external', () => {
-        const echo = new PzWriteEcho();
-        echo.write(at(1.25, 1200, 750));
-        expect(echo.received(at(1.5625, 1200, 750))).toBe(false);
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        expect(w.received(at(1.5625, 1200, 750))).toBe(false);
     });
 
     it('writes its previous position again after someone else moved the state', () => {
         // Two views in a sync group: A zooms in, B zooms in further, A zooms
         // back out to the zoom it wrote first. That write must go out, or A
         // shows one zoom while the shared state and B hold another.
-        const echo = new PzWriteEcho();
-        echo.write(at(1.25, 1200, 750));
-        echo.received(at(1.5625, 1200, 750));
-        expect(echo.write(at(1.25, 1200, 750))).toBe(true);
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        w.received(at(1.5625, 1200, 750));
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(2);
+    });
+
+    it('writes after an external change even when it rounds to the same value', () => {
+        // The signature rounds, so a write a hair away from the external value
+        // looks the same. Skipping it would leave this view on its own draft.
+        const w = writer();
+        w.received(at(0.259271, 1200, 750));
+        w.write(at(0.259284, 1200, 750));
+        expect(sent).toEqual([{ zoom: 0.259284, x: 1200, y: 750 }]);
+    });
+
+    it('debounces: only the newest pending write goes out, after the delay', () => {
+        const w = writer();
+        w.write(at(1, 100, 100), 200);
+        w.write(at(1, 150, 100), 200);
+        expect(sent).toHaveLength(0);
+        jest.advanceTimersByTime(200);
+        expect(sent).toEqual([{ zoom: 1, x: 150, y: 100 }]);
+    });
+
+    it('drops a pending write when another view or a script moves the state', () => {
+        // A wheel on A is still debouncing when B's write arrives. A's stale
+        // write must not land afterwards and override B.
+        const w = writer();
+        w.write(at(1.25, 1200, 750), 200);
+        expect(w.received(at(2, 300, 300))).toBe(false);
+        jest.advanceTimersByTime(500);
+        expect(sent).toHaveLength(0);
     });
 
     it('forget() forces the next write', () => {
-        const echo = new PzWriteEcho();
-        echo.write(at(1, 10, 10));
-        echo.forget();
-        expect(echo.write(at(1, 10, 10))).toBe(true);
+        const w = writer();
+        w.write(at(1, 10, 10));
+        w.forget();
+        w.write(at(1, 10, 10));
+        expect(sent).toHaveLength(2);
     });
 });
