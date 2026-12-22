@@ -173,10 +173,12 @@ describe('PanZoomGestureController with config.locked', () => {
         expect(applied).toHaveLength(0);
     });
 
-    it('locked: a second finger does not start a pinch', () => {
-        const { gestures, applied, viewport } = setup({ locked: true });
+    it('a lock that arrives with one finger down stops the second finger from pinching', () => {
+        const over: Partial<PzGestureEnv> = {};
+        const { gestures, applied, viewport } = setup(over);
         const touch = (id: number, x: number) => ({ pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: 300, timeStamp: 0, type: '' });
-        gestures.pointerDown(touch(1, 300) as unknown as React.PointerEvent);
+        gestures.pointerDown(touch(1, 300) as unknown as React.PointerEvent);   // unlocked: tracked
+        over.locked = true;
         gestures.pointerDown(touch(2, 500) as unknown as React.PointerEvent);
         viewport.fire('pointermove', touch(2, 700));
         expect(applied).toHaveLength(0);

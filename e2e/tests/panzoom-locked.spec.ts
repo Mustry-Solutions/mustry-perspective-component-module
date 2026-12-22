@@ -77,7 +77,10 @@ test('panzoom locked: clicks inside the embedded view reach it, even with a smal
     const before = await transform(page);
     await pressMoveRelease(page, proof);
     await expect.poll(() => transform(page)).not.toBe(before);
-    await page.waitForTimeout(500);
+    // the counter goes through a gateway script, so give a leaked click time to land
+    const leaked = await content.getByText('Clicked 3x').waitFor({ timeout: 3_000 })
+        .then(() => true, () => false);
+    expect(leaked, 'the unlocked pan must swallow its release click').toBe(false);
     await expect(content.getByText('Clicked 2x')).toBeVisible();
 });
 
