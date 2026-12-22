@@ -3,7 +3,7 @@
 // move / resize decisions (what onChange should carry). Kept perspective-client-
 // and DOM-free so it can be unit-tested under node jest; the component fires the
 // returned ChangeSpec and closes the editor.
-import { CalEvent, RRule } from './calendarLogic';
+import { CalEvent, CalendarDef, RRule, calendarAllowsEdit, writableCalendars } from './calendarLogic';
 import {
     emitWall, firstGapWall, instantToZonedIso, reanchorSeries, seriesShiftDays, SeriesWrite, seriesWrite, toEpochMs, wallInGap, writtenRangeProblem
 } from '../../shared/dateUtils';
@@ -110,6 +110,20 @@ function writtenWalls(ed: Editor, timezone: string, baseEventById: BaseEventLook
     return { start: ed.start, end: ed.end, unchanged: false };
 }
 
+/** Whether the calendars let the editor write what it holds (always, without
+ *  calendars): the event it was opened on must still be on an editable calendar
+ *  (a binding can make it read-only while the editor is open), and a save must
+ *  go to a writable calendar. `saving` false = a delete, which lands nowhere. */
+export function editorCalendarsAllow(ed: Editor, calendars: ReadonlyArray<CalendarDef>, saving: boolean): boolean {
+    if (calendars.length === 0) {
+        return true;
+    }
+    if (ed.opened && !calendarAllowsEdit(calendars, ed.opened)) {
+        return false;
+    }
+    return !saving || writableCalendars(calendars).some((c) => c.id === ed.calendarId);
+}
+
 /** Why the editor can't save, or null when it can: 'parse' = a time field is
  *  empty/incomplete; 'range' = the end is not after the start, compared as the
  *  instants that would be written (all-day events may end on their start date —
@@ -117,10 +131,18 @@ function writtenWalls(ed: Editor, timezone: string, baseEventById: BaseEventLook
  *  skips one of the times (see editorGapWall). A whole-series edit is checked
  *  where it is written, on the series' own (possibly moved) date, not on the
  *  occurrence that was opened; one that keeps the series' stored times is
- *  always allowed, so a series created in a gap can still be renamed. */
+ *  always allowed, so a series created in a gap can still be renamed.
+ *  'calendar' = the times are fine, but the calendars no longer allow the save
+ *  (see editorCalendarsAllow). */
 export function editorProblem(
-    ed: Editor, timezone: string, baseEventById: BaseEventLookup = () => undefined
-): 'parse' | 'range' | 'gap' | null {
+    ed: Editor, timezone: string, baseEventById: BaseEventLookup = () => undefined,
+    calendars: ReadonlyArray<CalendarDef> = []
+): 'parse' | 'range' | 'gap' | 'calendar' | null {
+    const problem = timeProblem(ed, timezone, baseEventById);
+    return problem || (editorCalendarsAllow(ed, calendars, true) ? null : 'calendar');
+}
+
+function timeProblem(ed: Editor, timezone: string, baseEventById: BaseEventLookup): 'parse' | 'range' | 'gap' | null {
     if (ed.allDay) {
         if (ed.start.length < 10 || ed.end.length < 10) {
             return 'parse';

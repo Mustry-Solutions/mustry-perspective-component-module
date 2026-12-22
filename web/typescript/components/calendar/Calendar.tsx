@@ -45,7 +45,6 @@ import {
     canCreateEvents,
     defaultCalendarId,
     listedCalendars,
-    writableCalendars,
     filterEventsByText,
     visibleRangeMs,
     isoWeek,
@@ -74,7 +73,7 @@ import { EnterTracker } from '../../shared/enterAnimation';
 import { emptyMessageText } from '../../shared/labelPacks';
 import {
     ChangeSpec, editorForCreate, editorForEvent, toggleAllDayPatch,
-    editorProblem, editorSaveSpec, editorDeleteSpec, gestureKeepsOrder, moveResizeSpec, resolvesForward
+    editorProblem, editorSaveSpec, editorDeleteSpec, editorCalendarsAllow, gestureKeepsOrder, moveResizeSpec, resolvesForward
 } from './calendarEditorLogic';
 import { Legend } from './Legend';
 import { HoverPopover } from './HoverPopover';
@@ -474,21 +473,6 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return this.props.props.builtInEditor && this.canEdit(ev);
     }
 
-    /** Whether the editor may write what it holds: the calendar it saves to must be
-     *  writable, and so must the calendar of the event it was opened on (a binding
-     *  can make a calendar read-only while the editor is open). Always true
-     *  without calendars. */
-    private editorCalendarsAllow(ed: Editor, saving: boolean): boolean {
-        const cals = this.props.props.calendars;
-        if (cals.length === 0) {
-            return true;
-        }
-        if (ed.opened && !calendarAllowsEdit(cals, ed.opened)) {
-            return false;
-        }
-        return !saving || writableCalendars(cals).some((c) => c.id === ed.calendarId);
-    }
-
     /** The raw (unexpanded) base event for a series id, looked up in the bound data. */
     private baseEventById(id: string): CalEvent | undefined {
         // A series can be bound via `events` OR the always-loaded `recurringEvents`.
@@ -524,11 +508,8 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!ed) {
             return;
         }
-        if (editorProblem(ed, this.props.props.timezone, this.lookupBase)) {
+        if (editorProblem(ed, this.props.props.timezone, this.lookupBase, this.props.props.calendars)) {
             return;   // Save is disabled then; never write a range that ends before it starts
-        }
-        if (!this.editorCalendarsAllow(ed, true)) {
-            return;
         }
         this.fireSpec(editorSaveSpec(ed, this.props.props.timezone, this.lookupBase));
         this.setState({ editor: null });
@@ -536,7 +517,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
 
     private editorDelete = (): void => {
         const ed = this.state.editor;
-        const spec = ed && this.editorCalendarsAllow(ed, false) ? editorDeleteSpec(ed, this.props.props.timezone, this.lookupBase) : null;
+        const spec = ed && editorCalendarsAllow(ed, this.props.props.calendars, false) ? editorDeleteSpec(ed, this.props.props.timezone, this.lookupBase) : null;
         if (!spec) {
             return;
         }
@@ -1071,7 +1052,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             <EventEditor
                 editor={ed}
                 categories={this.props.props.categories || []}
-                calendars={writableCalendars(this.props.props.calendars)}
+                calendars={this.props.props.calendars}
                 timezone={this.props.props.timezone}
                 baseEventById={this.lookupBase}
                 locale={this.props.props.locale}

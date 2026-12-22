@@ -5,14 +5,14 @@ import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { gapHintVars, intlFormat } from '../../shared/dateUtils';
 import { fillLabel } from '../../shared/labels/common';
 import { CalLabels, Category, Editor } from './calendarTypes';
-import { BaseEventLookup, editorGapWall, editorProblem } from './calendarEditorLogic';
-import { CalendarDef, safeEventUrl } from './calendarLogic';
+import { BaseEventLookup, editorCalendarsAllow, editorGapWall, editorProblem } from './calendarEditorLogic';
+import { CalendarDef, calendarOf, safeEventUrl, writableCalendars } from './calendarLogic';
 import { UNCATEGORIZED_COLOR } from '../../shared/eventStyle';
 
 interface EventEditorProps {
     editor: Editor;
     categories: Category[];
-    calendars: CalendarDef[];   // the writable calendars an event may be saved to ([] = no calendar field)
+    calendars: CalendarDef[];   // data.calendars ([] = no calendar field); only the writable ones are offered
     timezone: string;   // display zone; shown as a hint since datetime-local is browser-local
     baseEventById: BaseEventLookup;   // a whole-series edit is checked on the series' own date
     locale: string;     // for the weekly weekday initials
@@ -28,12 +28,18 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
     const { editor: ed, categories, calendars, timezone, baseEventById, locale, labels, onUpdate, onToggleAllDay, onCancel, onSave, onDelete } = props;
     const dtType = ed.allDay ? 'date' : 'datetime-local';
     const isEdit = ed.id !== null;
-    const problem = editorProblem(ed, timezone, baseEventById);   // non-null blocks Save
+    const problem = editorProblem(ed, timezone, baseEventById, calendars);   // non-null blocks Save
+    const canDelete = editorCalendarsAllow(ed, calendars, false);
     const gapWall = problem === 'gap' ? editorGapWall(ed, timezone, baseEventById) : null;
     const selCat = (categories || []).find((c) => c.id === ed.category);
     const catColor = (selCat && selCat.color) || UNCATEGORIZED_COLOR;
     const link = safeEventUrl(ed.url);
-    const selCal = calendars.find((c) => c.id === ed.calendarId);
+    const writable = writableCalendars(calendars);
+    const selCal = calendarOf(calendars, ed);
+    // The chosen calendar stopped being writable while the editor was open (a
+    // binding changed it): keep it in the select, disabled, so what it shows is
+    // what Save would send, and Save stays off until another is picked.
+    const lostCal = ed.calendarId && !writable.some((c) => c.id === ed.calendarId) ? ed.calendarId : '';
 
     // Recurrence UI state. Editing one occurrence of a series shows an apply-to choice;
     // the repeat rule is only editable when acting on the whole series (or a non-series event).
@@ -103,6 +109,9 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
                 )}
                 {problem === 'range' && (
                     <div className="mustry-cal-editor-problem">{labels.invalidRange}</div>
+                )}
+                {problem === 'calendar' && (
+                    <div className="mustry-cal-editor-problem">{labels.calendarReadOnly}</div>
                 )}
                 {problem === 'gap' && (
                     <div className="mustry-cal-editor-problem">
@@ -186,7 +195,10 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
                                 value={ed.calendarId}
                                 onChange={(e) => onUpdate({ calendarId: e.target.value })}
                             >
-                                {calendars.map((c) => (
+                                {lostCal && (
+                                    <option value={lostCal} disabled>{selCal ? selCal.name : lostCal}</option>
+                                )}
+                                {writable.map((c) => (
                                     <option key={c.id} value={c.id}>{c.name}</option>
                                 ))}
                             </select>
@@ -239,7 +251,10 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
                 </label>
                 <div className="mustry-cal-editor-actions">
                     {isEdit && (
-                        <button type="button" className="mustry-cal-editor-btn mustry-cal-editor-btn--danger" onClick={onDelete}>{labels.delete}</button>
+                        <button
+                            type="button" className="mustry-cal-editor-btn mustry-cal-editor-btn--danger"
+                            disabled={!canDelete} onClick={onDelete}
+                        >{labels.delete}</button>
                     )}
                     <span className="mustry-cal-editor-actions-spacer" />
                     <button type="button" className="mustry-cal-editor-btn" onClick={onCancel}>{labels.cancel}</button>

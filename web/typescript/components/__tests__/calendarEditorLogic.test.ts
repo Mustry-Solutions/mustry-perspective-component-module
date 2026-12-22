@@ -1,5 +1,5 @@
 import {
-    buildRRule, editorDefaults, editorForCreate, editorForEvent, editorGapWall, editorProblem,
+    buildRRule, editorCalendarsAllow, editorDefaults, editorForCreate, editorForEvent, editorGapWall, editorProblem,
     editorDeleteSpec, editorSaveSpec, gestureKeepsOrder, moveResizeSpec, reanchorSeries, toggleAllDayPatch
 } from '../calendar/calendarEditorLogic';
 import { Editor } from '../calendar/calendarTypes';
@@ -745,5 +745,34 @@ describe('calendars (#272)', () => {
         expect(moveResizeSpec('move', plain, over, TZ).event).not.toHaveProperty('calendarId');
         expect(editorSaveSpec(editorForEvent(plain, none), TZ, none).event).not.toHaveProperty('calendarId');
         expect(editorSaveSpec(ed(), TZ, none, () => 'n').event).not.toHaveProperty('calendarId');
+    });
+});
+
+describe('the editor when a calendar turns read-only while it is open (#272)', () => {
+    const cal = (id: string, editable = true) => ({ id, name: id, color: '', visible: true, editable });
+    const opened: CalEvent = { id: 'e1', title: 'Run', start: '2026-06-15T09:00:00', end: '2026-06-15T10:00:00', calendarId: 'prod' };
+
+    it('without calendars the calendar never blocks', () => {
+        expect(editorProblem(ed(), TZ, none, [])).toBeNull();
+        expect(editorProblem(ed(), TZ)).toBeNull();
+    });
+
+    it('a save to a writable calendar is fine, one to a read-only or unlisted calendar is blocked', () => {
+        expect(editorProblem(ed({ calendarId: 'prod' }), TZ, none, [cal('prod')])).toBeNull();
+        expect(editorProblem(ed({ calendarId: 'prod' }), TZ, none, [cal('prod', false), cal('maint')])).toBe('calendar');
+        expect(editorProblem(ed({ calendarId: 'gone' }), TZ, none, [cal('prod')])).toBe('calendar');
+        expect(editorProblem(ed({ calendarId: '' }), TZ, none, [cal('prod')])).toBe('calendar');
+    });
+
+    it('an event whose own calendar turned read-only can be neither saved elsewhere nor deleted', () => {
+        const e = editorForEvent(opened, none);
+        const cals = [cal('prod', false), cal('maint')];
+        expect(editorProblem({ ...e, calendarId: 'maint' }, TZ, none, cals)).toBe('calendar');
+        expect(editorCalendarsAllow(e, cals, false)).toBe(false);
+        expect(editorCalendarsAllow(e, [cal('prod'), cal('maint')], false)).toBe(true);
+    });
+
+    it('a time problem is reported first', () => {
+        expect(editorProblem(ed({ calendarId: 'gone', end: '2026-06-15T08:00' }), TZ, none, [cal('prod')])).toBe('range');
     });
 });

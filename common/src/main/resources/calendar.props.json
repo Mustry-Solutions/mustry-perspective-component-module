@@ -518,6 +518,10 @@
             "readOnly": {
               "type": "string",
               "description": "Marks a read-only calendar (editable: false) in the legend and the hover popover."
+            },
+            "calendarReadOnly": {
+              "type": "string",
+              "description": "Editor: shown while Save is off because the event's calendar, or the one chosen, turned read-only while the editor was open."
             }
           }
         }
