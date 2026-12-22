@@ -70,7 +70,10 @@ test('calendars: the legend lists them, colours follow the calendar, visible: fa
     expect(await evColor(page, 'Pump PM')).toBe('#8e44ad');    // calendar beats the category's red
     expect(await evColor(page, 'Archived')).toBe('#6b7280');   // unlisted: no calendar colour
 
-    // The hover popover names the calendar and says it is read-only.
+    // The hover popover names the calendar and says it is read-only. Scroll first and
+    // let the scroll event land: a time-grid scroll hides the popover.
+    await chip(page, 'Holiday prep').scrollIntoViewIfNeeded();
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await chip(page, 'Holiday prep').hover();
     await expect(page.locator('.mustry-cal-popover-calendar')).toHaveText('Calendar Holidays · read-only');
 });
