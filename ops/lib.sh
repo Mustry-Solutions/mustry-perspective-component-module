@@ -29,6 +29,12 @@ if [[ -d "${JAVA_17_HOME}" ]]; then
   export JAVA_HOME="${JAVA_17_HOME}"
 fi
 
+# A linked git worktree (where .git is a file) gets a gateway of its own, however the
+# worktree was made: worktree-stack.sh writes its container and ports into .env.
+if [[ -f "${PROJECT_ROOT}/.git" ]]; then
+  "${OPS_DIR}/worktree-stack.sh" prepare >/dev/null
+fi
+
 # Resolve settings the way compose does: the shell environment wins, then an
 # optional local .env (gitignored), then the defaults in docker-compose.yml.
 # Sourcing .env directly would overwrite a shell `GATEWAY_HTTP_PORT=9288`, so

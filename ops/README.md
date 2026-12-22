@@ -63,6 +63,7 @@ module with no prompt. You only commission again after `teardown.sh --purge`.
 | `e2e.sh --fresh` | Wipe the gateway and bring it back **fully unattended** (no wizard, fresh 2h trial), then run the suite. What CI runs. |
 | `demo.sh` | Open the **sales demo** ("Mustry Bottling Co.", `ops/demo/`) in the browser, starting the gateway if needed. |
 | `demo.sh --fresh` | Pre-meeting ritual: wipe + unattended re-provision with a fresh 2h trial, then open the demo. See [`ops/demo/README.md`](demo/README.md). |
+| `worktree-stack.sh` | Give a git worktree its own gateway (`prepare`), remove it (`remove`), or clean up after deleted worktrees (`prune`). See [Git worktrees](#git-worktrees). |
 
 ## Typical workflow
 
@@ -112,6 +113,29 @@ ops/teardown.sh     # stop when done (keeps state)
   `../.env`, then re-run.
 - **Gateway slow to start:** first launch initializes the database; give it a minute
   and watch `ops/logs.sh`.
+
+## Git worktrees
+
+Every checkout shares `docker-compose.yml`, so a second worktree would fight the main
+checkout over the `mspc-ignition` container and port 9088. To prevent that, in a linked
+worktree every gateway script first runs `ops/worktree-stack.sh prepare`, which writes the
+worktree's `.env` with its own container, data volume and ports. T3 Code also runs it when
+it creates a worktree (`../t3.json`). The port is `GATEWAY_HTTP_PORT` in that `.env`.
+
+```bash
+ops/e2e.sh --fresh   # a new gateway needs the unattended path (or the wizard)
+```
+
+Worktree gateways get HTTP 19089-19187 and HTTPS 19444-19542. Each one is a full
+Ignition gateway, so stop the ones you aren't using. Before deleting a worktree, run
+`ops/worktree-stack.sh remove` in it to drop its container and data volume. If the
+worktree is already gone, `ops/worktree-stack.sh prune` (from any checkout) removes the
+worktree gateways and data volumes that no worktree uses any more. T3 Code runs it each
+time it creates a worktree. It counts a worktree whose folder is missing (moved by hand,
+unmounted disk) as gone and deletes its data.
+
+`source ops/ignition-2027.env` still uses its fixed container and port 9288, so run the
+2027 gateway from one checkout at a time.
 
 ## Ignition 2027 beta
 

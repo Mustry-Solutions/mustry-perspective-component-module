@@ -46,15 +46,16 @@ There is a committed verification harness:
 3. **Open it in the browser** with the Chrome tools (load them via ToolSearch
    first if deferred):
    - `tabs_context_mcp` (createIfEmpty: true) to get/create a tab.
-   - `navigate` the tab to `http://localhost:9088/data/perspective/client/verify`.
+   - `navigate` the tab to `http://localhost:9088/data/perspective/client/verify`
+     (in a git worktree, use `GATEWAY_HTTP_PORT` from `.env` instead of 9088).
    - `computer` action `screenshot` to capture it. (Saving/looking may require the
      user to grant the Chrome extension permission for localhost — if a call is
      "Permission denied by user", ask them to allow it, or have them screenshot.)
 
    - **Trial Expired screen?** The dev gateway runs Perspective in a 2-hour trial
      that this image persists across restarts. A `docker compose restart`/recreate
-     does NOT reset it. Ask the user to open http://localhost:9088 and log in
-     (`admin`/`password`) — logging into the gateway starts a fresh 2-hour trial —
+     does NOT reset it. Ask the user to open the gateway (http://localhost:9088,
+     or the worktree's port) and log in (`admin`/`password`) — logging into the gateway starts a fresh 2-hour trial —
      then reload the session. (Don't type the gateway password yourself.)
 
 4. **Actually review the screenshot** against the change you made. Check the
