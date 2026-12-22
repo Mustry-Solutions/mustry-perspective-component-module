@@ -323,6 +323,13 @@ Gestures use Pointer Events + `touch-action`, so mouse and touch share one path.
 - [ ] An event with `status: "tentative"` renders striped/faded; `"done"` / `"cancelled"` render struck-through + dimmed; unset renders normal.
 - [ ] Icons + status appear consistently across month bars, week/day blocks, the all-day strip, the day-overflow popover, the list view, and the hover popover.
 
+## Location, link and free time
+
+- [ ] An event with `location` and an `https` `url` shows both in the hover popover; moving the pointer onto **Join** keeps the popover open and opens the link in a new tab. The popover never covers the event it describes, also with a narrow window and in the list view.
+- [ ] A `javascript:` (or any non-http(s)) `url` shows no link in the popover or the editor.
+- [ ] `busy: false` draws the event faded and the popover says "Free".
+- [ ] The popover appears on pointer hover only, so its **Join** can't be reached with the keyboard (or on a touch screen); the built-in editor's **Join** button covers that (Tab to an event, Enter, Tab to **Join**).
+
 ## CSV export
 
 - [ ] Set `config.showExport = true` → a download button appears in the toolbar.

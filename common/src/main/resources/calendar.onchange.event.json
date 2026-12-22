@@ -24,7 +24,20 @@
         },
         "previous": {
             "type": "object",
-            "description": "The event before the change, with the same fields as `event` and times in the same form; absent on 'create'. For scope 'series' it is the series as bound, with its rrule. For scope 'occurrence' it is that occurrence as it was shown, under the same override id as `event`. Use it for audit trails and to check the stored row still matches before you write."
+            "description": "The event before the change, as the component read it from the bound data; absent on 'create'. Same fields as `event`, with times written as `event` writes them (ISO with the zone's offset, or a date when all-day), not as the row stores them, so compare times as instants, not strings. For scope 'series' it is the series, with its rrule. For scope 'occurrence' it is that occurrence as it was shown, under the same override id as `event`. Use it for audit trails and to check the stored row still matches before you write.",
+            "properties": {
+                "id": { "type": "string", "description": "The event's id (for scope 'occurrence', the override id `event` carries)." },
+                "title": { "type": "string", "description": "The title before the change." },
+                "start": { "type": "string", "description": "Start before the change (ISO with offset; date-only when all-day)." },
+                "end": { "type": "string", "description": "End before the change (ISO with offset; date-only when all-day)." },
+                "allDay": { "type": "boolean", "description": "Whether the event was all-day." },
+                "category": { "type": "string", "description": "The category id before the change." },
+                "color": { "type": "string", "description": "Explicit colour override before the change (empty when the category supplied the colour)." },
+                "description": { "type": "string", "description": "The notes before the change." },
+                "location": { "type": "string", "description": "The location before the change, if any." },
+                "url": { "type": "string", "description": "The link before the change, as stored (not checked)." },
+                "busy": { "type": "boolean", "description": "false = it was free time; absent = busy." }
+            }
         },
         "scope": {
             "type": "string",

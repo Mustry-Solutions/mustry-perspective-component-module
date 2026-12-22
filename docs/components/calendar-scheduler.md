@@ -96,14 +96,14 @@ In month view `onDateClick` is also reachable from the keyboard: the grid has on
 
 **Change** (the data should change): **`onChange`** (`{ action: create|edit|delete|move|resize, event, previous }`): fires for every mutation; the single hook for persistence and triggering downstream logic. `event` always carries the final start/end, so write-back needs no second lookup.
 
-`previous` is the event before the change, with the same fields as `event` and times in the same form, so a script can log what changed or check that its stored row still matches before it writes. Which event it describes follows `event`:
+`previous` is the event before the change as the component read it from your data: the same fields as `event`, with times written the same way as in `event` (an ISO string with the zone's offset, or a date for all-day events), not as your row stores them. A stored `2026-06-17T09:00:00` comes back as `2026-06-17T09:00:00+00:00` in a UTC calendar, and `Z` or epoch-ms times come back with an offset too. Use it to log what changed, or to check that your stored row still matches before you write, but compare times as instants (parse both), not as strings. A stored time that a daylight-saving gap skips is passed back as written, as `event` does. Which event `previous` describes follows `event`:
 
 | Change | `previous` |
 |---|---|
 | create | absent |
 | edit, move, resize or delete of a one-off event | that event as it was |
 | *This event* on a recurring occurrence (edit, delete, or dragging one occurrence) | the occurrence as it was shown, under the same override id `<seriesId>-x-<occurrenceDate>` as `event`, without a rule |
-| *All events* (edit or delete the series) | the series as bound, with its `rrule` |
+| *All events* (edit or delete the series) | the series as the component read it from your data, with its `rrule` (times as above) |
 
 The component only passes on the fields it knows (those in the table above), so an extra column on your rows (a version number, say) is not in `previous`.
 

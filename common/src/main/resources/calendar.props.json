@@ -519,7 +519,7 @@
               },
               "busy": {
                 "type": "boolean",
-                "description": "false = free time: the event draws faded and exports as TRANSP:TRANSPARENT. Unset or true = busy."
+                "description": "false = free time: the event draws faded and exports as TRANSP:TRANSPARENT. A database 0, '0' or 'false' (any case) also means free; any other set value, unset, null or '' means busy."
               },
               "rrule": {
                 "type": "object",
