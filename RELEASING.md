@@ -5,11 +5,11 @@ This repo follows **GitHub Flow** with tag-driven releases.
 ## Day-to-day flow
 
 1. Branch off `main` for any change (`git switch -c feature/…`).
-2. Open a pull request. CI (**Build & test** + **E2E smoke**) must pass.
+2. Open a pull request. CI (**Lint**, **Build & test** and **E2E smoke**) must pass.
 3. Squash-merge into `main`. `main` is always releasable.
 
 Direct pushes to `main` are blocked by branch protection — everything goes
-through a PR, and the two CI checks are required to merge.
+through a PR, and the three CI checks are required to merge.
 
 ## Cutting a release
 
