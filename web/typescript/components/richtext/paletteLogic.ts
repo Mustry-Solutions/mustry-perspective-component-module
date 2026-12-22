@@ -43,7 +43,7 @@ export const BUILT_IN_PALETTES: { [K in PaletteKind]: Array<{ id: PaletteColorId
         { id: 'orange', value: 'color-mix(in srgb, var(--warning, #ad5f00) 30%, transparent)' },
         { id: 'red', value: 'color-mix(in srgb, var(--error, #de1b1b) 25%, transparent)' },
         { id: 'green', value: 'color-mix(in srgb, var(--success, #038537) 25%, transparent)' },
-        { id: 'blue', value: 'color-mix(in srgb, var(--info, #3272d9) 25%, transparent)' }
+        { id: 'blue', value: 'color-mix(in srgb, var(--info, #3272d9) 30%, transparent)' }
     ]
 };
 

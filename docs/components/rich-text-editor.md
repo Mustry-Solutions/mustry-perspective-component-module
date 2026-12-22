@@ -80,7 +80,7 @@ The colours come from a fixed palette, not a free picker. `config.palette` has t
 | Red | `var(--error, #de1b1b)` | `color-mix(in srgb, var(--error, #de1b1b) 25%, transparent)` |
 | Orange | `var(--warning, #ad5f00)` | `color-mix(in srgb, var(--warning, #ad5f00) 30%, transparent)` |
 | Green | `var(--success, #038537)` | `color-mix(in srgb, var(--success, #038537) 25%, transparent)` |
-| Blue | `var(--info, #3272d9)` | `color-mix(in srgb, var(--info, #3272d9) 25%, transparent)` |
+| Blue | `var(--info, #3272d9)` | `color-mix(in srgb, var(--info, #3272d9) 30%, transparent)` |
 | Purple | `var(--qual-1, #7d3cbd)` | |
 | Grey | `var(--neutral-60, #767676)` | |
 
