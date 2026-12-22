@@ -663,6 +663,15 @@ describe('onChange previous (#270)', () => {
             expect(save.previous).toMatchObject({ start: (save.event as { start: string }).start });
         });
 
+        it('"All events" reports the series as it was when the editor opened, not as it is at save time', () => {
+            let live: CalEvent = base;
+            const e = editorForEvent(occ, () => live);
+            live = { ...base, title: 'Changed by someone else' };   // another session rewrites the row
+            const spec = editorSaveSpec({ ...e, scope: 'series', title: 'Mine' }, TZ, () => live);
+            expect(spec.previous).toEqual(seriesBefore);
+            expect(editorDeleteSpec({ ...e, scope: 'series' }, TZ, () => live)!.previous).toEqual(seriesBefore);
+        });
+
         it('deleting "This event" or "All events" reports what is removed', () => {
             const e = editorForEvent(occ, lookup);
             expect(editorDeleteSpec(e, TZ, lookup)!.previous).toEqual(occBefore);

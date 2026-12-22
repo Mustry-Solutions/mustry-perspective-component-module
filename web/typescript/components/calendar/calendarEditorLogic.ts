@@ -72,6 +72,7 @@ export function editorForEvent(ev: CalEvent, baseEventById: BaseEventLookup): Ed
             ...(ev.busy !== undefined ? { busy: ev.busy } : {})
         },
         opened: ev,
+        ...(series ? { openedSeries: series } : {}),
         repeatFreq: rr ? rr.freq : '',
         repeatInterval: rr && rr.interval ? rr.interval : 1,
         repeatByweekday: rr && rr.byweekday ? rr.byweekday.slice() : [],
@@ -297,7 +298,8 @@ export function editorDeleteSpec(
  */
 function previousOf(ed: Editor, timezone: string, baseEventById: BaseEventLookup): { previous?: object } {
     if (ed.seriesId && ed.scope === 'series') {
-        const base = baseEventById(ed.seriesId);
+        // The live lookup is only a fallback for an editor built without editorForEvent.
+        const base = ed.openedSeries || baseEventById(ed.seriesId);
         return base ? { previous: eventSnapshot(zonedEvent(base, timezone), timezone, true) } : {};
     }
     if (!ed.opened) {

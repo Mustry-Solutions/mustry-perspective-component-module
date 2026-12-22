@@ -125,6 +125,10 @@ export interface Editor {
     /** The event the editor was opened on, as displayed (an occurrence for a
      *  series): onChange's `previous` is built from it, never from the edited fields. */
     opened?: CalEvent;
+    /** For an occurrence: its series row as bound when the editor opened, so an
+     *  "All events" previous is what the user saw, not a row someone else has
+     *  changed since (which would let a conflict check pass). */
+    openedSeries?: CalEvent;
 }
 
 export type { MiniNav } from '../../shared/MiniMonthNav';
