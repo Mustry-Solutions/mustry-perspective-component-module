@@ -17,12 +17,15 @@ export interface RteFeatures {
     table: boolean;
     image: boolean;
     checklist: boolean;
+    /** The engineering symbols menu. Toolbar only: it inserts plain text, so
+     *  it adds nothing to the document schema. */
+    symbols: boolean;
 }
 
 export const ALL_FEATURES: RteFeatures = {
     bold: true, italic: true, underline: true, strike: true,
     headings: true, bulletList: true, orderedList: true, link: true,
-    table: true, image: true, checklist: true
+    table: true, image: true, checklist: true, symbols: true
 };
 
 /**

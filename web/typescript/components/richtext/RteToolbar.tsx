@@ -4,7 +4,9 @@
 import * as React from 'react';
 import { RteLabels } from '../../shared/labels/richtext';
 import { CommitControls } from '../../shared/CommitControls';
+import { NamedSymbolGroup } from '../../shared/symbols';
 import { RteFeatures, fillLabel } from './richTextLogic';
+import { SymbolMenu } from './SymbolMenu';
 
 interface RteToolbarProps {
     labels: RteLabels;
@@ -31,6 +33,11 @@ interface RteToolbarProps {
     onImageToggle: () => void;
     onImageChange: (v: string) => void;
     onImageApply: () => void;
+    symbolGroups: NamedSymbolGroup[];
+    /** Insert plain text at the editor's cursor and focus the editor. */
+    onInsertText: (text: string) => void;
+    /** Focus the editor at its cursor, e.g. when a toolbar menu closes. */
+    onFocusEditor: () => void;
     onSave: () => void;
     onDiscard: () => void;
 }
@@ -163,6 +170,18 @@ export function RteToolbar(p: RteToolbarProps): React.ReactElement {
                 <Btn label={labels.image} active={p.imageOpen} disabled={!enabled} onClick={p.onImageToggle}>
                     🖼
                 </Btn>
+            )}
+            {features.symbols && p.symbolGroups.length > 0 && (
+                <>
+                    <span className="mustry-rte-sep" />
+                    <SymbolMenu
+                        label={labels.symbols}
+                        groups={p.symbolGroups}
+                        enabled={enabled}
+                        onInsert={p.onInsertText}
+                        onDismiss={p.onFocusEditor}
+                    />
+                </>
             )}
 
             <span className="mustry-rte-spring" />

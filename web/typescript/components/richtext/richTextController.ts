@@ -183,6 +183,22 @@ export class RichTextController {
         }
     }
 
+    /** Insert plain text at the cursor (replacing a selection) with the marks
+     *  in effect there, and focus the editor after it. Not insertContent: that
+     *  parses a string as HTML, so a configured symbol such as '<b>' would
+     *  become markup instead of text. */
+    insertText(text: string): void {
+        if (!text) {
+            return;
+        }
+        this.editor.chain().focus().command(({ tr, dispatch }) => {
+            if (dispatch) {
+                tr.insertText(text);
+            }
+            return true;
+        }).run();
+    }
+
     focus(): void {
         this.editor.commands.focus();
     }
