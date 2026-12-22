@@ -386,6 +386,8 @@ test('calendar: dragging empty time in week view still creates', async ({ page }
 
 test('calendar: the .ics button downloads a calendar file', async ({ page }) => {
     await openRoute(page, '/calendar', '.mustry-calendar');
+    // The demo data arrives after mount; exporting before it lands gives an empty file.
+    await expect(page.locator('.mustry-cal-tg-event').first()).toBeVisible();
     const button = page.locator('.mustry-cal-export-ics-btn');
     await expect(button.locator('svg')).toBeVisible();
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
