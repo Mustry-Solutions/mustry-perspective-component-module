@@ -280,6 +280,8 @@ test('calendars: the reference script refuses crafted writes to read-only calend
         // Ids and dates of the wrong type or shape, even where they would match up as text.
         ['refused move line-check-x-x', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: 'x', event: { id: 'line-check-x-x', title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
         ['refused move line-check-x-20260616', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: 20260616, event: { id: 'line-check-x-20260616', title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
+        // No id at all: refused, and still logged.
+        ['refused delete  cal=', { action: 'delete', event: {} }],
         ['refused move 5', { action: 'move', event: { id: 5, title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'production' } }],
         ['refused move run-a', { action: 'move', event: { id: 'run-a', title: 'Run A', start: at('2026-06-15', 9), end: at('2026-06-15', 11), calendarId: ['production'] } }],
         // Positive controls: the same channel and shapes the UI sends, on writable calendars.
