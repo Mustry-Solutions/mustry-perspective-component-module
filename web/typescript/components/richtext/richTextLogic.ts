@@ -294,6 +294,25 @@ export function charCountOfHtml(html: string, mentionOn: boolean): number {
     return charCountOf(plainTextOf(collapsed));
 }
 
+/**
+ * output.plainText, wordCount and charCount of an HTML document as the editor
+ * shows it: a mention of a listed id reads as its current data.mentionables
+ * label (labelFor), like its chip, not the label stored in the span, which
+ * may be stale or made up. An unlisted id keeps its stored text.
+ */
+export function textOutputsOf(html: string, mentionOn: boolean, labelFor: (id: string) => string | null)
+    : { plainText: string; wordCount: number; charCount: number } {
+    const shown = mentionOn ? html.replace(TEXT_SPAN, (span, attrs: string) => {
+        const id = mentionSpanId(attrs);
+        const label = id ? labelFor(id) : null;
+        return label ? `<span${attrs}>@${escapeText(label)}</span>` : span;
+    }) : html;
+    const plainText = plainTextOf(shown);
+    return { plainText, wordCount: wordCountOf(plainText), charCount: charCountOfHtml(html, mentionOn) };
+}
+
+const escapeText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
 export function wordCountOf(text: string): number {
     const t = text.trim();
     return t ? t.split(/\s+/).length : 0;

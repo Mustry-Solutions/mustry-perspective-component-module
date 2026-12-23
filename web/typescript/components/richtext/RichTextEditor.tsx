@@ -8,7 +8,7 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { ControlledDraftHost } from '../../shared/controlledDraftHost';
 import { RichTextController } from './richTextController';
-import { Mentionable, charCountOfHtml, filterMentionables, plainTextOf, schemaFeaturesKey, wordCountOf } from './richTextLogic';
+import { Mentionable, filterMentionables, plainTextOf, schemaFeaturesKey, textOutputsOf, wordCountOf } from './richTextLogic';
 import { MentionSuggestionHooks } from './richTextExtensions';
 import { RichTextProps, mapRteProps } from './richTextProps';
 import { RteToolbar } from './RteToolbar';
@@ -46,6 +46,10 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     /** Set while unmounting: the editor's teardown closes the `@` popup,
      *  which must not update a component on its way out. */
     private unmounting = false;
+    /** data.mentionables by id (first entry wins, as in the popup), rebuilt
+     *  when the bound list changes. */
+    private labelsFrom: Mentionable[] | null = null;
+    private labels = new Map<string, string>();
 
     constructor(props: ComponentProps<RichTextProps>) {
         super(props);
@@ -80,6 +84,9 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         }
         if (this.ctrl && p.features.mention && JSON.stringify(p.mentionables) !== JSON.stringify(q.mentionables)) {
             this.ctrl.syncMentionLabels();
+            // plainText shows current labels too: re-derive it from the
+            // document the outputs follow.
+            this.emitOutputs(this.lastSaved !== null ? this.lastSaved : p.content, this.state.dirty);
         }
         // The controlled bound-document round-trip lives in the base.
         this.reconcileBoundDoc(prev.props);
@@ -96,13 +103,9 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         // CharacterCount storage, which is only mounted when charLimit > 0
         // and always reads the live draft. charCountOfHtml uses the limit's
         // own measure (no block separators, grapheme clusters, a mention node
-        // is 1), so charCount never exceeds charLimit (#162, #163).
-        const plain = plainTextOf(html);
-        return {
-            plainText: plain,
-            wordCount: wordCountOf(plain),
-            charCount: charCountOfHtml(html, this.props.props.features.mention)
-        };
+        // is 1), so charCount never exceeds charLimit (#162, #163). A listed
+        // mention reads as its current label, as its chip does.
+        return textOutputsOf(html, this.props.props.features.mention, this.labelFor);
     }
 
     /** `html` is always the editor's own document here (Save, a display-mode
@@ -175,10 +178,22 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
             }
         },
         keyDown: (e) => (this.mentionMenu.current ? this.mentionMenu.current.keyDown(e) : false),
-        labelFor: (id) => {
-            const m = this.props.props.mentionables.find((x) => x.id === id);
-            return m ? m.label : null;
+        labelFor: (id) => this.labelFor(id)
+    };
+
+    private labelFor = (id: string): string | null => {
+        const list = this.props.props.mentionables;
+        if (list !== this.labelsFrom) {
+            this.labelsFrom = list;
+            this.labels = new Map();
+            list.forEach((m) => {
+                if (!this.labels.has(m.id)) {
+                    this.labels.set(m.id, m.label);
+                }
+            });
         }
+        const label = this.labels.get(id);
+        return label !== undefined ? label : null;
     };
 
     private mentionClick = (m: Mentionable): void => {

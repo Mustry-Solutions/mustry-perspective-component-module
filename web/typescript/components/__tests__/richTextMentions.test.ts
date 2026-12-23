@@ -10,7 +10,7 @@ import { EditorState } from '@tiptap/pm/state';
 import { MENTION_LABEL_KEY, RteSchemaOpts, mentionLabelPlugin, rteExtensions } from '../richtext/richTextExtensions';
 import {
     ALL_FEATURES, MENTION_RESULTS, Mentionable, charCountOfHtml, filterMentionables, mentionIdsOf, mentionKey,
-    mentionRelabels, plainTextOf, readMentionables
+    mentionRelabels, plainTextOf, readMentionables, textOutputsOf
 } from '../richtext/richTextLogic';
 
 const people: Mentionable[] = [
@@ -245,6 +245,19 @@ describe('a mention in the text outputs', () => {
         // The only data-id here is inside data-label's value: plain text in the editor.
         expect(charCountOfHtml('<p><span data-type="mention" data-label=" data-id=\'x\'">@x</span></p>', true)).toBe(2);
         expect(charCountOfHtml('<p><span data-kind="x" title=\'data-type="mention"\' data-id="x">@x</span></p>', true)).toBe(2);
+    });
+
+    it('output.plainText shows the label the chip shows: a listed id\'s current one', () => {
+        const labelFor = (id: string): string | null => (id === 'jpeeters' ? 'Jan Peeters-Smit' : null);
+        const stale = '<p>Ask <span data-type="mention" data-id="jpeeters" data-label="Mia Vermeer">@Mia Vermeer</span>'
+            + ' and <span data-type="mention" data-id="ceo" data-label="The Boss">@The Boss</span></p>';
+        expect(textOutputsOf(stale, true, labelFor)).toEqual({
+            plainText: 'Ask @Jan Peeters-Smit and @The Boss', wordCount: 6, charCount: 'Ask @ and @'.length
+        });
+        // A label with markup characters stays text.
+        expect(textOutputsOf(stale, true, () => 'A <b> & C').plainText).toBe('Ask @A <b> & C and @A <b> & C');
+        // Feature off: the editor shows the span's own text.
+        expect(textOutputsOf(stale, false, labelFor).plainText).toBe('Ask @Mia Vermeer and @The Boss');
     });
 
     it('counts every mention as its text with config.features.mention off', () => {
