@@ -134,7 +134,9 @@ export function commitDecision(mode: GestureMode, moved: boolean, hasPreview: bo
         return 'move';
     }
     if (mode === 'resize') {
-        return moved && hasPreview ? 'resize' : 'none';
+        // Re-checked at release like a move: the event can turn read-only mid-drag
+        // (a binding changes its calendar), and then nothing may be written.
+        return f.editable && moved && hasPreview ? 'resize' : 'none';
     }
     // create
     if (moved && hasPreview && f.selectable) {

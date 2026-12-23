@@ -1,0 +1,302 @@
+{
+ "custom": {},
+ "params": {},
+ "props": {
+  "defaultSize": {
+   "width": 940,
+   "height": 730
+  }
+ },
+ "root": {
+  "type": "ia.container.coord",
+  "version": 0,
+  "props": {},
+  "meta": {
+   "name": "root"
+  },
+  "children": [
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "style": {
+      "fontSize": "13px"
+     },
+     "text": "Week numbers, search, working hours, work week (#271): UTC, Monday start, week of 2026-06-15 (ISO week 25). Working hours 07:00 to 17:00, Monday to Friday, hatched outside. Shift lines at 06:00, 14:00, 22:00; \"Line 1 downtime\" is a background band on Thursday 15:00 to 20:00 over the shading. \"pump\" matches a title, a location-free description (Filter swap) and two of six events on Wed 24 June. Nothing persists. The e2e suite pins the clock to 2026-06-17."
+    },
+    "meta": {
+     "name": "help",
+     "domId": "weektools-help"
+    },
+    "position": {
+     "x": 16,
+     "y": 8,
+     "width": 900,
+     "height": 58
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "style": {
+      "fontSize": "13px",
+      "fontFamily": "monospace"
+     }
+    },
+    "meta": {
+     "name": "filterLabel",
+     "domId": "weektools-filter"
+    },
+    "position": {
+     "x": 16,
+     "y": 72,
+     "width": 340,
+     "height": 32
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "../calendar.props.state.filter"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "style": {
+      "fontSize": "13px",
+      "fontFamily": "monospace"
+     }
+    },
+    "meta": {
+     "name": "viewLabel",
+     "domId": "weektools-view"
+    },
+    "position": {
+     "x": 370,
+     "y": 72,
+     "width": 200,
+     "height": 32
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "../calendar.props.state.view"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Script: search \"audit\""
+    },
+    "meta": {
+     "name": "setFilter",
+     "domId": "weektools-set-filter"
+    },
+    "position": {
+     "x": 716,
+     "y": 72,
+     "width": 200,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\tself.getSibling('calendar').props.state.filter = 'audit'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.display.calendar",
+    "version": 0,
+    "props": {
+     "config": {
+      "timezone": "UTC",
+      "locale": "en-US",
+      "weekStart": "monday",
+      "editable": true,
+      "selectable": true,
+      "builtInEditor": true,
+      "showWeekNumbers": true,
+      "showSearch": true,
+      "showWorkWeek": true,
+      "workdayStart": "07:00",
+      "workdayEnd": "17:00",
+      "workDays": [
+       "monday",
+       "tuesday",
+       "wednesday",
+       "thursday",
+       "friday"
+      ],
+      "shifts": [
+       {
+        "label": "Early",
+        "start": "06:00"
+       },
+       {
+        "label": "Late",
+        "start": "14:00"
+       },
+       {
+        "label": "Night",
+        "start": "22:00"
+       }
+      ],
+      "dayStartHour": 0,
+      "dayEndHour": 24,
+      "slotMinutes": 60,
+      "scrollToHour": 5,
+      "categories": [
+       {
+        "id": "maint",
+        "label": "Maintenance",
+        "color": "#c0392b"
+       },
+       {
+        "id": "ops",
+        "label": "Operations",
+        "color": "#2e86c1"
+       }
+      ]
+     },
+     "data": {
+      "events": [
+       {
+        "id": "standup",
+        "title": "Standup",
+        "start": "2026-06-15T07:30:00",
+        "end": "2026-06-15T08:00:00",
+        "category": "ops",
+        "description": "Daily status round",
+        "rrule": {
+         "freq": "daily"
+        }
+       },
+       {
+        "id": "pump",
+        "title": "Pump overhaul",
+        "start": "2026-06-17T09:00:00",
+        "end": "2026-06-17T11:00:00",
+        "category": "maint",
+        "location": "Line 2"
+       },
+       {
+        "id": "review",
+        "title": "Line review",
+        "start": "2026-06-16T13:00:00",
+        "end": "2026-06-16T14:00:00",
+        "category": "ops",
+        "location": "Hall 2",
+        "description": "Quarterly"
+       },
+       {
+        "id": "filter",
+        "title": "Filter swap",
+        "start": "2026-06-19T10:00:00",
+        "end": "2026-06-19T11:00:00",
+        "category": "maint",
+        "description": "Replace the pump inlet filter"
+       },
+       {
+        "id": "audit",
+        "title": "Safety audit",
+        "start": "2026-06-18",
+        "allDay": true,
+        "category": "ops"
+       },
+       {
+        "id": "downtime",
+        "title": "Line 1 downtime",
+        "start": "2026-06-18T15:00:00",
+        "end": "2026-06-18T20:00:00",
+        "display": "background",
+        "color": "#e67e22"
+       },
+       {
+        "id": "weekend",
+        "title": "Weekend shift",
+        "start": "2026-06-20T08:00:00",
+        "end": "2026-06-20T12:00:00",
+        "category": "ops"
+       },
+       {
+        "id": "busy0",
+        "title": "Pump check A",
+        "start": "2026-06-24T08:00:00",
+        "end": "2026-06-24T08:30:00",
+        "category": "maint"
+       },
+       {
+        "id": "busy1",
+        "title": "Valve check",
+        "start": "2026-06-24T09:00:00",
+        "end": "2026-06-24T09:30:00",
+        "category": "maint"
+       },
+       {
+        "id": "busy2",
+        "title": "Pump check B",
+        "start": "2026-06-24T10:00:00",
+        "end": "2026-06-24T10:30:00",
+        "category": "maint"
+       },
+       {
+        "id": "busy3",
+        "title": "Belt check",
+        "start": "2026-06-24T11:00:00",
+        "end": "2026-06-24T11:30:00",
+        "category": "maint"
+       },
+       {
+        "id": "busy4",
+        "title": "Sensor check",
+        "start": "2026-06-24T12:00:00",
+        "end": "2026-06-24T12:30:00",
+        "category": "maint"
+       },
+       {
+        "id": "busy5",
+        "title": "Motor check",
+        "start": "2026-06-24T13:00:00",
+        "end": "2026-06-24T13:30:00",
+        "category": "maint"
+       }
+      ]
+     },
+     "state": {
+      "view": "week",
+      "filter": ""
+     }
+    },
+    "meta": {
+     "name": "calendar",
+     "domId": "weektools-calendar"
+    },
+    "position": {
+     "x": 16,
+     "y": 112,
+     "width": 900,
+     "height": 600
+    }
+   }
+  ]
+ }
+}

@@ -32,6 +32,18 @@
    "viewPath": "CalendarEventLinks",
    "viewParams": {}
   },
+  "/calendar-week-tools": {
+   "viewPath": "CalendarWeekTools",
+   "viewParams": {}
+  },
+  "/calendar-short-week": {
+   "viewPath": "CalendarShortWeek",
+   "viewParams": {}
+  },
+  "/calendar-calendars": {
+   "viewPath": "CalendarCalendars",
+   "viewParams": {}
+  },
   "/grid": {
    "viewPath": "GridDemo",
    "viewParams": {}

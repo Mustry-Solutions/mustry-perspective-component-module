@@ -175,6 +175,8 @@ describe('commitDecision', () => {
         expect(commitDecision('resize', true, true, f({ editable: true }))).toBe('resize');
         expect(commitDecision('resize', false, true, f({ editable: true }))).toBe('none');
         expect(commitDecision('resize', true, false, f({ editable: true }))).toBe('none');
+        // A non-editable event (a read-only calendar, #272) never commits a resize.
+        expect(commitDecision('resize', true, true, f({ editable: false }))).toBe('none');
     });
     it('create: a dragged range selects (or opens the editor when built-in)', () => {
         expect(commitDecision('create', true, true, f({ selectable: true }))).toBe('select');
