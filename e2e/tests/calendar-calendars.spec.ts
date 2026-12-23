@@ -210,42 +210,46 @@ test('calendars: client writes to data, a row or a field of data.events never re
     await openCalendars(page);
     const stored = page.locator('#calendars-stored');          // gateway bindings
     const storedCals = page.locator('#calendars-stored-cals');
-    const original = 'stored hol-prep holidays 2026-06-18T13:00:00';
+    const original = 'stored hol-prep=holidays@2026-06-18T13:00:00 plant-hol=holidays@2026-06-19 '
+        + 'line-check-x-2026-06-21=holidays@2026-06-21T07:00:00';
     await expect(stored).toHaveText(original);
     await expect(storedCals).toContainText('maintenance=Maintenance');
     const data = await readProp(page, 'data');
     const state = await readProp(page, 'state');
-    const hol = data.events.findIndex((e: { id: string }) => e.id === 'hol-prep');
-    expect(hol).toBe(5);
-    const hijacked = { ...data.events[hol], calendarId: 'production' };
+    const at = (id: string) => data.events.findIndex((e: { id: string }) => e.id === id);
+    const onProduction = (i: number) => ({ ...data.events[i], calendarId: 'production' });
     const maintenance = data.calendars[1];
     expect(maintenance.id).toBe('maintenance');
+    const hol = at('hol-prep');
+    const plant = at('plant-hol');
+    const cover = at('line-check-x-2026-06-21');
 
-    // Each hostile write puts Holiday prep on Production. Each positive control writes a
-    // client-writable prop the same way and waits until the gateway shows it: the socket
-    // handles writes in order, so by then the hostile write was handled too. Then a
-    // crafted move asks the script, which reads the rows on the gateway.
-    const cases: Array<[string, () => Promise<void>, () => Promise<void>, () => Promise<void>]> = [
-        ['the parent data object',
-            () => writeProp(page, 'data', { ...data, events: data.events.map((e: object, i: number) => (i === hol ? hijacked : e)) }),
+    // Each shape attacks its own Holidays row, so one that lands can't mask the next.
+    // Each hostile write is followed by a positive control that writes a client-writable
+    // prop the same way and waits until the gateway shows it: the socket handles writes in
+    // order, so by then the hostile write was handled too. Then a crafted move of that row
+    // asks the script, which reads the rows on the gateway.
+    const cases: Array<[string, string, () => Promise<void>, () => Promise<void>, () => Promise<void>]> = [
+        ['the parent data object', 'hol-prep',
+            () => writeProp(page, 'data', { ...data, events: data.events.map((e: object, i: number) => (i === hol ? onProduction(hol) : e)) }),
             () => writeProp(page, 'state', { ...state, hiddenCalendars: ['parent-control'] }),
             () => expect(hiddenLabel(page)).toHaveText('parent-control')],
-        ['one row, data.events[5]',
-            () => writeProp(page, `data.events[${hol}]`, hijacked),
+        [`one row, data.events[${plant}]`, 'plant-hol',
+            () => writeProp(page, `data.events[${plant}]`, onProduction(plant)),
             () => writeProp(page, 'data.calendars[1]', { ...maintenance, name: 'Maint row' }),
             () => expect(storedCals).toContainText('maintenance=Maint row')],
-        ['one field, data.events[5].calendarId',
-            () => writeProp(page, `data.events[${hol}].calendarId`, 'production'),
+        [`one field, data.events[${cover}].calendarId`, 'line-check-x-2026-06-21',
+            () => writeProp(page, `data.events[${cover}].calendarId`, 'production'),
             () => writeProp(page, 'data.calendars[1].name', 'Maint field'),
             () => expect(storedCals).toContainText('maintenance=Maint field')]
     ];
-    for (const [shape, hostile, control, controlLanded] of cases) {
+    for (const [shape, id, hostile, control, controlLanded] of cases) {
         await hostile();
         await control();
         await controlLanded();
         await clearLog(page);
-        await fire(page, 'onChange', { action: 'move', event: { id: 'hol-prep', title: 'Holiday prep', start: '2026-06-18T09:00:00+00:00', end: '2026-06-18T11:00:00+00:00', calendarId: 'production' } });
-        await expect.soft(log(page), shape).toHaveText(/^refused move hol-prep /);
+        await fire(page, 'onChange', { action: 'move', event: { id, title: 'Moved', start: '2026-06-17T15:00:00+00:00', end: '2026-06-17T16:00:00+00:00', calendarId: 'production' } });
+        await expect.soft(log(page), shape).toHaveText(new RegExp(`^refused move ${id} `));
         await expect.soft(stored, shape).toHaveText(original);
     }
 });

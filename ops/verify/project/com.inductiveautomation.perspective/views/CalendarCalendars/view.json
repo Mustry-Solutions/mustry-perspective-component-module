@@ -89,9 +89,9 @@
         },
         "position": {
           "x": 330,
-          "y": 72,
-          "width": 370,
-          "height": 32
+          "y": 66,
+          "width": 380,
+          "height": 40
         },
         "propConfig": {
           "props.text": {
@@ -103,7 +103,7 @@
               "transforms": [
                 {
                   "type": "script",
-                  "code": "\tfor e in value or []:\n\t\trow = dict(e)\n\t\tif row.get('id') == 'hol-prep':\n\t\t\treturn 'stored hol-prep %s %s' % (row.get('calendarId'), row.get('start'))\n\treturn 'stored hol-prep missing'"
+                  "code": "\trows = dict((dict(e).get('id'), dict(e)) for e in value or [])\n\tout = []\n\tfor eid in ('hol-prep', 'plant-hol', 'line-check-x-2026-06-21'):\n\t\trow = rows.get(eid) or {}\n\t\tout.append('%s=%s@%s' % (eid, row.get('calendarId'), row.get('start')))\n\treturn 'stored ' + ' '.join(out)"
                 }
               ]
             }
