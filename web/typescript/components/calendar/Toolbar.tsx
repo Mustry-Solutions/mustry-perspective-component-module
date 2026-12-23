@@ -11,7 +11,7 @@ const VIEW_LABEL: { [v in CalView]: keyof CalLabels } = {
 interface ToolbarProps {
     title: string;
     weekLabel: string;    // ISO week number shown after the title ('' = hidden)
-    showWeekNumbers: boolean;   // config.showWeekNumbers, so the layout stays the same in every view
+    showWeekNumbers: boolean;   // config.showWeekNumbers: picks the wrapping layout in every view, not only where weekLabel shows (whether it wraps depends on the width)
     view: CalView;
     showMiniNav: boolean;
     miniOpen: boolean;
