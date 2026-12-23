@@ -27,6 +27,68 @@ deliberate decision, never an accident.
   on create), so a write-back script can keep an audit trail or check its stored
   row before writing. For a recurring series it is the series ("All events") or
   the occurrence as shown ("This event") (#270).
+- Pan & Zoom View: back/forward viewport history. Two buttons in the controls
+  step through the views visited by discrete moves (a POI, `state.target`,
+  home, fit, a minimap jump, double-click, box zoom), like a browser; plain
+  pans and zooms and `state.zoom` / `state.center` writes are not recorded.
+  Keeps the last 50 views. When locked, the buttons are hidden with the
+  other controls and nothing is recorded (#317).
+- Calendar: `config.showWeekNumbers` shows ISO 8601 week numbers after the week
+  and day view title and down the left of the month view. A week that starts on
+  another day than Monday shows the ISO week holding most of its days. New label
+  `weekNumber` (#271).
+- Calendar: a two-way `state.filter` shows only the events whose title,
+  description or location contains the text, and `config.showSearch` adds a
+  toolbar search box that writes it. It combines with the legend filter, and the
+  month "+N more", the day popover and the list view count matches only. New
+  labels `search` and `noMatches` (#271).
+- Calendar: `config.workdayStart`, `workdayEnd` and `workDays` dim the time
+  outside working hours, and every day off, in week and day view. The shading is
+  a hatched tint under background bands, shift lines and events, themable with
+  `--cal-offhours-bg` and `--cal-offhours-line` (#271).
+- Calendar: a work week view (`state.view = "workweek"`) shows only the days in
+  `config.workDays`, and `config.showWorkWeek` adds its button to the toolbar.
+  Unlike `showWeekends` it leaves the other views alone and follows any work
+  week. New label `workWeek` (#271).
+- Calendar: multiple calendars. `data.calendars` (`{id, name, color, visible,
+  editable}`) and `event.calendarId` give each event a calendar; the legend lists
+  them and writes a two-way `state.hiddenCalendars`. An event without its own
+  colour draws in its calendar's colour, which is never written back through
+  `onChange`. A read-only calendar's events can't be dragged, resized, edited or
+  deleted, and the editor's new Calendar field offers only writable calendars.
+  With calendars configured, an event on no calendar or an unlisted one is
+  view-only. `editable` is a UI hint, not access control: the docs and the
+  `calendarAuth` reference library show how the `onChange` script authorizes
+  each write. `onChange` and `onEventClick` carry `calendarId` when the event has
+  one. New labels `calendar`, `calendars`, `readOnly` and `calendarReadOnly`
+  (#272).
+- Pan & Zoom View docs: two recipes, both with a reference route in the verify
+  project. **Sync groups**: bind `state.zoom` and `state.center` of several
+  views bidirectionally to one session property, and they show the same
+  position without feeding each other (`/panzoom-sync`); memory tags do the
+  same across sessions (`/panzoom-tag-sync`). **Opens where you
+  left it**: save the viewport per user from a change script and restore it on
+  startup (`/panzoom-restore`, with a `pzViewport` library script that keeps
+  one memory tag per user). e2e tests cover both (#319).
+- Pan & Zoom View: alarm priority on flagged POIs. `data.pois[].priority`
+  takes Ignition's priority names or 0-4 and colours the pulse ring, the edge
+  indicator and the minimap dot (`--pz-prio-*` theme variables, the Idle
+  Guard's ramp by default); `data.pois[].color` overrides it. Off-screen
+  indicators that would overlap become one, with a count, led by the most
+  urgent POI, and clicking it flies there. A flagged POI without a priority
+  looks as before. The docs show how to bind `flagged` and `priority` to a
+  tag's `Alarm Metrics`; `/panzoom-alarms` in the verify project shows it
+  (#314).
+- Pan & Zoom View: declutter by zoom level. `config.zoomLevels` (zoom
+  thresholds, e.g. `[0.5, 1, 2]`) passes a step number, 0 to 3 here, into the
+  embedded view as the param `config.zoomLevelParam` (default `zoomLevel`), so
+  the view hides labels and small symbols with ordinary bindings. The param
+  changes only when a threshold is crossed, not on every wheel tick, and is
+  also in `output.zoomLevel`. Empty `zoomLevels` (the default) sends nothing.
+  The first step goes out once the sizes are known, a touch pinch changes it
+  only 3% past a threshold, and emptying `zoomLevels` or renaming the param
+  sets the old param to null once. `/panzoom-levels` in the verify project
+  shows it (#315).
 - Rich Text Editor: an engineering symbols menu in the toolbar inserts units
   and symbols that are hard to type, especially on touch panels (°, Ω, µF, ±,
   ¼, Greek letters), grouped by quantity. `config.features.symbols` switches
@@ -61,6 +123,25 @@ deliberate decision, never an accident.
   `docs/components/admin-family.md` instead of the README.
 
 ### Fixed
+- Pan & Zoom View: a view could not go back to a position it had written
+  before, once something else had moved the state in between. With two views
+  in a sync group, zooming in on one, then on the other, then back out on the
+  first left the first view on its own: its write was dropped as a repeat, so
+  the shared state and the other view stayed zoomed in. A change from a script
+  or another view now counts as the current state, and the write goes out.
+  It also drops the view's own write that is still waiting out the 200 ms
+  debounce (a wheel or a drag pause), which used to land afterwards and undo
+  the other change. The view now writes `state.zoom` and `state.center` as
+  their own keys instead of replacing the whole `state` object, like the other
+  components do; only when a binding left `state` itself null does it write
+  the whole object (#319).
+- Pan & Zoom View: a binding that writes null into `state`, `state.center` or
+  a `config` group, because its source is missing or bad quality, made the
+  props reader throw and log "Unexpected type while operating on path" on
+  every change. Values below such a null now take their defaults, so a view
+  bound to a session property that does not exist yet opens at home. A null
+  `config.viewPath`, `config.locale` or `state.target` now reads as empty
+  instead of the text "null" (#319).
 - Data Grid: quick key presses on a column's resize handle could get lost, so
   the column ended narrower than asked, sometimes at the width of the first
   press. The first press adds the column to `state.columnLayout.widths`, and

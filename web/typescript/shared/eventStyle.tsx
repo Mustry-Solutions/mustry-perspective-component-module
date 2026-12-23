@@ -4,29 +4,11 @@
 import * as React from 'react';
 import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { Category, Styleable } from './types';
+import { resolveColor } from './eventColor';
 
-/** Colour for uncategorised events when categories are in use — a neutral grey so
- *  "None" events are clearly distinct from any defined category. */
-export const UNCATEGORIZED_COLOR = '#6b7280';
-
-/** A category's colour by id (undefined if none / unknown). */
-export function categoryColor(categories: Category[], id?: string): string | undefined {
-    const cat = (categories || []).find((c) => c.id === id);
-    return cat ? cat.color : undefined;
-}
-
-/** Effective colour: explicit `color` > category colour > neutral grey (if categories
- *  are in use) > undefined (no categories at all → CSS falls back to the theme accent). */
-export function resolveColor(categories: Category[], ev: Styleable): string | undefined {
-    if (ev.color) {
-        return ev.color;
-    }
-    const c = categoryColor(categories, ev.category);
-    if (c) {
-        return c;
-    }
-    return (categories || []).length ? UNCATEGORIZED_COLOR : undefined;
-}
+// The colour rules are pure and live in eventColor.ts (node-testable); re-exported
+// so every caller keeps importing them from here.
+export { UNCATEGORIZED_COLOR, categoryColor, resolveColor } from './eventColor';
 
 /** The icon path for an event, taken from its category (undefined = no icon). */
 export function eventIcon(categories: Category[], ev: Styleable): string | undefined {

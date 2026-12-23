@@ -1,0 +1,320 @@
+{
+  "custom": {
+    "outLog": ""
+  },
+  "params": {},
+  "propConfig": {
+    "custom.outLog": {
+      "persistent": true
+    }
+  },
+  "props": {
+    "defaultSize": {
+      "width": 900,
+      "height": 540
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {},
+    "meta": {
+      "name": "root"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "Pan & Zoom declutter by zoom level: config.zoomLevels [0.5, 1, 2] passes zoomLevel 0-3 to the embedded view, whose layers bind meta.visible to it. Its counter counts the values it receives. The small view on the right has no zoomLevels, so its view keeps the param default -1. Valve V-12 is a flagged POI: its mark is drawn by the component, so it shows at every level.",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "help"
+        },
+        "position": {
+          "x": 16,
+          "y": 4,
+          "width": 860,
+          "height": 48
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "PanZoomLevelsContent",
+            "contentWidth": 1200,
+            "contentHeight": 800,
+            "home": {
+              "x": 600,
+              "y": 400,
+              "zoom": 0.45
+            },
+            "zoomLevels": [
+              0.5,
+              1,
+              2
+            ]
+          },
+          "data": {
+            "pois": [
+              {
+                "name": "Valve V-12",
+                "x": 900,
+                "y": 690,
+                "zoom": 2.5,
+                "flagged": true,
+                "priority": "High"
+              }
+            ]
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          },
+          "style": {
+            "classes": "pz-levels"
+          }
+        },
+        "meta": {
+          "name": "pz"
+        },
+        "position": {
+          "x": 16,
+          "y": 56,
+          "width": 640,
+          "height": 420
+        },
+        "propConfig": {
+          "props.output.zoomLevel": {
+            "onChange": {
+              "enabled": true,
+              "script": "\t# Logs every output.zoomLevel value the gateway receives.\n\tlog = self.view.custom.outLog\n\tself.view.custom.outLog = log + ('' if log == '' else ',') + str(currentValue.value)\n"
+            }
+          }
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "PanZoomLevelsContent",
+            "contentWidth": 1200,
+            "contentHeight": 800,
+            "home": {
+              "x": 260,
+              "y": 150,
+              "zoom": 0.4
+            }
+          },
+          "data": {
+            "pois": []
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          },
+          "style": {
+            "classes": "pz-nolevels"
+          }
+        },
+        "meta": {
+          "name": "pzOff"
+        },
+        "position": {
+          "x": 668,
+          "y": 56,
+          "width": 216,
+          "height": 200
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "13px"
+          }
+        },
+        "meta": {
+          "name": "out"
+        },
+        "position": {
+          "x": 668,
+          "y": 266,
+          "width": 216,
+          "height": 24
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'output.zoomLevel = ' + {../pz.props.output.zoomLevel}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "13px"
+          }
+        },
+        "meta": {
+          "name": "outLog"
+        },
+        "position": {
+          "x": 668,
+          "y": 318,
+          "width": 216,
+          "height": 24
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'output log = ' + {view.custom.outLog}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "13px"
+          }
+        },
+        "meta": {
+          "name": "outOff"
+        },
+        "position": {
+          "x": 668,
+          "y": 292,
+          "width": 216,
+          "height": 24
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'right: output.zoomLevel = ' + {../pzOff.props.output.zoomLevel}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Fly to 30%"
+        },
+        "meta": {
+          "name": "fly30"
+        },
+        "position": {
+          "x": 16,
+          "y": 486,
+          "width": 130,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.getSibling('pz').props.state = {'zoom': 0.3, 'center': {'x': 600, 'y': 400}, 'target': ''}\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Fly to 150%"
+        },
+        "meta": {
+          "name": "fly150"
+        },
+        "position": {
+          "x": 156,
+          "y": 486,
+          "width": 130,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.getSibling('pz').props.state = {'zoom': 1.5, 'center': {'x': 600, 'y': 400}, 'target': ''}\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Fly to 300%"
+        },
+        "meta": {
+          "name": "fly300"
+        },
+        "position": {
+          "x": 296,
+          "y": 486,
+          "width": 130,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.getSibling('pz').props.state = {'zoom': 3, 'center': {'x': 600, 'y': 400}, 'target': ''}\n"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,425 @@
+{
+  "custom": {
+    "aWrites": 0,
+    "aOther": 0,
+    "aOrigin": "",
+    "bWrites": 0,
+    "bOther": 0,
+    "bOrigin": ""
+  },
+  "params": {},
+  "props": {
+    "defaultSize": {
+      "width": 1100,
+      "height": 600
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {},
+    "meta": {
+      "name": "root"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "Pan & Zoom sync group: both views bind state.zoom and state.center bidirectionally to session.custom.pzSync (defined in the project's Session Properties). Navigate either one; the other follows. The counters split each view's state changes by origin: 'writes' come from the component, 'in' from the binding. A passive follower must show 0 writes, and nothing may keep counting once both have settled.",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "help"
+        },
+        "position": {
+          "x": 16,
+          "y": 4,
+          "width": 1068,
+          "height": 44
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "SynopticDemo",
+            "contentWidth": 0,
+            "contentHeight": 0
+          },
+          "data": {
+            "pois": [
+              {
+                "name": "Tank 101",
+                "x": 330,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Mixer 1",
+                "x": 1150,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Pump 3",
+                "x": 2030,
+                "y": 990,
+                "zoom": 1.5,
+                "flagged": true
+              },
+              {
+                "name": "Warehouse",
+                "x": 1850,
+                "y": 1300,
+                "zoom": 1.0,
+                "flagged": false
+              }
+            ]
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          }
+        },
+        "propConfig": {
+          "props.state.zoom": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.pzSync.zoom",
+                "bidirectional": true
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\to = str(origin)\n\tself.view.custom.aOrigin = o\n\tif o == 'Browser':\n\t\tself.view.custom.aWrites += 1\n\telse:\n\t\tself.view.custom.aOther += 1\n"
+            }
+          },
+          "props.state.center": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.pzSync.center",
+                "bidirectional": true
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\to = str(origin)\n\tself.view.custom.aOrigin = o\n\tif o == 'Browser':\n\t\tself.view.custom.aWrites += 1\n\telse:\n\t\tself.view.custom.aOther += 1\n"
+            }
+          }
+        },
+        "meta": {
+          "name": "pzA"
+        },
+        "position": {
+          "x": 16,
+          "y": 50,
+          "width": 526,
+          "height": 430
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "SynopticDemo",
+            "contentWidth": 0,
+            "contentHeight": 0
+          },
+          "data": {
+            "pois": [
+              {
+                "name": "Tank 101",
+                "x": 330,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Mixer 1",
+                "x": 1150,
+                "y": 360,
+                "zoom": 1.2,
+                "flagged": false
+              },
+              {
+                "name": "Pump 3",
+                "x": 2030,
+                "y": 990,
+                "zoom": 1.5,
+                "flagged": true
+              },
+              {
+                "name": "Warehouse",
+                "x": 1850,
+                "y": 1300,
+                "zoom": 1.0,
+                "flagged": false
+              }
+            ]
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          }
+        },
+        "propConfig": {
+          "props.state.zoom": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.pzSync.zoom",
+                "bidirectional": true
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\to = str(origin)\n\tself.view.custom.bOrigin = o\n\tif o == 'Browser':\n\t\tself.view.custom.bWrites += 1\n\telse:\n\t\tself.view.custom.bOther += 1\n"
+            }
+          },
+          "props.state.center": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.pzSync.center",
+                "bidirectional": true
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\to = str(origin)\n\tself.view.custom.bOrigin = o\n\tif o == 'Browser':\n\t\tself.view.custom.bWrites += 1\n\telse:\n\t\tself.view.custom.bOther += 1\n"
+            }
+          }
+        },
+        "meta": {
+          "name": "pzB"
+        },
+        "position": {
+          "x": 558,
+          "y": 50,
+          "width": 526,
+          "height": 430
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "countsA"
+        },
+        "position": {
+          "x": 16,
+          "y": 486,
+          "width": 526,
+          "height": 22
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'A writes=' + {view.custom.aWrites} + ' in=' + {view.custom.aOther} + ' origin=' + {view.custom.aOrigin}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "countsB"
+        },
+        "position": {
+          "x": 558,
+          "y": 486,
+          "width": 526,
+          "height": 22
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'B writes=' + {view.custom.bWrites} + ' in=' + {view.custom.bOther} + ' origin=' + {view.custom.bOrigin}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "shared"
+        },
+        "position": {
+          "x": 16,
+          "y": 512,
+          "width": 1068,
+          "height": 22
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'shared zoom=' + numberFormat({session.custom.pzSync.zoom}, '0.0000') + ' x=' + {session.custom.pzSync.center.x} + ' y=' + {session.custom.pzSync.center.y}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Shared: fly to Pump 3"
+        },
+        "meta": {
+          "name": "sharedPump"
+        },
+        "position": {
+          "x": 16,
+          "y": 544,
+          "width": 180,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\t# A script writes the shared property: both views fly, neither writes back.\n\tself.session.custom.pzSync = {'zoom': 1.5, 'center': {'x': 2030, 'y': 990}}\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Shared: home"
+        },
+        "meta": {
+          "name": "sharedHome"
+        },
+        "position": {
+          "x": 204,
+          "y": 544,
+          "width": 130,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.session.custom.pzSync.zoom = 0\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "A: target Mixer 1"
+        },
+        "meta": {
+          "name": "targetA"
+        },
+        "position": {
+          "x": 342,
+          "y": 544,
+          "width": 160,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\t# state.target stays per view (not bound): A flies and writes, B follows.\n\tself.getSibling('pzA').props.state.target = 'Mixer 1'\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Reset counters"
+        },
+        "meta": {
+          "name": "resetCounts"
+        },
+        "position": {
+          "x": 510,
+          "y": 544,
+          "width": 140,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tfor k in ['aWrites', 'aOther', 'bWrites', 'bOther']:\n\t\tself.view.custom[k] = 0\n"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}
