@@ -153,7 +153,7 @@
         "position": {
           "x": 16,
           "y": 108,
-          "width": 900,
+          "width": 560,
           "height": 40
         },
         "propConfig": {
@@ -163,6 +163,42 @@
               "config": {
                 "path": "view.custom.log"
               }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "style": {
+            "fontSize": "13px",
+            "fontFamily": "monospace"
+          }
+        },
+        "meta": {
+          "name": "storedCals",
+          "domId": "calendars-stored-cals"
+        },
+        "position": {
+          "x": 590,
+          "y": 108,
+          "width": 326,
+          "height": 40
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "../calendar.props.data.calendars"
+              },
+              "transforms": [
+                {
+                  "type": "script",
+                  "code": "\treturn 'calendars ' + ','.join(['%s=%s' % (dict(c).get('id'), dict(c).get('name')) for c in value or []])"
+                }
+              ]
             }
           }
         }

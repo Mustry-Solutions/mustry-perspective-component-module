@@ -47,6 +47,18 @@ async function writeProp(page: Page, path: string, value: unknown) {
     }, [path, value] as const);
 }
 
+/** Read a prop from the client's own copy. */
+async function readProp(page: Page, path: string): Promise<any> {
+    return page.locator('.mustry-calendar').first().evaluate((el: any, p: string) => {
+        const key = Object.keys(el).find((k) => k.startsWith('__reactInternalInstance') || k.startsWith('__reactFiber'))!;
+        let fiber = el[key];
+        while (fiber && !fiber.memoizedProps?.store) {
+            fiber = fiber.return;
+        }
+        return JSON.parse(JSON.stringify(fiber.memoizedProps.store.props.read(p)));
+    }, path);
+}
+
 /** Empty the script's log, so each verdict is read on its own. */
 async function clearLog(page: Page) {
     await page.locator('.mustry-calendar').first().evaluate((el: any) => {
@@ -180,29 +192,50 @@ test('calendars: the editor offers only writable calendars and saves the chosen 
     expect(await evColor(page, 'Pump PM')).toBe('#2e86c1');
 });
 
-test('calendars: a client write to data.events never reaches the stored rows the script checks (#272)', async ({ page }) => {
+test('calendars: client writes to data, a row or a field of data.events never reach the stored rows (#272)', async ({ page }) => {
+    // Soft checks, so one run reports every write shape that gets through: allow the time.
+    test.slow();
     await openCalendars(page);
-    const stored = page.locator('#calendars-stored');   // a gateway binding on data.events
-    await expect(stored).toHaveText('stored hol-prep holidays 2026-06-18T13:00:00');
-    // A crafted client puts the read-only row on a writable calendar, then moves it.
-    await page.locator('.mustry-calendar').first().evaluate((el: any) => {
-        const key = Object.keys(el).find((k) => k.startsWith('__reactInternalInstance') || k.startsWith('__reactFiber'))!;
-        let fiber = el[key];
-        while (fiber && !fiber.memoizedProps?.store) {
-            fiber = fiber.return;
-        }
-        const props = fiber.memoizedProps.store.props;
-        const rows = JSON.parse(JSON.stringify(props.read('data.events')));
-        props.write('data.events', rows.map((r: any) => (r.id === 'hol-prep' ? { ...r, calendarId: 'production' } : r)));
-    });
-    // Positive control: a PUBLIC prop written the same way lands on the gateway. The socket
-    // handles writes in order, so once this shows, the data.events write was handled too.
-    await writeProp(page, 'state.hiddenCalendars', ['shifts']);
-    await expect(hiddenLabel(page)).toHaveText('shifts');
-    await clearLog(page);
-    await fire(page, 'onChange', { action: 'move', event: { id: 'hol-prep', title: 'Holiday prep', start: '2026-06-18T09:00:00+00:00', end: '2026-06-18T11:00:00+00:00', calendarId: 'production' } });
-    await expect(log(page)).toHaveText(/^refused move hol-prep /);
-    await expect(stored).toHaveText('stored hol-prep holidays 2026-06-18T13:00:00');
+    const stored = page.locator('#calendars-stored');          // gateway bindings
+    const storedCals = page.locator('#calendars-stored-cals');
+    const original = 'stored hol-prep holidays 2026-06-18T13:00:00';
+    await expect(stored).toHaveText(original);
+    await expect(storedCals).toContainText('maintenance=Maintenance');
+    const data = await readProp(page, 'data');
+    const state = await readProp(page, 'state');
+    const hol = data.events.findIndex((e: { id: string }) => e.id === 'hol-prep');
+    expect(hol).toBe(5);
+    const hijacked = { ...data.events[hol], calendarId: 'production' };
+    const maintenance = data.calendars[1];
+    expect(maintenance.id).toBe('maintenance');
+
+    // Each hostile write puts Holiday prep on Production. Each positive control writes a
+    // client-writable prop the same way and waits until the gateway shows it: the socket
+    // handles writes in order, so by then the hostile write was handled too. Then a
+    // crafted move asks the script, which reads the rows on the gateway.
+    const cases: Array<[string, () => Promise<void>, () => Promise<void>, () => Promise<void>]> = [
+        ['the parent data object',
+            () => writeProp(page, 'data', { ...data, events: data.events.map((e: object, i: number) => (i === hol ? hijacked : e)) }),
+            () => writeProp(page, 'state', { ...state, hiddenCalendars: ['parent-control'] }),
+            () => expect(hiddenLabel(page)).toHaveText('parent-control')],
+        ['one row, data.events[5]',
+            () => writeProp(page, `data.events[${hol}]`, hijacked),
+            () => writeProp(page, 'data.calendars[1]', { ...maintenance, name: 'Maint row' }),
+            () => expect(storedCals).toContainText('maintenance=Maint row')],
+        ['one field, data.events[5].calendarId',
+            () => writeProp(page, `data.events[${hol}].calendarId`, 'production'),
+            () => writeProp(page, 'data.calendars[1].name', 'Maint field'),
+            () => expect(storedCals).toContainText('maintenance=Maint field')]
+    ];
+    for (const [shape, hostile, control, controlLanded] of cases) {
+        await hostile();
+        await control();
+        await controlLanded();
+        await clearLog(page);
+        await fire(page, 'onChange', { action: 'move', event: { id: 'hol-prep', title: 'Holiday prep', start: '2026-06-18T09:00:00+00:00', end: '2026-06-18T11:00:00+00:00', calendarId: 'production' } });
+        await expect.soft(log(page), shape).toHaveText(/^refused move hol-prep /);
+        await expect.soft(stored, shape).toHaveText(original);
+    }
 });
 
 test('calendars: the open editor blocks Save once a binding makes its calendar read-only (#272)', async ({ page }) => {
