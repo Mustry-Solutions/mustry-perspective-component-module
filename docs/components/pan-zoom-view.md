@@ -55,7 +55,7 @@ The param is a step, not the zoom: 0 below the first threshold, then one more fr
 | 100% up to 200% | 2 |
 | 200% and more | 3 |
 
-A zoom exactly on a threshold gets the higher step: at 100% the view above shows step 2. The thresholds are sorted and duplicates dropped, and entries that are not positive numbers are ignored. The component sends the param only when the step changes, so wheel ticks and drags inside one step do not touch the embedded view. A flight across thresholds (a POI or alarm indicator, Back or Forward, a box zoom, a script or sync partner moving the state) changes it on the way, once per threshold it passes, never to the destination's step first. In locked mode only scripts and bindings move the view, so only they change the step.
+A zoom exactly on a threshold gets the higher step: at 100% the view above shows step 2. The thresholds are sorted and duplicates dropped, and entries that are not positive numbers are ignored. The component sends the param only when the step changes, so wheel ticks and drags inside one step do not touch the embedded view. A flight across thresholds (a POI or alarm indicator, Back or Forward, a box zoom, a script or sync partner moving the state) changes it on the way, once per threshold it passes, never to the destination's step first. In locked mode only scripts, bindings and POI picks move the view, so only they change the step.
 
 During a two-finger pinch on a touch screen, the step changes only once the zoom is 3% past a threshold: a pinch resting right on a threshold would otherwise flip the detail on and off. When the fingers lift, the step is exact again. The wheel (a trackpad pinch too, which arrives as wheel events), the buttons and flights change it exactly at the threshold.
 
