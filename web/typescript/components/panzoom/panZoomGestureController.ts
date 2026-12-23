@@ -36,6 +36,7 @@ export interface PzGestureHost {
     glide(vx: number, vy: number): void;                  // flick release
     boxPreview(rect: PzRect | null): void;                // the box-zoom rectangle being drawn
     boxZoom(target: PzViewport): void;                    // box zoom finished: fly to target
+    jump(next: PzViewport): void;                         // a discrete move (double-click): recorded in history
 }
 
 /** A shift + mouse press: a box zoom rather than a pan. `drawing` once past the
@@ -148,6 +149,15 @@ export class PanZoomGestureController {
             // lost (alt-tab, an OS menu mid-drag), so drop it and start afresh.
             this.endBox();
         }
+        // The controls and edge indicators are buttons, not a pan surface: a press
+        // on one starts no gesture and, above all, must not freeze a running
+        // flight, or Back pressed mid-flight would record the point in the air
+        // instead of where the flight lands. A nested Pan & Zoom's overlays are
+        // content to this one.
+        const overlay = (e.target as Element).closest('.mustry-pz-controls, .mustry-pz-indicator');
+        if (overlay && overlay.closest('.mustry-pz-viewport') === el) {
+            return;
+        }
         // Mouse only: a touch or pen drag pans even with a keyboard's shift held.
         // A Pan & Zoom nested in the embedded view draws its own box.
         if (e.pointerType === 'mouse' && e.shiftKey && gestureAllowed('boxZoom', this.host.env())
@@ -209,7 +219,7 @@ export class PanZoomGestureController {
         const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
         const cur = this.host.vp();
         const nextZoom = clampZoom(cur.zoom * env.zoomStep * env.zoomStep, env.minZoom, env.maxZoom);
-        this.host.apply(zoomAt(cur, pt, nextZoom, env.viewportW, env.viewportH), true);
+        this.host.jump(zoomAt(cur, pt, nextZoom, env.viewportW, env.viewportH));
     };
 
     private startBox(e: React.PointerEvent, el: HTMLElement): void {

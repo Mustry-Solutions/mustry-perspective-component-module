@@ -67,7 +67,7 @@
           "description": "View-only mode for wall displays: no user gesture moves the viewport (drag, pinch, wheel, double-click, box zoom, the controls, minimap dragging), and the controls are hidden. Scripts and bindings still move it through state.zoom/center/target; clicks inside the embedded view, POI edge indicators, minimap POI dots and the 'Go to…' list keep working (hide the dots with minimap.show false, the list with showPoiList false).",
           "default": false
         },
-        "showControls": { "type": "boolean", "description": "Show the zoom / reset / fit buttons.", "default": true },
+        "showControls": { "type": "boolean", "description": "Show the zoom / reset / fit buttons and the back / forward pair, which step through the views visited by discrete moves (a POI, state.target, home, fit, a minimap jump, double-click, box zoom). Plain pans and zooms are not recorded.", "default": true },
         "locale": {
           "type": "string",
           "description": "BCP-47 locale for the built-in control tooltips (en/fr/de/es/nl/it/pt built in). Empty = English."

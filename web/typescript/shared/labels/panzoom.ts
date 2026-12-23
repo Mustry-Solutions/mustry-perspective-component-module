@@ -19,6 +19,8 @@ export interface PzLabels {
     fit: string;                      // fit the whole content
     goTo: string;                     // POI list placeholder
     overview: string;                 // minimap aria-label
+    back: string;                     // history: the previous view
+    forward: string;                  // history: the next view
 }
 
 export const EN_PZ_LABELS: PzLabels = {
@@ -28,15 +30,17 @@ export const EN_PZ_LABELS: PzLabels = {
     fit: 'Fit to view',
     goTo: 'Go to…',
     overview: 'Overview',
+    back: 'Previous view',
+    forward: 'Next view',
 };
 
 const PZ_PACKS: { [lang: string]: PzLabels } = {
-    fr: { zoomIn: 'Zoomer', zoomOut: 'Dézoomer', home: 'Réinitialiser la vue', fit: 'Ajuster à la vue', goTo: 'Aller à…', overview: 'Vue d’ensemble' },
-    de: { zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', home: 'Ansicht zurücksetzen', fit: 'Einpassen', goTo: 'Gehe zu…', overview: 'Übersicht' },
-    es: { zoomIn: 'Acercar', zoomOut: 'Alejar', home: 'Restablecer vista', fit: 'Ajustar a la vista', goTo: 'Ir a…', overview: 'Vista general' },
-    nl: { zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen', home: 'Weergave herstellen', fit: 'Passend maken', goTo: 'Ga naar…', overview: 'Overzicht' },
-    it: { zoomIn: 'Ingrandisci', zoomOut: 'Riduci', home: 'Reimposta vista', fit: 'Adatta alla vista', goTo: 'Vai a…', overview: 'Panoramica' },
-    pt: { zoomIn: 'Aproximar', zoomOut: 'Afastar', home: 'Redefinir vista', fit: 'Ajustar à vista', goTo: 'Ir para…', overview: 'Visão geral' },
+    fr: { zoomIn: 'Zoomer', zoomOut: 'Dézoomer', home: 'Réinitialiser la vue', fit: 'Ajuster à la vue', goTo: 'Aller à…', overview: 'Vue d’ensemble', back: 'Vue précédente', forward: 'Vue suivante' },
+    de: { zoomIn: 'Vergrößern', zoomOut: 'Verkleinern', home: 'Ansicht zurücksetzen', fit: 'Einpassen', goTo: 'Gehe zu…', overview: 'Übersicht', back: 'Vorherige Ansicht', forward: 'Nächste Ansicht' },
+    es: { zoomIn: 'Acercar', zoomOut: 'Alejar', home: 'Restablecer vista', fit: 'Ajustar a la vista', goTo: 'Ir a…', overview: 'Vista general', back: 'Vista anterior', forward: 'Vista siguiente' },
+    nl: { zoomIn: 'Inzoomen', zoomOut: 'Uitzoomen', home: 'Weergave herstellen', fit: 'Passend maken', goTo: 'Ga naar…', overview: 'Overzicht', back: 'Vorige weergave', forward: 'Volgende weergave' },
+    it: { zoomIn: 'Ingrandisci', zoomOut: 'Riduci', home: 'Reimposta vista', fit: 'Adatta alla vista', goTo: 'Vai a…', overview: 'Panoramica', back: 'Vista precedente', forward: 'Vista successiva' },
+    pt: { zoomIn: 'Aproximar', zoomOut: 'Afastar', home: 'Redefinir vista', fit: 'Ajustar à vista', goTo: 'Ir para…', overview: 'Visão geral', back: 'Vista anterior', forward: 'Vista seguinte' },
 };
 
 /** The pan/zoom label pack for a locale (primary subtag; unknown -> English). */

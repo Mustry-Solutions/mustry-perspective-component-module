@@ -1,0 +1,227 @@
+// The Pan & Zoom back/forward history through the real PanZoomView class, for the
+// paths that live in the component (the write debounce, the order of work in
+// componentDidUpdate, a viewPath round trip). perspective-client ships only a
+// hashed browser bundle, so it is a virtual mock: a bare Component with a
+// synchronous setState, and a View that renders nothing. Timers and animation
+// frames run on a fake clock; every state write echoes back as a prop update,
+// the way the gateway sends it. What the operator sees is read from the
+// server-rendered markup: the content transform and the Back button.
+import * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ComponentProps } from '@inductiveautomation/perspective-client';
+import { PanZoomView } from '../panzoom/PanZoomView';
+import { PanZoomProps, mapPanZoomProps } from '../panzoom/panZoomProps';
+import { PropReader } from '../../shared/propReader';
+import { PzViewport } from '../panzoom/panZoomLogic';
+
+jest.mock('@inductiveautomation/perspective-client', () => ({
+    Component: class {
+        props: unknown;
+        state: unknown;
+        constructor(props: unknown) {
+            this.props = props;
+        }
+        setState(patch: object | ((s: unknown) => object), done?: () => void): void {
+            const p = typeof patch === 'function' ? patch(this.state) : patch;
+            this.state = { ...(this.state as object), ...p };
+            if (done) {
+                done();
+            }
+        }
+    },
+    View: () => null
+}), { virtual: true });
+
+// --- a fake clock for window.setTimeout / requestAnimationFrame -------------------
+let now = 0;
+let nextId = 1;
+const timers = new Map<number, { at: number; fn: () => void }>();
+const frames = new Map<number, (t: number) => void>();
+
+beforeAll(() => {
+    (globalThis as { window?: unknown }).window = {
+        setTimeout: (fn: () => void, ms: number) => { const id = nextId++; timers.set(id, { at: now + ms, fn }); return id; },
+        clearTimeout: (id: number) => { timers.delete(id); },
+        requestAnimationFrame: (fn: (t: number) => void) => { const id = nextId++; frames.set(id, fn); return id; },
+        cancelAnimationFrame: (id: number) => { frames.delete(id); }
+    };
+    (globalThis as { document?: unknown }).document = { hidden: false };
+    jest.spyOn(performance, 'now').mockImplementation(() => now);
+});
+
+afterAll(() => {
+    delete (globalThis as { window?: unknown }).window;
+    delete (globalThis as { document?: unknown }).document;
+});
+
+// --- the component and its prop tree ------------------------------------------------
+type Tree = Record<string, unknown>;
+
+function reader(tree: Tree): PropReader {
+    const get = (path: string): unknown => path.split('.').reduce<unknown>(
+        (o, k) => (o && typeof o === 'object' ? (o as Tree)[k] : undefined), tree);
+    const or = <T>(path: string, d: T): T => { const v = get(path); return v === undefined ? d : v as T; };
+    return {
+        readString: (p, d = '') => or(p, d),
+        readBoolean: (p, d = false) => or(p, d),
+        readNumber: (p, d) => or(p, d),
+        readArray: (p, d = []) => or(p, d),
+        read: (p = '', d) => (p ? or(p, d) : tree)
+    };
+}
+
+const POIS = [
+    { name: 'Tank 101', x: 330, y: 360, zoom: 1.2 },
+    { name: 'Mixer 1', x: 1150, y: 360, zoom: 1.2 }
+];
+
+interface Harness {
+    c: PanZoomView;
+    tree: Tree;
+}
+
+function props(h: { tree: Tree; write: (k: string, v: unknown) => void }): ComponentProps<PanZoomProps> {
+    return {
+        props: mapPanZoomProps(reader(h.tree)),
+        store: { props: { write: h.write }, view: { mountPath: 'v' }, addressPath: [0], clientStore: null },
+        emit: (o: { classes: string[] }) => ({ className: o.classes.join(' ') })
+    } as unknown as ComponentProps<PanZoomProps>;
+}
+
+/** What React does on a prop change: getDerivedStateFromProps (when the class
+ *  has one), then componentDidUpdate with the previous props. */
+function update(h: Harness, patch: (tree: Tree) => Tree): void {
+    h.tree = patch(h.tree);
+    const prev = h.c.props;
+    const next = props({ tree: h.tree, write: write(h) });
+    const derive = (PanZoomView as unknown as {
+        getDerivedStateFromProps?: (p: unknown, s: unknown) => object | null
+    }).getDerivedStateFromProps;
+    const derived = derive ? derive(next, h.c.state) : null;
+    (h.c as unknown as { props: unknown }).props = next;
+    if (derived) {
+        h.c.state = { ...h.c.state, ...derived };
+    }
+    h.c.componentDidUpdate(prev);
+}
+
+const echoes: Array<() => void> = [];
+
+function write(h: Harness) {
+    return (key: string, value: unknown): void => {
+        // the gateway sends the write back a moment later
+        echoes.push(() => update(h, (t) => (key === 'state'
+            ? { ...t, state: value }
+            : { ...t, state: { ...(t.state as Tree), [key.split('.')[1]]: value } })));
+    };
+}
+
+/** Let `ms` pass: animation frames every 16 ms, due timers, then the echoes. */
+function advance(ms: number): void {
+    const end = now + ms;
+    while (now < end) {
+        now = Math.min(end, now + 16);
+        const due = Array.from(frames.entries());
+        frames.clear();
+        due.forEach(([, fn]) => fn(now));
+        Array.from(timers.entries()).filter(([, t]) => t.at <= now).forEach(([id, t]) => { timers.delete(id); t.fn(); });
+        echoes.splice(0).forEach((e) => e());
+    }
+}
+
+function mount(): Harness {
+    now = 0;
+    timers.clear();
+    frames.clear();
+    echoes.length = 0;
+    const h = {
+        tree: { config: { viewPath: 'Plant', contentWidth: 2400, contentHeight: 1500 }, data: { pois: POIS } } as Tree
+    } as Harness;
+    h.c = new PanZoomView(props({ tree: h.tree, write: write(h) }));
+    h.c.state = { ...h.c.state, viewportW: 1000, viewportH: 500 };
+    return h;
+}
+
+function markup(h: Harness): string {
+    return renderToStaticMarkup(h.c.render() as React.ReactElement);
+}
+
+/** The content transform on screen. */
+function onScreen(h: Harness): { tx: number; ty: number; s: number } {
+    const m = /transform:translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\(([\d.]+)\)/.exec(markup(h));
+    if (!m) {
+        throw new Error('no content transform');
+    }
+    return { tx: Number(m[1]), ty: Number(m[2]), s: Number(m[3]) };
+}
+
+function backDisabled(h: Harness): boolean {
+    const b = /<button[^>]*class="mustry-pz-back"[^>]*>/.exec(markup(h));
+    if (!b) {
+        throw new Error('no Back button');
+    }
+    return / disabled=""/.test(b[0]);
+}
+
+// The operator's actions, as the event handlers call them.
+const op = (h: Harness) => h.c as unknown as {
+    pickPoi(poi: { name: string; x: number; y: number; zoom: number; flagged: boolean }): void;
+    applyViewport(next: PzViewport): void;    // what a wheel tick or drag calls
+    step(dir: -1 | 1): void;                  // the Back / Forward buttons
+};
+const poi = (name: string) => ({ ...POIS.find((p) => p.name === name)!, flagged: false });
+
+function same(a: { tx: number; ty: number; s: number }, b: { tx: number; ty: number; s: number }): boolean {
+    return Math.abs(a.tx - b.tx) < 1 && Math.abs(a.ty - b.ty) < 1 && Math.abs(a.s / b.s - 1) < 1e-3;
+}
+
+describe('PanZoomView history', () => {
+    it('Go-to then Back returns to the start (the harness works)', () => {
+        const h = mount();
+        const start = onScreen(h);
+        expect(backDisabled(h)).toBe(true);
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(false);
+        expect(backDisabled(h)).toBe(false);
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(true);
+    });
+
+    it('a wheel tick just before Back does not undo the Back', () => {
+        const h = mount();
+        const start = onScreen(h);
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        // a wheel tick over the Back button: its state write waits 200 ms
+        op(h).applyViewport({ zoom: 1.5, center: { x: 330, y: 360 } });
+        advance(60);
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(true);
+    });
+
+    it('a script writing zoom/center and target together records where the operator was', () => {
+        const h = mount();
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        const atTank = onScreen(h);
+        update(h, (t) => ({ ...t, state: { zoom: 3, center: { x: 1800, y: 1100 }, target: 'Mixer 1' } }));
+        advance(1000);
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), atTank)).toBe(true);
+    });
+
+    it('history starts over when config.viewPath changes, also when it changes back', () => {
+        const h = mount();
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        expect(backDisabled(h)).toBe(false);
+        update(h, (t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Warehouse' } }));
+        expect(backDisabled(h)).toBe(true);
+        update(h, (t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Plant' } }));
+        expect(backDisabled(h)).toBe(true);
+    });
+});
