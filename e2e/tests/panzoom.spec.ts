@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { test, expect, openRoute } from './helpers';
 
 test('panzoom: embeds the synoptic and shows the zoom badge', async ({ page }) => {
@@ -374,4 +374,169 @@ test('panzoom restore: a new session opens where the user left it', async ({ bro
     await expect.poll(() => transform(third.page)).not.toBe(left);
     await third.ctx.close();
     expect(errors, 'the sessions must not log errors').toEqual([]);
+});
+
+// --- alarm marks (/panzoom-alarms): each POI binds flagged/priority to
+// view.custom.alarms; the buttons flip it like an alarm would. Colours are the
+// default --pz-prio-* palette in panzoom.scss.
+
+const CRITICAL = 'rgb(255, 77, 79)';
+const MEDIUM = 'rgb(242, 201, 76)';
+const LOW = 'rgb(90, 176, 240)';
+const HIGH = 'rgb(255, 138, 61)';
+
+const background = (el: Locator) =>
+    el.evaluate((e) => getComputedStyle(e).backgroundColor);
+const borderColor = (el: Locator) =>
+    el.evaluate((e) => getComputedStyle(e).borderTopStyle + ' ' + getComputedStyle(e).borderTopColor)
+        .then((v) => v.replace(/^solid /, ''));   // a ring that lost its border reads 'none …'
+
+test('panzoom alarms: off-screen POIs in one direction share an indicator led by the highest priority', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const indicators = page.locator('.mustry-pz-indicator');
+    // Pump 3/4/5 share one, Silo 2 and Valve 9 have their own; Warehouse is not flagged
+    await expect(indicators).toHaveCount(3);
+    const group = page.getByRole('button', { name: '3 flagged, most urgent Pump 4, priority Critical' });
+    await expect(group).toBeVisible();
+    await expect(group.locator('.mustry-pz-indicator__count')).toHaveText('3');
+    expect(await background(group)).toBe(CRITICAL);
+    // the on-screen flagged POIs (Tank 101, then Valve 8) pulse in their own priority colour
+    const pulse = page.locator('.mustry-pz-pulse');
+    await expect(pulse).toHaveCount(2);
+    expect(await borderColor(pulse.nth(0))).toBe(MEDIUM);
+});
+
+test('panzoom alarms: clicking a grouped indicator flies to the most urgent POI', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    await page.getByRole('button', { name: /^3 flagged, most urgent Pump 4/ }).click();
+    // Pump 4's POI zoom is 1.5; once there it pulses in the middle of the viewport
+    await expect(page.locator('.mustry-pz-zoom-badge')).toHaveText('150%', { timeout: 10_000 });
+    const vp = (await page.locator('.mustry-pz-viewport').boundingBox())!;
+    const centred = async (): Promise<Locator[]> => {
+        const out: Locator[] = [];
+        for (const ring of await page.locator('.mustry-pz-pulse').all()) {
+            const b = (await ring.boundingBox())!;
+            if (Math.abs(b.x + b.width / 2 - (vp.x + vp.width / 2)) < 3
+                && Math.abs(b.y + b.height / 2 - (vp.y + vp.height / 2)) < 3) {
+                out.push(ring);
+            }
+        }
+        return out;
+    };
+    await expect.poll(async () => (await centred()).length).toBe(1);
+    expect(await borderColor((await centred())[0])).toBe(CRITICAL);
+});
+
+test('panzoom alarms: a priority change recolours the indicator live', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const low = page.getByRole('button', { name: 'Silo 2, priority Low' });
+    await expect(low).toBeVisible();
+    expect(await background(low)).toBe(LOW);
+    await page.getByRole('button', { name: 'Silo 2: Critical' }).click();
+    const critical = page.getByRole('button', { name: 'Silo 2, priority Critical' });
+    await expect(critical).toBeVisible();
+    expect(await background(critical)).toBe(CRITICAL);
+    // the minimap dot follows the same rule
+    const dot = page.locator('.mustry-pz-mini-poi[title="Silo 2"]');
+    expect(await dot.evaluate((e) => getComputedStyle(e, '::after').backgroundColor)).toBe(CRITICAL);
+});
+
+test('panzoom alarms: an unflagged POI shows nothing, and clearing an alarm regroups', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    // Warehouse has priority Critical but is not flagged: no indicator, a plain minimap dot
+    await expect(page.locator('.mustry-pz-indicator', { hasText: 'Warehouse' })).toHaveCount(0);
+    await expect(page.locator('.mustry-pz-mini-poi[title="Warehouse"]')).not.toHaveClass(/--flagged/);
+    // Pump 4 clears: the group falls back to High Pump 3, two left
+    await page.getByRole('button', { name: 'Toggle Pump 4 alarm' }).click();
+    const group = page.getByRole('button', { name: '2 flagged, most urgent Pump 3, priority High' });
+    await expect(group).toBeVisible();
+    expect(await background(group)).toBe(HIGH);
+    await expect(page.locator('.mustry-pz-indicator')).toHaveCount(3);
+});
+
+test('panzoom alarms: an invalid color never hides an alarm', async ({ page }) => {
+    const probed: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().includes('pz-poi-probe')) probed.push(r.url());
+    });
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    // Valve 8: Critical, color 'redd', on screen; its ring keeps the Critical colour
+    await expect(page.locator('.mustry-pz-pulse')).toHaveCount(2);
+    expect(await borderColor(page.locator('.mustry-pz-pulse').nth(1))).toBe(CRITICAL);
+    expect(await page.locator('.mustry-pz-mini-poi[title="Valve 8"]')
+        .evaluate((e) => getComputedStyle(e, '::after').backgroundColor)).toBe(CRITICAL);
+    // Valve 9: High, color 'url(…)', off screen; a High chip, and nothing fetched
+    const chip = page.getByRole('button', { name: 'Valve 9, priority High' });
+    await expect(chip).toBeVisible();
+    expect(await background(chip)).toBe(HIGH);
+    expect(await chip.evaluate((e) => getComputedStyle(e).backgroundImage)).toBe('none');
+    expect(await chip.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(17, 24, 39)');
+    await page.waitForTimeout(500);
+    expect(probed).toEqual([]);
+});
+
+test('panzoom alarms: a colour that would not show is ignored, whatever form it takes', async ({ page }) => {
+    const probed: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().includes('pz-poi-probe')) probed.push(r.url());
+    });
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const ring = page.locator('.mustry-pz-pulse').nth(1);            // Valve 8, Critical
+    const dot = page.locator('.mustry-pz-mini-poi[title="Valve 8"]');
+    const chip = page.getByRole('button', { name: 'Valve 9, priority High' });
+    const field = page.locator('input[placeholder="Valve 8/9 color"]');
+    const NAVY = 'rgb(30, 58, 138)';
+    const setColor = async (value: string) => {
+        await field.fill(value);
+        await field.press('Enter');
+        await expect(page.getByText(`Valve 8/9 color: ${value}`, { exact: true })).toBeVisible();
+    };
+    const dotColor = () => dot.evaluate((e) => getComputedStyle(e, '::after').backgroundColor);
+    // a theme variable that holds currentColor, as a project stylesheet could define it
+    await page.evaluate(() => document.documentElement.style.setProperty('--pz-test-cc', 'currentColor'));
+    // project rules that reach the probe: a span colour of its own (currentColor
+    // would read the same on both surroundings) and a background that beats inline
+    await page.addStyleTag({ content: 'span { color: #333; } span { background-color: #fff !important; }' });
+    for (const value of [
+        'transparent', '#f000', '#ff000000', 'rgba(255,0,0,0)', 'rgb(255 0 0 / 0%)',
+        'color-mix(in srgb, red 0%, transparent)', 'rgba(255,0,0,0.02)',
+        'var(--nope, redd)', 'var(--nope, 5px)', 'var(--nope)', 'var(--borderRadius)', 'currentColor',
+        'var(--nope,) url(/pz-poi-probe.png)', 'var(--nope, url(/pz-poi-probe.png))',
+        'inherit', 'var(--nope, inherit)', 'var(--pz-test-cc)'
+    ]) {
+        // a usable colour first, so every check below runs against the new value
+        await setColor('#1e3a8a');
+        await expect.poll(() => borderColor(ring)).toBe(NAVY);
+        await expect.poll(() => background(chip)).toBe(NAVY);
+        expect(await chip.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 255, 255)');
+        await setColor(value);
+        await expect.poll(() => borderColor(ring)).not.toBe(NAVY);
+        await expect.poll(() => background(chip)).not.toBe(NAVY);
+        expect.soft(await borderColor(ring), `ring with ${value}`).toBe(CRITICAL);
+        expect.soft(await dotColor(), `dot with ${value}`).toBe(CRITICAL);
+        expect.soft(await background(chip), `chip with ${value}`).toBe(HIGH);
+        expect.soft(await chip.evaluate((e) => getComputedStyle(e).color), `chip text with ${value}`)
+            .toBe('rgb(17, 24, 39)');
+        expect.soft(await chip.evaluate((e) => getComputedStyle(e).backgroundImage), `chip image with ${value}`)
+            .toBe('none');
+    }
+    // a theme variable that holds a colour still works
+    await setColor('var(--pz-prio-low)');
+    await expect.poll(() => background(chip)).toBe(LOW);
+    await page.waitForTimeout(500);
+    expect(probed).toEqual([]);
+});
+
+test('panzoom alarms: a colour from a variable follows a theme change without a redraw', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const ring = page.locator('.mustry-pz-pulse').nth(1);            // Valve 8
+    const field = page.locator('input[placeholder="Valve 8/9 color"]');
+    const setVar = (v: string) => page.evaluate((x) => document.documentElement.style.setProperty('--pz-test-t', x), v);
+    await setVar('#1e3a8a');
+    await field.fill('var(--pz-test-t)');
+    await field.press('Enter');
+    await expect.poll(() => borderColor(ring)).toBe('rgb(30, 58, 138)');
+    // only the variable changes, as a theme switch does; nothing writes to the component
+    await setVar('#e5e7eb');
+    expect(await borderColor(ring)).toBe('rgb(229, 231, 235)');
 });

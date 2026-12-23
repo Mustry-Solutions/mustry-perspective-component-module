@@ -12,13 +12,16 @@ import {
 import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
     PzHistory, PzPoi, PzPoint, PzRect, PzStateWriter, PzViewport, canStep, clampCenter, clampZoom,
-    contentFullyVisible, contentToViewportPt, edgeIndicator, emptyHistory, fitZoom,
+    contentFullyVisible, contentToViewportPt, emptyHistory, fitZoom,
     flyStep, gestureAllowed, glideFrame, historyFor, historyRecord, historyStep, homeViewport, minimapAnchor, minimapGrabOffset,
     minimapLayout, minimapMaxBox, minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, writePzState, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
 import { BoxZoomRect } from './BoxZoomRect';
+import { PoiOverlays } from './PoiOverlays';
+import { PoiColorProbe } from './poiColorProbe';
+import { poiAlertMarks } from './poiAlertLogic';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
 
@@ -65,6 +68,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     // the minimap's content preview: an inert clone of the embedded view
     private snapshot = new MinimapSnapshot(() => this.contentRef.current);
     private pendingTarget = '';   // state.target pre-set before the first measure
+    // checks POI colours as drawn here, so an invisible one is ignored
+    private colorProbe = new PoiColorProbe();
 
     // Pan/pinch/wheel/double-click live in the controller; it reads the live
     // viewport and hands releases back to the animation machinery here.
@@ -557,6 +562,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 contentH={c.h}
                 preview={p.minimap.preview}
                 pois={p.pois}
+                resolveColor={this.colorProbe.resolve}
                 onPointerDown={this.onMiniPointerDown}
                 onPoiClick={this.pickPoi}
             />
@@ -566,33 +572,13 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     // --- POIs -----------------------------------------------------------------------
     /** Flagged POIs: a pulse ring where visible, a clickable edge indicator where not. */
     private renderPoiOverlays(vp: PzViewport): React.ReactNode {
-        const p = this.props.props;
-        if (this.state.viewportW <= 0) {
+        const { viewportW, viewportH } = this.state;
+        if (viewportW <= 0) {
             return null;
         }
-        return p.pois.filter((poi) => poi.flagged).map((poi, i) => {
-            const pt = contentToViewportPt({ x: poi.x, y: poi.y }, vp, this.state.viewportW, this.state.viewportH);
-            // insets keep the whole chip (max-width 120, translate-centered) inside
-            const ind = edgeIndicator(pt, this.state.viewportW, this.state.viewportH, 64, 18);
-            if (ind.onScreen) {
-                return <div key={`mustry-pz-pulse-${i}`} className="mustry-pz-pulse" style={{ left: pt.x, top: pt.y }} />;
-            }
-            return (
-                <button
-                    key={`mustry-pz-ind-${i}`}
-                    type="button"
-                    className="mustry-pz-indicator"
-                    style={{ left: ind.x, top: ind.y }}
-                    title={poi.name}
-                    onClick={() => this.pickPoi(poi)}
-                >
-                    <svg viewBox="0 0 24 24" style={{ transform: `rotate(${ind.angle}deg)` }} aria-hidden="true">
-                        <path d="M8 5l8 7-8 7z" />
-                    </svg>
-                    <span>{poi.name}</span>
-                </button>
-            );
-        });
+        const marks = poiAlertMarks(this.props.props.pois,
+            (pt) => contentToViewportPt(pt, vp, viewportW, viewportH), viewportW, viewportH, this.colorProbe.resolve);
+        return <PoiOverlays {...marks} labels={this.labels()} onFly={this.pickPoi} />;
     }
 
     private renderPoiList(): React.ReactNode {
@@ -670,6 +656,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const mountPath = `${store.view.mountPath}.pz${store.addressPath.join('_')}`;
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
+                <span className="mustry-pz-color-probe" ref={this.colorProbe.attach} aria-hidden="true"><span /></span>
                 <div
                     className={`mustry-pz-viewport${p.locked ? ' mustry-pz-locked' : ''}`}
                     ref={this.viewportRef}

@@ -70,6 +70,15 @@ deliberate decision, never an accident.
   left it**: save the viewport per user from a change script and restore it on
   startup (`/panzoom-restore`, with a `pzViewport` library script that keeps
   one memory tag per user). e2e tests cover both (#319).
+- Pan & Zoom View: alarm priority on flagged POIs. `data.pois[].priority`
+  takes Ignition's priority names or 0-4 and colours the pulse ring, the edge
+  indicator and the minimap dot (`--pz-prio-*` theme variables, the Idle
+  Guard's ramp by default); `data.pois[].color` overrides it. Off-screen
+  indicators that would overlap become one, with a count, led by the most
+  urgent POI, and clicking it flies there. A flagged POI without a priority
+  looks as before. The docs show how to bind `flagged` and `priority` to a
+  tag's `Alarm Metrics`; `/panzoom-alarms` in the verify project shows it
+  (#314).
 
 ### Changed
 - The component reference moved out of the README into one page per component

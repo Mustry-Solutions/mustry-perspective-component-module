@@ -282,13 +282,16 @@ export function boxZoomViewport(vp: PzViewport, rect: PzRect, viewportW: number,
 }
 
 /** A named point of interest (data.pois): a fly-to target by name; `zoom` 0 keeps
- *  the current zoom when flying; `flagged` drives edge indicators + pulse ring. */
+ *  the current zoom when flying; `flagged` drives edge indicators + pulse ring,
+ *  coloured by `priority`/`color` (poiAlertLogic.ts). */
 export interface PzPoi {
     name: string;
     x: number;
     y: number;
     zoom: number;
     flagged: boolean;
+    priority: number;   // alarm priority 0 (Diagnostic) to 4 (Critical); -1 = none
+    color: string;      // overrides the priority colour; '' = none
 }
 
 /** A content point in viewport pixels under the given viewport. */

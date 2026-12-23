@@ -7,6 +7,14 @@
     --pz-bg: var(--neutral-10, #ffffff);
     --pz-canvas: var(--neutral-20, #eceff3);   // behind/around the content
     --pz-alert: var(--error, #dc2626);         // flagged POIs (indicators + pulse)
+    // Flagged POIs with an alarm priority (data.pois[].priority). The Idle
+    // Guard banner's ramp, all light enough for --pz-prio-ink text on top.
+    --pz-prio-critical: #ff4d4f;
+    --pz-prio-high: #ff8a3d;
+    --pz-prio-medium: #f2c94c;
+    --pz-prio-low: #5ab0f0;
+    --pz-prio-diagnostic: #a0a8b5;
+    --pz-prio-ink: #111827;
 }
 
 .mustry-panzoom {
@@ -207,8 +215,10 @@
         box-shadow: 0 0 0 2px var(--pz-bg);
     }
 
+    // --pz-poi / --pz-poi-ink: set inline per flagged POI (poiAlertLogic.poiPaint)
+    // background-color, not background: a colour can never load an image
     &--flagged::after {
-        background: var(--pz-alert);
+        background-color: var(--pz-poi, var(--pz-alert));
     }
 }
 
@@ -218,7 +228,10 @@
     width: 26px;
     height: 26px;
     margin: -13px 0 0 -13px;
-    border: 3px solid var(--pz-alert);
+    // colour apart from the shorthand: an unusable value then only drops the
+    // colour (to currentColor), never the solid border itself
+    border: 3px solid;
+    border-color: var(--pz-poi, var(--pz-alert));
     border-radius: 50%;
     pointer-events: none;   // never blocks clicks into the embedded view
     z-index: 4;
@@ -262,7 +275,8 @@
 }
 
 // Off-screen flagged POI: a clickable chip at the viewport edge, arrow rotated
-// toward the real location; clicking flies there.
+// toward the real location; clicking flies there. Chips that would overlap are
+// one chip with a count (poiAlertLogic.poiAlertMarks).
 .mustry-pz-indicator {
     position: absolute;
     transform: translate(-50%, -50%);
@@ -275,8 +289,8 @@
     font: inherit;
     font-size: 11px;
     font-weight: 600;
-    color: var(--pz-bg);
-    background: var(--pz-alert);
+    color: var(--pz-poi-ink, var(--pz-bg));
+    background-color: var(--pz-poi, var(--pz-alert));
     border: none;
     border-radius: 12px;
     cursor: pointer;
@@ -297,6 +311,19 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    // grouped indicator: how many flagged POIs it stands for
+    &__count {
+        flex: 0 0 auto;
+        min-width: 14px;
+        padding: 0 4px;
+        border-radius: 7px;
+        font-size: 10px;
+        line-height: 14px;
+        text-align: center;
+        color: var(--pz-poi, var(--pz-alert));
+        background-color: var(--pz-poi-ink, var(--pz-bg));
     }
 }
 
@@ -320,4 +347,10 @@
 
 .mustry-pz-mini-placeholder {
     background: var(--pz-canvas);
+}
+
+// Hidden element PoiColorProbe resolves POI colours on, inside the component so
+// theme variables resolve as they do for the marks.
+.mustry-pz-color-probe {
+    display: none;
 }
