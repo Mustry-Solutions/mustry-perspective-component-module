@@ -410,6 +410,22 @@
               "type": "string",
               "description": "Editor: notes field label."
             },
+            "location": {
+              "type": "string",
+              "description": "Editor: location field label; also names the location in the hover popover."
+            },
+            "link": {
+              "type": "string",
+              "description": "Editor: link field label (the event's url)."
+            },
+            "join": {
+              "type": "string",
+              "description": "Hover popover + editor: the action that opens an event's http(s) link in a new tab."
+            },
+            "free": {
+              "type": "string",
+              "description": "Hover popover: note shown on an event with busy = false."
+            },
             "save": {
               "type": "string",
               "description": "Editor: save button (editing)."
@@ -492,6 +508,18 @@
                   "background"
                 ],
                 "description": "'background' renders a translucent band behind events (week/day) — e.g. downtime or availability windows."
+              },
+              "location": {
+                "type": "string",
+                "description": "Optional place (a room, a line, an address), shown in the hover popover and the editor and exported as the .ics LOCATION."
+              },
+              "url": {
+                "type": "string",
+                "description": "Optional link, e.g. a Teams join link. The hover popover and the editor show a Join action that opens it in a new tab, only for http and https URLs; any other scheme is never rendered as a link."
+              },
+              "busy": {
+                "type": "boolean",
+                "description": "false = free time: the event draws faded and exports as TRANSP:TRANSPARENT. A database 0, '0' or 'false' (any case) also means free; any other set value, unset, null or '' means busy."
               },
               "rrule": {
                 "type": "object",

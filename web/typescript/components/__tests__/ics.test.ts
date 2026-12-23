@@ -1,4 +1,4 @@
-import { buildIcs, icsFold, icsText, IcsItem } from '../../shared/ics';
+import { buildIcs, icsFold, icsText, icsUri, IcsItem } from '../../shared/ics';
 import { CalEvent, eventsToIcs } from '../calendar/calendarLogic';
 import { TimelineEvent, timelineEventsToIcs } from '../timeline/timelineLogic';
 
@@ -311,5 +311,39 @@ describe('timelineEventsToIcs', () => {
         expect(timelineEventsToIcs([ev({ display: 'state' })], [], resources, BRUSSELS)).toContain('TRANSP:TRANSPARENT');
         expect(timelineEventsToIcs([ev({ display: 'background' })], [], resources, BRUSSELS)).toContain('TRANSP:TRANSPARENT');
         expect(timelineEventsToIcs([ev({})], [], resources, BRUSSELS)).not.toContain('TRANSP:');
+    });
+});
+
+describe('location, url and busy in the calendar export (#270)', () => {
+    const opts = { ...BRUSSELS, defaultDurationMin: 60 };
+    const ev = (e: Partial<CalEvent>): CalEvent => ({ id: '1', title: 'T', start: '2026-07-01T08:00:00', ...e });
+    const vlines = (e: Partial<CalEvent>): string[] =>
+        eventsToIcs([ev(e)], [], [], opts).replace(/\r\n /g, '').split('\r\n');
+
+    it('escapes LOCATION as TEXT', () => {
+        expect(vlines({ location: 'Hall 2, Line 3; bay\n4' })).toContain('LOCATION:Hall 2\\, Line 3\\; bay\\n4');
+    });
+
+    it('writes an http(s) URL as a URI, without TEXT escaping', () => {
+        expect(vlines({ url: 'https://teams.example.com/l/join?a=1,2;b' }))
+            .toContain('URL:https://teams.example.com/l/join?a=1,2;b');
+    });
+
+    it('leaves out a link of any other scheme', () => {
+        for (const url of ['javascript:alert(1)', 'data:text/html,x', 'file:///c:/x', '/relative']) {
+            expect(value(vlines({ url }), 'URL')).toBeUndefined();
+        }
+    });
+
+    it('marks a free event TRANSPARENT; a busy one keeps the OPAQUE default', () => {
+        expect(vlines({ busy: false })).toContain('TRANSP:TRANSPARENT');
+        expect(value(vlines({ busy: true }), 'TRANSP')).toBeUndefined();
+        expect(value(vlines({}), 'TRANSP')).toBeUndefined();
+    });
+});
+
+describe('icsUri', () => {
+    it('percent-encodes control characters, so a value cannot start a new content line', () => {
+        expect(icsUri('https://x.example/a\r\nATTENDEE:evil')).toBe('https://x.example/a%0D%0AATTENDEE:evil');
     });
 });

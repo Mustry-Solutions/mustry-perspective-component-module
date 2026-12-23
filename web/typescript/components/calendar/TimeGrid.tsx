@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { intlFormat } from '../../shared/dateUtils';
 import {
-    CalEvent, DayCol, hhmm, isOccurrence, layoutDayEvents, backgroundBandsForDay, layoutWeekSegments,
+    CalEvent, DayCol, busyClass, hhmm, isOccurrence, layoutDayEvents, backgroundBandsForDay, layoutWeekSegments,
     colArrowTarget, colTabStop
 } from './calendarLogic';
 import { onCreateButtonKey } from './DayCreateButton';
@@ -195,7 +195,7 @@ export function TimeGrid(props: TimeGridProps): React.ReactElement {
                                 return (
                                     <button
                                         type="button"
-                                        className={cls.join(' ') + statusClass(ev) + enterClass(ev)}
+                                        className={cls.join(' ') + statusClass(ev) + busyClass(ev) + enterClass(ev)}
                                         key={ev.id || i}
                                         style={{
                                             top, height,
