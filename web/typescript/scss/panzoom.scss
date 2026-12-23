@@ -96,9 +96,16 @@
         border-radius: 6px;
         cursor: pointer;
 
-        &:hover {
+        &:hover:not(:disabled) {
             border-color: var(--pz-accent);
             background: color-mix(in srgb, var(--pz-accent) 8%, var(--pz-bg));
+        }
+
+        // back/forward with nothing to go to
+        &:disabled {
+            color: var(--pz-muted);
+            opacity: 0.5;
+            cursor: default;
         }
 
         svg {

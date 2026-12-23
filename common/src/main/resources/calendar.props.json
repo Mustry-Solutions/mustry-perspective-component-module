@@ -489,7 +489,7 @@
             },
             "noMatches": {
               "type": "string",
-              "description": "List view text when the search (state.filter) leaves no events in the visible window."
+              "description": "Text of the list view and the month day popover when the search (state.filter) hid every event on their days. Days with no events to hide keep emptyMessage (list) or noEvents (popover)."
             },
             "save": {
               "type": "string",

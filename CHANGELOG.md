@@ -27,6 +27,12 @@ deliberate decision, never an accident.
   on create), so a write-back script can keep an audit trail or check its stored
   row before writing. For a recurring series it is the series ("All events") or
   the occurrence as shown ("This event") (#270).
+- Pan & Zoom View: back/forward viewport history. Two buttons in the controls
+  step through the views visited by discrete moves (a POI, `state.target`,
+  home, fit, a minimap jump, double-click, box zoom), like a browser; plain
+  pans and zooms and `state.zoom` / `state.center` writes are not recorded.
+  Keeps the last 50 views. When locked, the buttons are hidden with the
+  other controls and nothing is recorded (#317).
 - Calendar: `config.showWeekNumbers` shows ISO 8601 week numbers after the week
   and day view title and down the left of the month view. A week that starts on
   another day than Monday shows the ISO week holding most of its days. New label

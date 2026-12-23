@@ -5,6 +5,6 @@ module.exports = {
     testMatch: ['**/__tests__/**/*.test.ts'],
     transform: {
         // Compile test + source TS with the test tsconfig (adds Jest globals).
-        '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.test.json' }]
+        '^.+\\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.test.json' }]
     }
 };

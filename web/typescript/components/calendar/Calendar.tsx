@@ -1206,13 +1206,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!dp) {
             return null;
         }
+        const { labels } = this.props.props;
         return (
             <DayPopover
                 dayPop={dp}
                 events={groupEventsByDay(this.rowEvents())[dp.iso] || []}
                 locale={this.props.props.locale}
                 categories={this.props.props.categories}
-                labels={this.props.props.labels}
+                labels={labels}
+                emptyText={searchHidEvents(this.searchText(), this.windowEvents().unsearched, [dp.iso]) ? labels.noMatches : labels.noEvents}
                 onActivate={(ev, e) => this.activateFromDayPop(ev, e)}
             />
         );
