@@ -155,12 +155,16 @@ function commentEnd(html: string, lt: number): number {
 }
 
 /**
- * Splits HTML into pieces the way a browser's tokenizer does, in one forward
- * pass: a quote delimits only an attribute value (right after '='), so an
- * apostrophe in a comment or a bare value is a plain character; a comment
- * runs to '-->' or '--!>'; a '<' that cannot start a tag is text; a tag still open at
- * the end is dropped. No regex, so malformed input costs linear time and no
- * stack.
+ * Splits HTML into text, start tags, end tags and skipped markup, in one
+ * forward pass. It covers what this editor's HTML and pasted or bound
+ * content need, not the whole HTML tokenizer: a quote delimits only an
+ * attribute value right after '=' (an apostrophe in a comment or a bare
+ * value is a plain character); comments, doctypes and processing
+ * instructions are skipped; a '<' not followed by a letter (or '/' and a
+ * letter) is text; a tag still open at the end is dropped. It does not
+ * know raw-text elements (script and style content counts as text) or
+ * character references (decodeEntities handles the common ones). No
+ * regex, so malformed input costs linear time and no stack.
  */
 function scanHtml(html: string, visit: (piece: HtmlPiece) => void): void {
     const n = html.length;
