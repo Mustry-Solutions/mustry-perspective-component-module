@@ -34,19 +34,21 @@ export class PoiColorProbe {
         if (!wrap || !probe) {
             return null;
         }
-        // Explicit, so a value the browser rejects reads as transparent, whatever
-        // the page's own rules give a span.
-        probe.style.backgroundColor = 'transparent';
-        probe.style.setProperty('background-color', value);
+        // Everything set here is inline and !important, so no page rule (say
+        // `span { color: #333 }` or a background with !important) decides what
+        // the probe reads. A value the browser rejects leaves it transparent.
+        probe.style.setProperty('color', 'inherit', 'important');
+        probe.style.setProperty('background-color', 'transparent', 'important');
+        probe.style.setProperty('background-color', value, 'important');
         // Read it against two opposite surroundings: a value that follows its
         // context (currentColor, inherit, a variable holding one) changes.
         const read = (ctx: string): string => {
-            wrap.style.color = ctx;
-            wrap.style.backgroundColor = ctx;
+            wrap.style.setProperty('color', ctx, 'important');
+            wrap.style.setProperty('background-color', ctx, 'important');
             return window.getComputedStyle(probe).backgroundColor;
         };
         const drawn = usableColor(read('rgb(0, 0, 0)'), read('rgb(255, 255, 255)'));
-        probe.style.backgroundColor = 'transparent';
+        probe.style.setProperty('background-color', 'transparent', 'important');
         if (this.cache.size >= MAX_ENTRIES) {
             this.cache.clear();
         }

@@ -494,6 +494,9 @@ test('panzoom alarms: a colour that would not show is ignored, whatever form it 
     const dotColor = () => dot.evaluate((e) => getComputedStyle(e, '::after').backgroundColor);
     // a theme variable that holds currentColor, as a project stylesheet could define it
     await page.evaluate(() => document.documentElement.style.setProperty('--pz-test-cc', 'currentColor'));
+    // project rules that reach the probe: a span colour of its own (currentColor
+    // would read the same on both surroundings) and a background that beats inline
+    await page.addStyleTag({ content: 'span { color: #333; } span { background-color: #fff !important; }' });
     for (const value of [
         'transparent', '#f000', '#ff000000', 'rgba(255,0,0,0)', 'rgb(255 0 0 / 0%)',
         'color-mix(in srgb, red 0%, transparent)', 'rgba(255,0,0,0.02)',
