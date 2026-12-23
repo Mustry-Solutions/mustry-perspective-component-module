@@ -438,6 +438,12 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
      *  history step): write it (our own write, so its echo doesn't fly again),
      *  clear the target in the same write, and play the flight locally. */
     private flyTo(dest: PzViewport): void {
+        // a gesture's pending write (a wheel tick just before Back) would land
+        // after this one and pull the view back to where the gesture left it
+        if (this.writeTimer) {
+            window.clearTimeout(this.writeTimer);
+            this.writeTimer = 0;
+        }
         const cur = this.vp();
         const target = this.clampVp(dest);
         // pin the draft to the current position BEFORE the write: the props go to

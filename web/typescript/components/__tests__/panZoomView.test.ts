@@ -189,4 +189,17 @@ describe('PanZoomView history', () => {
         expect(same(onScreen(h), start)).toBe(true);
     });
 
+    it('a wheel tick just before Back does not undo the Back', () => {
+        const h = mount();
+        const start = onScreen(h);
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        // a wheel tick over the Back button: its state write waits 200 ms
+        op(h).applyViewport({ zoom: 1.5, center: { x: 330, y: 360 } });
+        advance(60);
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(true);
+    });
+
 });
