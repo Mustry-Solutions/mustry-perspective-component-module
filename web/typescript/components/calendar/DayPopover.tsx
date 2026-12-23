@@ -2,7 +2,7 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { intlFormat, parseDate, today } from '../../shared/dateUtils';
-import { CalEvent, isOccurrence, timeMinutes } from './calendarLogic';
+import { CalEvent, busyClass, isOccurrence, timeMinutes } from './calendarLogic';
 import { CalLabels, Category, DayPop } from './calendarTypes';
 import { EventIcon, resolveColor, statusClass } from '../../shared/eventStyle';
 
@@ -32,7 +32,7 @@ export function DayPopover({ dayPop, events, locale, categories, labels, onActiv
                     const tm = timeMinutes(ev.start);
                     return (
                         <button
-                            type="button" key={ev.id || i} className={`mustry-cal-daypop-event${statusClass(ev)}`}
+                            type="button" key={ev.id || i} className={`mustry-cal-daypop-event${statusClass(ev)}${busyClass(ev)}`}
                             onClick={(e) => onActivate(ev, e)}
                             title={ev.title}
                         >

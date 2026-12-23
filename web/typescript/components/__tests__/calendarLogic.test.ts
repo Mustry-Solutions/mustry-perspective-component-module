@@ -4,7 +4,7 @@ import {
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
-    visibleRangeMs, monthTabStop, monthArrowTarget, CalEvent
+    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 
@@ -763,5 +763,89 @@ describe('week/day column create buttons (#250)', () => {
         expect(colArrowTarget(cols, '2026-06-18', 'ArrowRight')).toBe('2026-06-18');
         expect(colArrowTarget(cols, '2026-06-16', 'ArrowDown')).toBeNull();
         expect(colArrowTarget(cols, '2026-06-16', 'Enter')).toBeNull();
+    });
+});
+
+describe('safeEventUrl (#270)', () => {
+    it('allows http and https, normalised', () => {
+        expect(safeEventUrl('https://teams.example.com/l/meetup-join/19%3a1')).toBe('https://teams.example.com/l/meetup-join/19%3a1');
+        expect(safeEventUrl('  HTTP://Example.COM/a b ')).toBe('http://example.com/a%20b');
+    });
+
+    it('refuses every other scheme, however it is spelled', () => {
+        for (const url of [
+            'javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)',
+            'data:text/html,<script>alert(1)</script>', 'vbscript:x', 'file:///C:/secret.txt',
+            'mailto:ops@example.com', 'msteams://join', 'ftp://example.com/x'
+        ]) {
+            expect(safeEventUrl(url)).toBeNull();
+        }
+    });
+
+    it('refuses relative and empty values', () => {
+        for (const url of ['/plant/line3', 'example.com', '//example.com/x', '', undefined]) {
+            expect(safeEventUrl(url)).toBeNull();
+        }
+    });
+});
+
+describe('busyClass (#270)', () => {
+    const ev = (busy?: boolean): CalEvent => ({ id: '1', title: 'T', start: '2026-06-17', busy });
+    it('fades only an event marked free', () => {
+        expect(busyClass(ev(false))).toBe(' mustry-cal-ev--free');
+        expect(busyClass(ev(true))).toBe('');
+        expect(busyClass(ev(undefined))).toBe('');
+    });
+});
+
+describe('popoverPlacement (#270)', () => {
+    const size = { width: 240, height: 120 };
+    const vp = { width: 820, height: 800 };
+    const rect = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, right: left + width, bottom: top + height });
+    const covers = (r: ReturnType<typeof rect>, p: { top: number; left: number }) =>
+        p.left < r.right && p.left + size.width > r.left && p.top < r.bottom && p.top + size.height > r.top;
+
+    it('goes right of the event when there is room, else left', () => {
+        expect(popoverPlacement(rect(100, 300, 80, 40), size, vp)).toEqual({ left: 188, top: 300 });
+        expect(popoverPlacement(rect(500, 300, 80, 40), size, vp)).toEqual({ left: 252, top: 300 });
+    });
+
+    it('goes below a wide event, or above it near the bottom, never over it', () => {
+        const wide = rect(70, 328, 602, 42);   // a day-view chip at 820 px
+        expect(popoverPlacement(wide, size, vp)).toEqual({ left: 70, top: 378 });
+        const low = rect(70, 700, 602, 42);
+        expect(popoverPlacement(low, size, vp)).toEqual({ left: 70, top: 572 });
+        expect(covers(wide, popoverPlacement(wide, size, vp))).toBe(false);
+    });
+
+    it('keeps its measured height on screen', () => {
+        const tall = { width: 240, height: 300 };
+        expect(popoverPlacement(rect(100, 700, 80, 40), tall, vp)).toEqual({ left: 188, top: 492 });
+    });
+
+    it('covers the event as little as it can when nothing is free', () => {
+        // Covered area per spot: right 88x120, left 228x120, below and above 240x108.
+        const big = rect(20, 20, 640, 760);
+        expect(popoverPlacement(big, size, vp)).toEqual({ left: 572, top: 20 });
+    });
+});
+
+describe('intersectBox / boxesOverlap (#270)', () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+
+    it('cuts an event down to what a scroller shows', () => {
+        expect(intersectBox(box(70, -200, 670, 900), box(16, 200, 676, 740))).toEqual(box(70, 200, 670, 740));
+    });
+
+    it('gives an empty box, not an inverted one, when they do not meet', () => {
+        const none = intersectBox(box(0, 0, 10, 10), box(20, 20, 30, 30));
+        expect(none.right - none.left).toBe(0);
+        expect(none.bottom - none.top).toBe(0);
+    });
+
+    it('overlap needs shared area: touching edges do not count', () => {
+        expect(boxesOverlap(box(0, 0, 10, 10), box(5, 5, 15, 15))).toBe(true);
+        expect(boxesOverlap(box(0, 0, 10, 10), box(10, 0, 20, 10))).toBe(false);
     });
 });

@@ -23,6 +23,8 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
      *  write-back landing (clears dirty); anything else is external truth. */
     protected lastSaved: string | null = null;
     private lastOutputSig = '';
+    /** The document the outputs were last derived from. */
+    private lastOutputDoc: string | null = null;
     // isDirty is reconciled independently of the content signature — a net-zero
     // edit cycle (edit + revert + Save) must still clear it.
     private lastDirtyWritten = false;
@@ -42,6 +44,10 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
     protected abstract deriveOutputs(doc: string): Record<string, unknown>;
     /** The payload for the save event. */
     protected abstract buildSavePayload(doc: string): object;
+    /** Whether the draft holds no unsaved work against `doc`. Override when
+     *  the editor rewrites parts of its document on its own (rich text:
+     *  mention labels), so such a rewrite is not taken for an edit. */
+    protected draftMatches(draft: string, doc: string): boolean { return draft === doc; }
     /** Optional hook after the base sets dirty=false (e.g. re-validate a draft). */
     protected onAfterCommit(_doc: string): void { /* default no-op */ }
 
@@ -63,6 +69,7 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
     /** Write `output.isDirty` plus the subclass's derived outputs, signature-gated
      *  (isDirty is reconciled separately so it never gets stuck). */
     protected emitOutputs(doc: string, dirty: boolean): void {
+        this.lastOutputDoc = doc;
         this.writeDirty(dirty);
         const outs = this.deriveOutputs(doc);
         const sig = JSON.stringify(outs);
@@ -72,6 +79,14 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
         this.lastOutputSig = sig;
         const w = this.props.store.props;
         Object.keys(outs).forEach((k) => w.write(`output.${k}`, outs[k]));
+    }
+
+    /** Re-derive the outputs from the document they last showed: for a change
+     *  to something else deriveOutputs reads (rich text: mention labels). */
+    protected refreshOutputs(): void {
+        if (this.lastOutputDoc !== null) {
+            this.emitOutputs(this.lastOutputDoc, this.lastDirtyWritten);
+        }
     }
 
     /** The onUserEdit dirty-set half — first edit flips the draft dirty. */
@@ -97,7 +112,7 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
             // The operator may have kept typing after Save: only a draft that
             // still matches the landed save is clean. Otherwise it stays dirty,
             // or the next bound-doc change would overwrite the typing.
-            const dirty = draft !== cur;
+            const dirty = !this.draftMatches(draft, cur);
             if (this.state.dirty !== dirty) {
                 this.setState({ dirty } as Pick<S, 'dirty'>);
             }
@@ -108,6 +123,19 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
         } else {
             this.emitOutputs(cur, true);
         }
+    }
+
+    /** Rebuild the editor (props that shape it changed) around the document it
+     *  should keep showing: the draft while dirty, else the bound document.
+     *  Call reconcileBoundDoc after it, as on any update. */
+    protected rebuildEditor(recreate: (doc: string) => void): void {
+        if (!this.state.dirty) {
+            // The new editor re-parses the bound document, so it no longer
+            // holds the exact text a pending Save sent (TipTap drops a
+            // trailing space): match the write-back as bound content instead.
+            this.lastSaved = null;
+        }
+        recreate(this.state.dirty && this.hasEditor() ? this.getDraftDoc() : this.readBoundDoc(this.props.props));
     }
 
     /** Save the draft: emit outputs, clear dirty, fire the event. */

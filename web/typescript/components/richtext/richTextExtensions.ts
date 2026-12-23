@@ -391,8 +391,11 @@ export function mentionLabelPlugin(labelFor: (id: string) => string | null): Plu
                 return null;
             }
             const tr = state.tr;
+            // An attribute step, not setNodeMarkup: replacing the leaf maps
+            // as an edit beside the chip, and plugins that react to edited
+            // ranges act on it (autolink linked the word before the chip).
             fixes.forEach(({ pos, label }) => {
-                tr.setNodeMarkup(pos, undefined, { ...state.doc.nodeAt(pos)!.attrs, label });
+                tr.setNodeAttribute(pos, 'label', label);
             });
             return tr;
         }

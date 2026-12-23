@@ -28,6 +28,10 @@
    "viewPath": "CalendarGapSeries",
    "viewParams": {}
   },
+  "/calendar-event-links": {
+   "viewPath": "CalendarEventLinks",
+   "viewParams": {}
+  },
   "/grid": {
    "viewPath": "GridDemo",
    "viewParams": {}
@@ -42,6 +46,10 @@
   },
   "/panzoom": {
    "viewPath": "PanZoomDemo",
+   "viewParams": {}
+  },
+  "/panzoom-locked": {
+   "viewPath": "PanZoomLocked",
    "viewParams": {}
   },
   "/picker": {

@@ -33,6 +33,6 @@ public class RichTextEditor {
                 "DISPLAY mode: fires when an operator toggles a checklist checkbox. Payload matches onSave — persist content and rebind data.content to keep the checked state.",
                 "/richtexteditor.ontasktoggle.event.json"),
             event("onMentionClick",
-                "DISPLAY mode: fires when a mention chip is clicked or tapped. Payload: { id, label } as stored in the document.",
+                "DISPLAY mode: fires when a mention chip is clicked or tapped. Payload: { id, label }, the label as the chip shows it (a listed id's current label).",
                 "/richtexteditor.onmentionclick.event.json")));
 }

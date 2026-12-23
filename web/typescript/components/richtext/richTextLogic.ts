@@ -124,23 +124,241 @@ function decodeEntities(s: string): string {
         .replace(/&amp;/g, '&');
 }
 
+/** A run of an HTML string: text, a start or end tag, or markup that holds
+ *  no text (a comment, doctype or processing instruction). */
+interface HtmlPiece {
+    kind: 'text' | 'open' | 'close' | 'skip';
+    from: number;
+    to: number;
+    /** Lower-case tag name of a start or end tag. */
+    name: string;
+    /** The source between a tag's name and its closing '>'. */
+    attrs: string;
+}
+
+const isLetter = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+const isSpace = (c: number): boolean => c === 32 || (c >= 9 && c <= 13);
+
+/** Where the comment starting at `lt` ('<!--') ends: after '-->' or '--!>',
+ *  right away for '<!-->' and '<!--->', else at the end of the input. */
+function commentEnd(html: string, lt: number): number {
+    if (html.startsWith('<!-->', lt)) {
+        return lt + 5;
+    }
+    if (html.startsWith('<!--->', lt)) {
+        return lt + 6;
+    }
+    for (let k = html.indexOf('--', lt + 4); k >= 0; k = html.indexOf('--', k + 1)) {
+        if (html[k + 2] === '>') {
+            return k + 3;
+        }
+        if (html.startsWith('!>', k + 2)) {
+            return k + 4;
+        }
+    }
+    return html.length;
+}
+
+/**
+ * Splits HTML into text, start tags, end tags and skipped markup, in one
+ * forward pass. It covers what this editor's HTML and pasted or bound
+ * content need, not the whole HTML tokenizer: a quote delimits only an
+ * attribute value right after '=' (an apostrophe in a comment or a bare
+ * value is a plain character); comments, doctypes and processing
+ * instructions are skipped; a '<' not followed by a letter (or '/' and a
+ * letter) is text; a tag still open at the end is dropped. It does not
+ * know raw-text elements (script and style content counts as text) or
+ * character references (decodeEntities handles the common ones). No
+ * regex, so malformed input costs linear time and no stack.
+ */
+function scanHtml(html: string, visit: (piece: HtmlPiece) => void): void {
+    const n = html.length;
+    let textFrom = 0;
+    let i = 0;
+    const flushText = (to: number): void => {
+        if (to > textFrom) {
+            visit({ kind: 'text', from: textFrom, to, name: '', attrs: '' });
+        }
+    };
+    const skipTo = (from: number, to: number): void => {
+        flushText(from);
+        visit({ kind: 'skip', from, to, name: '', attrs: '' });
+        i = textFrom = to;
+    };
+    while (i < n) {
+        const lt = html.indexOf('<', i);
+        if (lt < 0) {
+            break;
+        }
+        const c1 = html.charCodeAt(lt + 1);
+        if (html.startsWith('<!--', lt)) {
+            skipTo(lt, commentEnd(html, lt));
+            continue;
+        }
+        if (c1 === 33 /* ! */ || c1 === 63 /* ? */) {
+            const e = html.indexOf('>', lt + 2);
+            skipTo(lt, e < 0 ? n : e + 1);
+            continue;
+        }
+        const close = c1 === 47; /* / */
+        const nameFrom = close ? lt + 2 : lt + 1;
+        if (!isLetter(html.charCodeAt(nameFrom))) {
+            i = lt + 1;
+            continue;
+        }
+        let j = nameFrom;
+        while (j < n && !isSpace(html.charCodeAt(j)) && html[j] !== '/' && html[j] !== '>') {
+            j++;
+        }
+        const nameTo = j;
+        while (j < n && html[j] !== '>') {
+            if (html[j] !== '=') {
+                j++;
+                continue;
+            }
+            j++;
+            while (j < n && isSpace(html.charCodeAt(j))) {
+                j++;
+            }
+            if (html[j] === '"' || html[j] === "'") {
+                const e = html.indexOf(html[j], j + 1);
+                j = e < 0 ? n : e + 1;
+            } else {
+                // A bare value runs to a space or '>', quotes and '=' included.
+                while (j < n && !isSpace(html.charCodeAt(j)) && html[j] !== '>') {
+                    j++;
+                }
+            }
+        }
+        if (j >= n) {
+            skipTo(lt, n);
+            break;
+        }
+        flushText(lt);
+        visit({
+            kind: close ? 'close' : 'open', from: lt, to: j + 1,
+            name: html.slice(nameFrom, nameTo).toLowerCase(), attrs: html.slice(nameTo, j)
+        });
+        i = textFrom = j + 1;
+    }
+    flushText(n);
+}
+
+// One attribute of a tag the scanner found: a name, then a double-quoted,
+// single-quoted or bare value (a bare value runs to the next space).
+const ATTR = /([^\s/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+)))?/g;
+
+/** The attributes of a start tag, read one after another as a browser does,
+ *  so text inside one value never passes for another attribute. */
+function attrsOf(tagBody: string): { [name: string]: string } {
+    const out: { [name: string]: string } = {};
+    let m: RegExpExecArray | null;
+    ATTR.lastIndex = 0;
+    while ((m = ATTR.exec(tagBody)) !== null) {
+        const name = m[1].toLowerCase();
+        if (!(name in out)) {
+            const raw = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
+            out[name] = raw !== undefined ? decodeEntities(raw) : '';
+        }
+    }
+    return out;
+}
+
+/** A mention chip in HTML: a span that parses as a mention node (data-type
+ *  "mention", a non-blank data-id), from its start tag to its end tag. */
+interface HtmlChip {
+    kind: 'chip';
+    from: number;
+    to: number;
+    id: string;
+    /** data-label, or null without one (the chip then shows the id). */
+    label: string | null;
+}
+
+// Elements without an end tag: never wait for one inside a chip.
+const VOID_NAME = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
+
+/**
+ * scanHtml, with each mention span folded into one chip piece. Whatever is
+ * inside the span is skipped: the mention node is a leaf, so the editor
+ * shows "@label" there, never the span's own content. The chip ends at its
+ * own end tag, or, left unclosed, at the end tag of an element around it
+ * (a browser closes the span there), which then goes on as usual.
+ */
+function scanChips(html: string, visit: (piece: HtmlPiece | HtmlChip) => void): void {
+    interface OpenChip { from: number; id: string; label: string | null; inside: Map<string, number> }
+    let chip: OpenChip | null = null;
+    const finish = (c: OpenChip, to: number): void => {
+        visit({ kind: 'chip', from: c.from, to, id: c.id, label: c.label });
+        chip = null;
+    };
+    scanHtml(html, (p) => {
+        if (chip) {
+            const opened = chip.inside.get(p.name) || 0;
+            if (p.kind === 'open' && !VOID_NAME.test(p.name)) {
+                chip.inside.set(p.name, opened + 1);
+            } else if (p.kind === 'close' && opened > 0) {
+                chip.inside.set(p.name, opened - 1);
+            } else if (p.kind === 'close' && p.name === 'span') {
+                finish(chip, p.to);
+            } else if (p.kind === 'close') {
+                finish(chip, p.from);
+                visit(p);
+            }
+            return;
+        }
+        if (p.kind === 'open' && p.name === 'span') {
+            const a = attrsOf(p.attrs);
+            const id = a['data-type'] === 'mention' && a['data-id'] !== undefined ? a['data-id'].trim() : '';
+            if (id) {
+                chip = { from: p.from, id, label: a['data-label'] !== undefined ? a['data-label'] : null, inside: new Map() };
+                return;
+            }
+        }
+        visit(p);
+    });
+    if (chip) {
+        finish(chip, html.length);
+    }
+}
+
+// Tags that start a new line in the plain text.
+const BLOCK_NAME = /^(?:p|pre|div|li|h[1-6]|br|tr)$/;
+
 /**
  * Plain text of an HTML fragment: block-level tags become newlines, the rest
  * of the markup is stripped, entities decoded, whitespace collapsed per line.
- * Feeds output.plainText (DB search/indexing) and the word count.
+ * With `chipText`, each mention span reads as what that returns.
  */
-export function plainTextOf(html: string): string {
-    if (!html) {
-        return '';
+function textOf(html: string, chipText: ((id: string, label: string | null) => string) | null): string {
+    let out = '';
+    const take = (p: HtmlPiece | HtmlChip): void => {
+        if (p.kind === 'text') {
+            out += decodeEntities(html.slice(p.from, p.to));
+        } else if (p.kind === 'chip') {
+            out += chipText ? chipText(p.id, p.label) : '';
+        } else if (p.kind === 'open' && BLOCK_NAME.test(p.name)) {
+            out += '\n';
+        }
+    };
+    if (chipText) {
+        scanChips(html, take);
+    } else {
+        scanHtml(html, take);
     }
-    const withBreaks = html
-        .replace(/<(?:p|div|li|h[1-6]|br|tr)[^>]*>/gi, '\n$&')
-        .replace(/<[^>]+>/g, '');
-    return decodeEntities(withBreaks)
+    return out
         .split('\n')
         .map((l) => l.replace(/\s+/g, ' ').trim())
         .filter((l) => l.length > 0)
         .join('\n');
+}
+
+/**
+ * Plain text of an HTML fragment (textOf). Feeds output.plainText (DB
+ * search/indexing) and the word count.
+ */
+export function plainTextOf(html: string): string {
+    return html ? textOf(html, null) : '';
 }
 
 interface GraphemeSegmenter { segment(input: string): Iterable<unknown> }
@@ -247,11 +465,6 @@ export function charCountOf(plain: string): number {
     return countChars(plain.replace(/\n/g, ''));
 }
 
-// A mention span as getHTML writes it: no markup inside, the label is escaped text.
-const MENTION_SPAN = /<span\b[^>]*\bdata-type="mention"[^>]*>[^<]*<\/span>/gi;
-// Only a span with a non-blank data-id parses as a mention (mentionNode).
-const HAS_ID = /\bdata-id="\s*[^"\s][^"]*"/i;
-
 /**
  * output.charCount of an HTML document. A mention is a single node, and the
  * limit (CharacterCount, pasteTrimToLimit) counts every leaf node as one
@@ -261,8 +474,45 @@ const HAS_ID = /\bdata-id="\s*[^"\s][^"]*"/i;
  * config.features.mention is off) counts as that text.
  */
 export function charCountOfHtml(html: string, mentionOn: boolean): number {
-    const collapsed = mentionOn ? html.replace(MENTION_SPAN, (span) => (HAS_ID.test(span) ? '@' : span)) : html;
-    return charCountOf(plainTextOf(collapsed));
+    return charCountOf(textOf(html, mentionOn ? () => '@' : null));
+}
+
+/**
+ * output.plainText, wordCount and charCount of an HTML document as the editor
+ * shows it: a mention reads as its chip does, "@" and the current
+ * data.mentionables label for a listed id (labelFor), else its stored
+ * data-label (else the id). The span's own text is not shown, so it counts
+ * for nothing, whatever it says.
+ */
+export function textOutputsOf(html: string, mentionOn: boolean, labelFor: (id: string) => string | null)
+    : { plainText: string; wordCount: number; charCount: number } {
+    const plainText = textOf(html, mentionOn ? (id, stored) => {
+        const label = labelFor(id);
+        return `@${label !== null ? label : stored !== null ? stored : id}`;
+    } : null);
+    return { plainText, wordCount: wordCountOf(plainText), charCount: charCountOfHtml(html, mentionOn) };
+}
+
+/**
+ * Whether two documents differ at most in the labels of mentions whose id
+ * `isListed` (in data.mentionables now). The editor rewrites those labels on
+ * its own (mentionLabelPlugin) when the list changes, so a draft that
+ * differs from the saved document only there holds no unsaved work. An
+ * unlisted chip keeps its label, so a different one there is an edit (the
+ * chip was deleted and pasted back), as is any other difference.
+ */
+export function sameIgnoringMentionLabels(a: string, b: string, isListed: (id: string) => boolean): boolean {
+    if (a === b) {
+        return true;
+    }
+    const strip = (html: string): string => {
+        let out = '';
+        scanChips(html, (p) => {
+            out += p.kind === 'chip' && isListed(p.id) ? `<mention ${JSON.stringify(p.id)}>` : html.slice(p.from, p.to);
+        });
+        return out;
+    };
+    return strip(a) === strip(b);
 }
 
 export function wordCountOf(text: string): number {

@@ -3,13 +3,14 @@
 // onSave payload. Plain node, as in richTextExtensions.test.ts: parse rules
 // get a stand-in element (all they read is getAttribute), render goes through
 // the node's toDOM.
-import { getSchema } from '@tiptap/core';
+import { AnyExtension, getExtensionField, getSchema, resolveExtensions } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
 import { DOMOutputSpec, Node as PMNode, Schema, TagParseRule } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
 import { MENTION_LABEL_KEY, RteSchemaOpts, mentionLabelPlugin, rteExtensions } from '../richtext/richTextExtensions';
 import {
     ALL_FEATURES, MENTION_RESULTS, Mentionable, charCountOfHtml, filterMentionables, mentionIdsOf, mentionKey,
-    mentionRelabels, plainTextOf, readMentionables
+    mentionRelabels, plainTextOf, readMentionables, sameIgnoringMentionLabels, textOutputsOf
 } from '../richtext/richTextLogic';
 
 const people: Mentionable[] = [
@@ -237,6 +238,58 @@ describe('a mention in the text outputs', () => {
         expect(charCountOfHtml('<p><span data-type="mention" data-id="  ">@x</span></p>', true)).toBe(2);
     });
 
+    it('reads the span the way the browser does: either quotes, a > in a value, no id hidden in another value', () => {
+        expect(charCountOfHtml("<p><span data-type='mention' data-id='jpeeters'>@Jan</span></p>", true)).toBe(1);
+        expect(charCountOfHtml('<p><span data-type="mention" data-id = jpeeters>@Jan</span></p>', true)).toBe(1);
+        expect(charCountOfHtml('<p><span data-type="mention" data-id="ops" data-label="A > B">@A &gt; B</span></p>', true)).toBe(1);
+        // The only data-id here is inside data-label's value: plain text in the editor.
+        expect(charCountOfHtml('<p><span data-type="mention" data-label=" data-id=\'x\'">@x</span></p>', true)).toBe(2);
+        expect(charCountOfHtml('<p><span data-kind="x" title=\'data-type="mention"\' data-id="x">@x</span></p>', true)).toBe(2);
+    });
+
+    it('output.plainText shows the label the chip shows: a listed id\'s current one', () => {
+        const labelFor = (id: string): string | null => (id === 'jpeeters' ? 'Jan Peeters-Smit' : null);
+        const stale = '<p>Ask <span data-type="mention" data-id="jpeeters" data-label="Mia Vermeer">@Mia Vermeer</span>'
+            + ' and <span data-type="mention" data-id="ceo" data-label="The Boss">@The Boss</span></p>';
+        expect(textOutputsOf(stale, true, labelFor)).toEqual({
+            plainText: 'Ask @Jan Peeters-Smit and @The Boss', wordCount: 6, charCount: 'Ask @ and @'.length
+        });
+        // A label with markup characters stays text.
+        expect(textOutputsOf(stale, true, () => 'A <b> & C').plainText).toBe('Ask @A <b> & C and @A <b> & C');
+        // Feature off: the editor shows the span's own text.
+        expect(textOutputsOf(stale, false, labelFor).plainText).toBe('Ask @Mia Vermeer and @The Boss');
+    });
+
+    it('ends an unclosed chip at the end tag of the block around it', () => {
+        const open = '<p>Hi <span data-type="mention" data-id="ceo" data-label="Ann">@Ann</p><p>more <b>text</b></p>';
+        expect(textOutputsOf(open, true, () => null)).toEqual({ plainText: 'Hi @Ann\nmore text', wordCount: 4, charCount: 'Hi @more text'.length });
+        // Markup opened inside the chip still belongs to it.
+        const inner = '<p><span data-type="mention" data-id="ceo" data-label="Ann"><b>x</b></span> ok</p>';
+        expect(textOutputsOf(inner, true, () => null).plainText).toBe('@Ann ok');
+    });
+
+    it('reads a chip as the editor shows it, not by the span\'s own content', () => {
+        // The mention node is a leaf: the editor shows "@" + data-label (or the
+        // id), whatever text or markup the bound span holds.
+        const odd = '<p><span data-type="mention" data-id="ceo" data-label="Ann">@Bob <b>x</b> <span>y</span></span> ok</p>';
+        expect(textOutputsOf(odd, true, () => null)).toEqual({ plainText: '@Ann ok', wordCount: 2, charCount: '@ ok'.length });
+        expect(textOutputsOf('<p><span data-type="mention" data-id="op-7">@who</span></p>', true, () => null).plainText).toBe('@op-7');
+    });
+
+    it('sameIgnoringMentionLabels: only the label of a listed mention may differ', () => {
+        const m = (id: string, label: string): string =>
+            `<span data-type="mention" data-id="${id}" data-label="${label}">@${label}</span>`;
+        const listed = (id: string): boolean => id === 'x' || id === 'y';
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('x', 'New')}</p>`, listed)).toBe(true);
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('y', 'Old')}</p>`, listed)).toBe(false);
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>b ${m('x', 'New')}</p>`, listed)).toBe(false);
+        // An unlisted chip keeps its label, so a different one is a real edit
+        // (deleted and pasted back with another label).
+        expect(sameIgnoringMentionLabels(`<p>${m('ceo', 'Old')}</p>`, `<p>${m('ceo', 'New')}</p>`, listed)).toBe(false);
+        // Feature off: nothing is listed, the span is text compared as is.
+        expect(sameIgnoringMentionLabels(`<p>${m('x', 'Old')}</p>`, `<p>${m('x', 'New')}</p>`, () => false)).toBe(false);
+    });
+
     it('counts every mention as its text with config.features.mention off', () => {
         expect(charCountOfHtml(html, false)).toBe('Ask @Jan Peeters now'.length);
     });
@@ -282,5 +335,40 @@ describe('a listed id shows its current label, whatever the content says', () =>
         expect(labels(next.doc)).toEqual([['mvermeer', 'Mia Vermeer']]);
         // A selection change alone does not walk the document.
         expect(labels(state.apply(state.tr.setMeta('x', 1)).doc)).toEqual([['mvermeer', 'Mia V.']]);
+    });
+
+    /** The editor's own autolink plugin, as rteExtensions configures Link. */
+    function autolinkPlugin(): Plugin {
+        const link = resolveExtensions(rteExtensions(schemaOpts(), () => false)).find((e) => e.name === 'link') as AnyExtension;
+        const add = getExtensionField<() => Plugin[]>(link, 'addProseMirrorPlugins', {
+            name: 'link', options: link.options, storage: {}, editor: {}, type: schema.marks.link
+        });
+        const plugin = add().find((pl) => (pl.spec.key as unknown as { key: string }).key.startsWith('autolink'));
+        expect(plugin).toBeDefined();
+        return plugin!;
+    }
+    const linked = (d: PMNode): string[] => {
+        const out: string[] = [];
+        d.descendants((n) => {
+            if (n.isText && n.marks.some((m) => m.type.name === 'link')) {
+                out.push(n.text!);
+            }
+        });
+        return out;
+    };
+
+    it('a relabel leaves the text around the chip alone: no autolink of the word before it', () => {
+        const d = doc(p(schema.text('See example.com '), mention('jpeeters', 'Jan'), schema.text(' now')));
+        const state = EditorState.create({ schema, doc: d, plugins: [autolinkPlugin(), mentionLabelPlugin(labelFor)] });
+        const next = state.apply(state.tr.setMeta(MENTION_LABEL_KEY, true));
+        expect(labels(next.doc)).toEqual([['jpeeters', 'Jan Peeters']]);
+        expect(linked(next.doc)).toEqual([]);
+    });
+
+    it('still autolinks what the operator types next to a chip', () => {
+        const d = doc(p(schema.text('See example.com'), mention('jpeeters', 'Jan Peeters')));
+        const state = EditorState.create({ schema, doc: d, plugins: [autolinkPlugin(), mentionLabelPlugin(labelFor)] });
+        const next = state.apply(state.tr.insertText(' ', 16));
+        expect(linked(next.doc)).toEqual(['example.com']);
     });
 });

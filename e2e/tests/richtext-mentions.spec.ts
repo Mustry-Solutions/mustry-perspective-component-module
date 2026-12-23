@@ -23,6 +23,10 @@ const popup = (page: Page): Locator => page.locator('body > .mustry-rte-mention-
 const options = (page: Page): Locator => popup(page).getByRole('option');
 const chips = (root: Locator): Locator => root.locator('span[data-type="mention"]');
 const label = (page: Page, prefix: string): Locator => page.getByText(prefix, { exact: false }).filter({ hasNotText: '#283' });
+/** output.plainText of the edit instance, paragraphs joined by ' / '. */
+const plain = (page: Page): Locator => label(page, 'output.plainText=');
+const SEED_TEXT = 'output.plainText=Shift note for @Mia Vermeer: line 3 filler restarted at 06:40. / '
+    + 'Handover to @Former Lead, and a pasted fake: @Jan Peeters and one without an id: @Ghost.';
 
 async function open(page: Page): Promise<void> {
     await openRoute(page, ROUTE, '.mustry-rte .ProseMirror');
@@ -68,13 +72,60 @@ test('richtext mentions: the seeded note renders chips, stored labels and nothin
 
 test('richtext mentions: a renamed entry in data.mentionables shows on its chips at once', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Rename Mia' }).click();
+    await page.getByRole('button', { name: 'Rename Mia', exact: true }).click();
     for (const root of [editor(page), display(page)]) {
         await expect(chips(root).first()).toHaveText('@Mia Vermeer-Smit');
     }
     await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
     // Undo has nothing to take back: the relabel is not an edit.
     await expect(editRoot(page).getByRole('button', { name: 'Undo' })).toBeDisabled();
+});
+
+test('richtext mentions: output.plainText reads each chip as it shows, also after a rename', async ({ page }) => {
+    await open(page);
+    // The crafted span reads as its chip (@Jan Peeters), not its own text.
+    await expect(plain(page)).toHaveText(SEED_TEXT);
+    await page.getByRole('button', { name: 'Rename Mia', exact: true }).click();
+    await expect(plain(page)).toHaveText(SEED_TEXT.replace('@Mia Vermeer', '@Mia Vermeer-Smit'));
+});
+
+test('richtext mentions: a rename landing with the save\'s write-back leaves the editor clean', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Save: rename Mia first' }).click();
+    await typeAtEnd(page, ' Done.');
+    await expect(editRoot(page).getByText('Unsaved changes')).toBeVisible();
+    await editRoot(page).getByRole('button', { name: 'Save' }).click();
+    await expect(label(page, 'onSave mentions=')).toBeVisible();
+    await expect(chips(editor(page)).first()).toHaveText('@Mia Vermeer-Smit');
+    await expect(chips(display(page)).first()).toHaveText('@Mia Vermeer-Smit');
+    await expect(editRoot(page).getByText('Unsaved changes')).toHaveCount(0);
+    // Clean, so the next bound note replaces the draft (a dirty one is kept).
+    await page.getByRole('button', { name: 'Load next note' }).click();
+    await expect(editor(page)).toHaveText('next note');
+    await expect(plain(page)).toHaveText('output.plainText=next note');
+});
+
+test('richtext mentions: a list change re-derives plainText from the note on screen, not an older save', async ({ page }) => {
+    await open(page);
+    await page.getByRole('button', { name: 'Save: keep no copy' }).click();
+    await typeAtEnd(page, ' draft A');
+    await editRoot(page).getByRole('button', { name: 'Save' }).click();
+    await expect(label(page, 'onSave mentions=')).toBeVisible();
+    await expect(plain(page)).toContainText('draft A');
+    await page.getByRole('button', { name: 'Load next note' }).click();
+    await expect(editor(page)).toHaveText('next note');
+    await expect(plain(page)).toHaveText('output.plainText=next note');
+    await page.getByRole('button', { name: 'Add a person' }).click();
+    // The list change has landed once the popup offers the new person. The
+    // popup queries the list on each keystroke only, so retype the last one
+    // until it does.
+    await typeAtEnd(page, ' @new');
+    await expect(async () => {
+        await page.keyboard.press('Backspace');
+        await page.keyboard.type('w');
+        await expect(options(page)).toHaveText([/New Hire/], { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
+    await expect(plain(page)).toHaveText('output.plainText=next note');
 });
 
 test('richtext mentions: no popup opens without anyone typing in the editor', async ({ page }) => {
@@ -216,6 +267,8 @@ test('richtext mentions: config.features.mention off drops the chips and the pop
     await expect(chips(editor(page))).toHaveCount(0);
     await expect(editor(page)).toContainText('Shift note for @Mia Vermeer: line 3');
     await expect(label(page, 'output.mentions=')).toHaveText('output.mentions=');
+    // plainText reads the spans as the editor now shows them: as their text.
+    await expect(plain(page)).toContainText('a pasted fake: anything and');
     await typeAtEnd(page, ' @m');
     await page.waitForTimeout(300);
     await expect(popup(page)).toHaveCount(0);

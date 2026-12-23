@@ -14,12 +14,12 @@ is one page per component in docs/components/.
 
 1. Branch off `main` (`git switch -c area/short-name`).
 2. Commit logical chunks; push the branch.
-3. Open a PR. Both CI checks — **Build & test** and **E2E smoke (Playwright)** —
-   must pass.
+3. Open a PR. The three required CI checks, **Lint**, **Build & test** and
+   **E2E smoke (Playwright)**, must pass.
 4. Squash-merge into `main`, delete the branch.
 
 This is **enforced** by an active GitHub ruleset (`main-protection`): direct
-pushes to `main` are blocked, changes must come through a PR, both required
+pushes to `main` are blocked, changes must come through a PR, all three required
 checks must pass with the **strict** up-to-date policy, and history must stay
 linear (no force-pushes, no branch deletion). The strict policy has a workflow
 consequence: a PR that is behind `main` cannot merge even with green checks —

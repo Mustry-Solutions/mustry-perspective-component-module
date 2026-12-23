@@ -68,6 +68,48 @@ describe('plainTextOf', () => {
         expect(plainTextOf('')).toBe('');
         expect(plainTextOf('<p></p>')).toBe('');
     });
+
+    it('reads a > inside a quoted attribute as part of the tag, not as text', () => {
+        // getHTML escapes " and & in attribute values but not < or >.
+        const chip = '<span data-type="mention" data-id="ops" data-label="A > B">@A &gt; B</span>';
+        expect(plainTextOf(`<p>Ask ${chip} now</p>`)).toBe('Ask @A > B now');
+        expect(wordCountOf(plainTextOf(`<p>Ask ${chip} now</p>`))).toBe(5);
+        expect(plainTextOf('<p title=\'x > y\'>Hi</p><p class="a>b">there</p>')).toBe('Hi\nthere');
+    });
+
+    it('reads an apostrophe in a comment or a bare value as text, not as a quote', () => {
+        expect(plainTextOf("<!-- don't edit --><p>Pump 3 is down</p><p>It's leaking</p>"))
+            .toBe("Pump 3 is down\nIt's leaking");
+        expect(plainTextOf("<p title=it's>Valve</p><p>open</p>")).toBe('Valve\nopen');
+        expect(plainTextOf("<p data-x=don't class=\"a>b\">Hi</p>")).toBe('Hi');
+    });
+
+    it('reads a quote inside a bare value as part of it', () => {
+        expect(plainTextOf("<p><a href=/s?q='x>link</a> rest</p><p>more</p>")).toBe('link rest\nmore');
+        expect(plainTextOf('<p><a href=a=b"c title="t">x</a></p>')).toBe('x');
+    });
+
+    it('ends a comment at -->, --!>, or right away for <!--> and <!--->', () => {
+        expect(plainTextOf('<!--><p>one</p><!---><p>two</p><!-- x --!><p>three</p>')).toBe('one\ntwo\nthree');
+        expect(plainTextOf('<p>a</p><!-- a -- b --><p>b</p>')).toBe('a\nb');
+    });
+
+    it('keeps a < that cannot start a tag as text, and drops a tag left open at the end', () => {
+        expect(plainTextOf('<p>1 < 2 and 3 <= 4</p>')).toBe('1 < 2 and 3 <= 4');
+        expect(plainTextOf('<p>Hi</p><p title="never closed')).toBe('Hi');
+    });
+
+    it('stays fast on malformed input: no backtracking, no deep recursion', () => {
+        const t0 = Date.now();
+        expect(plainTextOf('<'.repeat(50000))).toBe('<'.repeat(50000));
+        plainTextOf('<a "'.repeat(20000));
+        plainTextOf(`<p a=${'""\'\''.repeat(5000)}`);
+        plainTextOf(`<p>${'<p x=y '.repeat(10000)}`);
+        expect(plainTextOf(`<p title=${'x'.repeat(10 * 1024 * 1024)}>ok</p>`)).toBe('ok');
+        plainTextOf('<!-- '.repeat(20000) + '-'.repeat(20000));
+        plainTextOf("<p a=b'".repeat(20000));
+        expect(Date.now() - t0).toBeLessThan(2000);
+    });
 });
 
 describe('wordCountOf', () => {

@@ -9,6 +9,24 @@ deliberate decision, never an accident.
 ## [Unreleased]
 
 ### Added
+- Pan & Zoom View: `config.locked`, a view-only mode for wall displays. No
+  user gesture moves the viewport (drag, pinch, wheel, double-click, minimap
+  dragging) and the controls are hidden, while scripts and bindings still fly
+  it through `state.zoom` / `state.center` / `state.target`. Clicks inside the
+  embedded view and POI edge indicators keep working (#316).
+- Pan & Zoom View: box zoom. Shift + mouse drag draws a rectangle and the
+  viewport flies to fit it; Escape or a tiny rectangle cancels, and a
+  shift-click still reaches the embedded view. `config.zoom.box` (default on)
+  and `config.locked` turn it off (#318).
+- Calendar: events take `location`, `url` and `busy`. The hover popover and the
+  built-in editor show the location and a Join action that opens the link in a
+  new tab; only `http` and `https` links are rendered. `busy: false` draws the
+  event faded. The `.ics` export writes `LOCATION`, `URL` and, for free events,
+  `TRANSP:TRANSPARENT`. New labels `location`, `link`, `join` and `free` (#270).
+- Calendar: `onChange` carries `previous`, the event before the change (absent
+  on create), so a write-back script can keep an audit trail or check its stored
+  row before writing. For a recurring series it is the series ("All events") or
+  the occurrence as shown ("This event") (#270).
 - Rich Text Editor: an engineering symbols menu in the toolbar inserts units
   and symbols that are hard to type, especially on touch panels (°, Ω, µF, ±,
   ¼, Greek letters), grouped by quantity. `config.features.symbols` switches
