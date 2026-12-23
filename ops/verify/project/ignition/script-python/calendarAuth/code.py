@@ -24,6 +24,7 @@
 # is an event with no calendar. This guards the event script only: whatever a binding puts
 # in data.events still reaches every session that can open the view.
 
+import datetime
 import re
 
 # Change these to your project's calendars and roles.
@@ -91,8 +92,8 @@ def changeRefusal(component, event, findRow):
 					return _refuse('event "%s" is not the series it names' % evId)
 			else:
 				occurrenceDate = _text(getattr(event, 'occurrenceDate', None))
-				if occurrenceDate is None or not _DATE.match(occurrenceDate):
-					return _refuse('occurrenceDate is not a YYYY-MM-DD string')
+				if occurrenceDate is None or not _isDate(occurrenceDate):
+					return _refuse('occurrenceDate is not a YYYY-MM-DD date')
 				if evId != seriesId + u'-x-' + occurrenceDate:
 					return _refuse('event "%s" is not the override for %s' % (evId, occurrenceDate))
 				override = findRow(evId)
@@ -130,6 +131,16 @@ def refusal(component, calendarIds):
 _DATE = re.compile(r'\d{4}-\d{2}-\d{2}\Z')
 _OVERRIDE = re.compile(r'(.+)-x-(\d{4}-\d{2}-\d{2})\Z', re.DOTALL)
 
+
+def _isDate(value):
+	"""Whether value is a real calendar date written as YYYY-MM-DD."""
+	if not _DATE.match(value):
+		return False
+	try:
+		datetime.date(int(value[:4]), int(value[5:7]), int(value[8:]))
+		return True
+	except ValueError:
+		return False
 
 
 def _text(value):

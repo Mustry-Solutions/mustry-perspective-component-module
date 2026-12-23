@@ -3,7 +3,7 @@
 // re-exports them next to the icon helpers.
 import { Category, Styleable } from './types';
 
-/** Colour for uncategorised events when categories are in use — a neutral grey so
+/** Colour for uncategorised events when categories are in use: a neutral grey, so
  *  "None" events are clearly distinct from any defined category. */
 export const UNCATEGORIZED_COLOR = '#6b7280';
 
