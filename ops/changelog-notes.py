@@ -9,9 +9,9 @@ click away. Text above the first `### ` stays in view.
 
 Usage: ops/changelog-notes.py 0.2.0 [path/to/CHANGELOG.md]
 Exit 0 with the section on stdout. Exit 1 with an error on stderr if the
-section is missing or empty: the release workflow only calls this when it is
-about to publish, and a tag pushed without the CHANGELOG step must not
-publish a release with placeholder notes."""
+section is missing or empty: a tag pushed without the CHANGELOG step must not
+publish a release with placeholder notes. The release workflow also runs this
+as a check before it builds, so a missing section stops the tag early."""
 import html
 import re
 import sys
