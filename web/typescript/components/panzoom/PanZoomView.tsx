@@ -11,13 +11,14 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
-    PzPoi, PzPoint, PzViewport, clampCenter, clampZoom,
+    PzPoi, PzPoint, PzRect, PzViewport, clampCenter, clampZoom,
     contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
     flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
+import { BoxZoomRect } from './BoxZoomRect';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
 
@@ -35,6 +36,7 @@ interface PanZoomState {
     // the embedded view's reported size, used when config.contentWidth/Height is 0 (auto)
     measuredW: number;
     measuredH: number;
+    box: PzRect | null;   // the box-zoom rectangle being drawn
 }
 
 /**
@@ -70,7 +72,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             const c = this.cs();
             return {
                 minZoom: p.minZoom, maxZoom: p.maxZoom, zoomStep: p.zoomStep,
-                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom, locked: p.locked,
+                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom, boxZoom: p.boxZoom, locked: p.locked,
                 contentW: c.w, contentH: c.h,
                 viewportW: this.state.viewportW, viewportH: this.state.viewportH
             };
@@ -79,12 +81,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         motionActive: () => !!(this.flyRaf || this.glideRaf),
         apply: (next, immediate, soft) => this.applyViewport(next, immediate, soft),
         springBack: (from, to) => this.animateTo(from, to, 220),
-        glide: (vx, vy) => this.startGlide(vx, vy)
+        glide: (vx, vy) => this.startGlide(vx, vy),
+        boxPreview: (box) => this.setState({ box }),
+        boxZoom: (target) => this.flyTo(target)
     });
 
     constructor(props: ComponentProps<PanZoomProps>) {
         super(props);
-        this.state = { viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0 };
+        this.state = { viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0, box: null };
     }
 
     componentDidMount(): void {
@@ -367,16 +371,22 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         }
     }
 
-    /** Fly to a POI: write the destination (own write — no echo re-fly), clear the
-     *  target in the same write, and play the flight locally. */
+    /** Fly to a POI (zoom 0 keeps the current zoom). */
     private flyToPoi(poi: PzPoi): void {
+        this.flyTo({ zoom: poi.zoom > 0 ? poi.zoom : this.vp().zoom, center: { x: poi.x, y: poi.y } });
+    }
+
+    /** Fly to a destination the component picked itself (a POI, a box zoom):
+     *  write it (own write — no echo re-fly), clear the target in the same
+     *  write, and play the flight locally. */
+    private flyTo(dest: PzViewport): void {
         const p = this.props.props;
         const c = this.cs();
         const cur = this.vp();
-        const zoom = poi.zoom > 0 ? clampZoom(poi.zoom, p.minZoom, p.maxZoom) : cur.zoom;
+        const zoom = clampZoom(dest.zoom, p.minZoom, p.maxZoom);
         const target: PzViewport = {
             zoom,
-            center: clampCenter({ x: poi.x, y: poi.y }, zoom, c.w, c.h,
+            center: clampCenter(dest.center, zoom, c.w, c.h,
                 this.state.viewportW, this.state.viewportH)
         };
         // pin the draft to the current position BEFORE the write: the props go to
@@ -651,6 +661,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                             <div className="mustry-pz-placeholder">{p.viewPath ? '' : 'config.viewPath'}</div>
                         )}
                     </div>
+                    <BoxZoomRect rect={this.state.box} />
                     {this.renderPoiOverlays(vp)}
                     {this.renderControls()}
                     {this.renderPoiList()}

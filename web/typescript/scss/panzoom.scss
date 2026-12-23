@@ -35,6 +35,12 @@
         cursor: grabbing;
     }
 
+    // box zoom being drawn; no text selection, which shift + drag would extend
+    &.mustry-pz-boxing {
+        cursor: crosshair;
+        user-select: none;
+    }
+
     // config.locked: no grab cursor where nothing can be grabbed. Child
     // combinators so a nested, unlocked Pan & Zoom keeps its own cursors.
     &.mustry-pz-locked,
@@ -237,6 +243,15 @@
         opacity: 0.85;
         transform: none;
     }
+}
+
+// The box-zoom rectangle being drawn: above every overlay, never in the way.
+.mustry-pz-box {
+    position: absolute;
+    border: 1px solid var(--pz-accent);
+    background: color-mix(in srgb, var(--pz-accent) 14%, transparent);
+    pointer-events: none;
+    z-index: 8;
 }
 
 // Off-screen flagged POI: a clickable chip at the viewport edge, arrow rotated

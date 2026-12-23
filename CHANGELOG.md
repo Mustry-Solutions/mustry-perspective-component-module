@@ -14,6 +14,10 @@ deliberate decision, never an accident.
   dragging) and the controls are hidden, while scripts and bindings still fly
   it through `state.zoom` / `state.center` / `state.target`. Clicks inside the
   embedded view and POI edge indicators keep working (#316).
+- Pan & Zoom View: box zoom. Shift + mouse drag draws a rectangle and the
+  viewport flies to fit it; Escape or a tiny rectangle cancels, and a
+  shift-click still reaches the embedded view. `config.zoom.box` (default on)
+  and `config.locked` turn it off (#318).
 
 ### Changed
 - The component reference moved out of the README into one page per component

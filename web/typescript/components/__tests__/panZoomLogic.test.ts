@@ -1,5 +1,5 @@
 import {
-    clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
+    PZ_BOX_MIN_PX, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
     edgeIndicator, fitZoom, flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
@@ -348,9 +348,9 @@ describe('panRelease (drag release decision)', () => {
 });
 
 describe('gestureAllowed', () => {
-    const open = { locked: false, wheelZoom: true, doubleClickZoom: true };
+    const open = { locked: false, wheelZoom: true, doubleClickZoom: true, boxZoom: true };
     const locked = { ...open, locked: true };
-    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'controls', 'minimap'] as const;
+    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'boxZoom', 'controls', 'minimap'] as const;
 
     it('allows every gesture by default', () => {
         moving.forEach((g) => expect(gestureAllowed(g, open)).toBe(true));
@@ -369,5 +369,80 @@ describe('gestureAllowed', () => {
         expect(gestureAllowed('wheel', { ...open, wheelZoom: false })).toBe(false);
         expect(gestureAllowed('doubleClick', { ...open, doubleClickZoom: false })).toBe(false);
         expect(gestureAllowed('pan', { ...open, wheelZoom: false, doubleClickZoom: false })).toBe(true);
+    });
+
+    it('config.zoom.box turns off box zoom only', () => {
+        expect(gestureAllowed('boxZoom', { ...open, boxZoom: false })).toBe(false);
+        expect(gestureAllowed('pan', { ...open, boxZoom: false })).toBe(true);
+    });
+});
+
+describe('boxRect', () => {
+    it('spans the two points whichever way the drag went', () => {
+        const r = { x: 100, y: 50, w: 200, h: 150 };
+        expect(boxRect({ x: 100, y: 50 }, { x: 300, y: 200 }, VW, VH)).toEqual(r);
+        expect(boxRect({ x: 300, y: 200 }, { x: 100, y: 50 }, VW, VH)).toEqual(r);
+        expect(boxRect({ x: 300, y: 50 }, { x: 100, y: 200 }, VW, VH)).toEqual(r);
+    });
+
+    it('is clipped to the viewport when the pointer leaves it', () => {
+        expect(boxRect({ x: 700, y: 500 }, { x: 1200, y: -80 }, VW, VH)).toEqual({ x: 700, y: 0, w: 100, h: 500 });
+    });
+});
+
+describe('boxZoomViewport', () => {
+    const vp: PzViewport = { zoom: 0.5, center: { x: 1000, y: 600 } };
+
+    /** Where the rectangle's corners land on screen once zoomed to `to`. */
+    function cornersAfter(rect: PzRect, to: PzViewport): { x1: number; y1: number; x2: number; y2: number } {
+        const t = viewTransform(vp, VW, VH);
+        const toContent = (x: number, y: number) => ({ x: (x - t.tx) / vp.zoom, y: (y - t.ty) / vp.zoom });
+        const a = contentToViewportPt(toContent(rect.x, rect.y), to, VW, VH);
+        const b = contentToViewportPt(toContent(rect.x + rect.w, rect.y + rect.h), to, VW, VH);
+        return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    }
+
+    it('fits the rectangle to the viewport, centered on it', () => {
+        // same shape as the viewport: it fills the screen exactly
+        const rect = { x: 100, y: 150, w: 200, h: 150 };
+        const to = boxZoomViewport(vp, rect, VW, VH, 0.1, 8)!;
+        expect(to.zoom).toBeCloseTo(0.5 * 4, 6);
+        const c = cornersAfter(rect, to);
+        expect(c.x1).toBeCloseTo(0, 6);
+        expect(c.y1).toBeCloseTo(0, 6);
+        expect(c.x2).toBeCloseTo(VW, 6);
+        expect(c.y2).toBeCloseTo(VH, 6);
+    });
+
+    it('a thin rectangle is fit along its long side, the whole of it stays visible', () => {
+        const rect = { x: 200, y: 300, w: 400, h: 4 };
+        const to = boxZoomViewport(vp, rect, VW, VH, 0.1, 8)!;
+        expect(to.zoom).toBeCloseTo(0.5 * (VW / 400), 6);   // not 600 / 4
+        const c = cornersAfter(rect, to);
+        expect(c.x1).toBeCloseTo(0, 6);
+        expect(c.x2).toBeCloseTo(VW, 6);
+        expect((c.y1 + c.y2) / 2).toBeCloseTo(VH / 2, 6);
+        // the same holds for a tall, narrow one
+        const tall = boxZoomViewport(vp, { x: 400, y: 0, w: 2, h: 300 }, VW, VH, 0.1, 8)!;
+        expect(tall.zoom).toBeCloseTo(0.5 * (VH / 300), 6);
+    });
+
+    it('clamps to the max zoom and still centers the rectangle', () => {
+        const rect = { x: 390, y: 290, w: 20, h: 20 };   // x40 would be zoom 20
+        const to = boxZoomViewport(vp, rect, VW, VH, 0.1, 8)!;
+        expect(to.zoom).toBe(8);
+        const c = cornersAfter(rect, to);
+        expect((c.x1 + c.x2) / 2).toBeCloseTo(VW / 2, 6);
+        expect((c.y1 + c.y2) / 2).toBeCloseTo(VH / 2, 6);
+    });
+
+    it('respects the min zoom', () => {
+        expect(boxZoomViewport(vp, { x: 0, y: 0, w: VW, h: VH }, VW, VH, 0.8, 8)!.zoom).toBe(0.8);
+    });
+
+    it('cancels a tiny rectangle (judged by its longer side) or a missing viewport', () => {
+        expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX - 1, h: PZ_BOX_MIN_PX - 1 }, VW, VH, 0.1, 8)).toBeNull();
+        expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX, h: 0 }, VW, VH, 0.1, 8)).not.toBeNull();
+        expect(boxZoomViewport(vp, { x: 10, y: 10, w: 200, h: 100 }, 0, 0, 0.1, 8)).toBeNull();
     });
 });
