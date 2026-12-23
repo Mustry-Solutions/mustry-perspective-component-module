@@ -23,6 +23,8 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
      *  write-back landing (clears dirty); anything else is external truth. */
     protected lastSaved: string | null = null;
     private lastOutputSig = '';
+    /** The document the outputs were last derived from. */
+    private lastOutputDoc: string | null = null;
     // isDirty is reconciled independently of the content signature — a net-zero
     // edit cycle (edit + revert + Save) must still clear it.
     private lastDirtyWritten = false;
@@ -67,6 +69,7 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
     /** Write `output.isDirty` plus the subclass's derived outputs, signature-gated
      *  (isDirty is reconciled separately so it never gets stuck). */
     protected emitOutputs(doc: string, dirty: boolean): void {
+        this.lastOutputDoc = doc;
         this.writeDirty(dirty);
         const outs = this.deriveOutputs(doc);
         const sig = JSON.stringify(outs);
@@ -76,6 +79,14 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
         this.lastOutputSig = sig;
         const w = this.props.store.props;
         Object.keys(outs).forEach((k) => w.write(`output.${k}`, outs[k]));
+    }
+
+    /** Re-derive the outputs from the document they last showed: for a change
+     *  to something else deriveOutputs reads (rich text: mention labels). */
+    protected refreshOutputs(): void {
+        if (this.lastOutputDoc !== null) {
+            this.emitOutputs(this.lastOutputDoc, this.lastDirtyWritten);
+        }
     }
 
     /** The onUserEdit dirty-set half — first edit flips the draft dirty. */

@@ -166,3 +166,45 @@ describe('a mention relabel between Save and the write-back', () => {
         expect(host.written['output.isDirty']).toBe(true);
     });
 });
+
+// Outputs that read more than the document (rich text: current mention
+// labels) are re-derived on demand, from the document they last showed,
+// which is neither the last save nor the bound document in every case.
+class SuffixHost extends FakeEditorHost {
+    suffix = '';
+    protected deriveOutputs(doc: string): Record<string, unknown> { return { text: doc + this.suffix }; }
+    refresh(suffix: string): void {
+        this.suffix = suffix;
+        this.refreshOutputs();
+    }
+}
+
+describe('refreshOutputs', () => {
+    it('re-derives from the bound document that replaced an older save', () => {
+        const host = new SuffixHost('a');
+        host.type('draft A');
+        host.save();
+        host.bind('next note');
+        host.refresh('!');
+        expect(host.written['output.text']).toBe('next note!');
+        expect(host.written['output.isDirty']).toBe(false);
+    });
+
+    it('re-derives from the bound document while the draft is dirty, and keeps it dirty', () => {
+        const host = new SuffixHost('a');
+        host.type('typing');
+        host.bind('external');
+        host.refresh('!');
+        expect(host.written['output.text']).toBe('external!');
+        expect(host.written['output.isDirty']).toBe(true);
+        expect(host.editorDoc).toBe('typing');
+    });
+
+    it('re-derives from the save itself before its write-back lands', () => {
+        const host = new SuffixHost('a');
+        host.type('saved');
+        host.save();
+        host.refresh('!');
+        expect(host.written['output.text']).toBe('saved!');
+    });
+});

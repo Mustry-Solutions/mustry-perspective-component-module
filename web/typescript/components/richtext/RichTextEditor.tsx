@@ -71,27 +71,32 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     componentDidUpdate(prev: ComponentProps<RichTextProps>): void {
         const p = this.props.props;
         const q = prev.props;
-        // Schema-shaping props changed: rebuild the editor around the current doc.
-        if (schemaFeaturesKey(p.features) !== schemaFeaturesKey(q.features)
+        const labelsChanged = JSON.stringify(p.mentionables) !== JSON.stringify(q.mentionables);
+        // Schema-shaping props changed: rebuild the editor around the current
+        // doc (the new editor syncs its labels and editability itself).
+        const rebuild = schemaFeaturesKey(p.features) !== schemaFeaturesKey(q.features)
             || p.mode !== q.mode || p.placeholder !== q.placeholder
             || p.charLimit !== q.charLimit || p.maxImageKb !== q.maxImageKb
-            || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts)) {
+            || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts);
+        if (rebuild) {
             const keep = this.state.dirty && this.ctrl ? this.ctrl.getHTML() : p.content;
             this.disposeEditor();
             this.createEditor(keep);
-            return;
-        }
-        if (p.enabled !== q.enabled && this.ctrl) {
-            this.ctrl.setEditable(this.isEditable());
-        }
-        if (this.ctrl && p.features.mention && JSON.stringify(p.mentionables) !== JSON.stringify(q.mentionables)) {
-            this.ctrl.syncMentionLabels();
-            // plainText shows current labels too: re-derive it from the
-            // document the outputs follow.
-            this.emitOutputs(this.lastSaved !== null ? this.lastSaved : p.content, this.state.dirty);
+        } else {
+            if (p.enabled !== q.enabled && this.ctrl) {
+                this.ctrl.setEditable(this.isEditable());
+            }
+            if (this.ctrl && p.features.mention && labelsChanged) {
+                this.ctrl.syncMentionLabels();
+            }
         }
         // The controlled bound-document round-trip lives in the base.
         this.reconcileBoundDoc(prev.props);
+        // plainText reads the current labels and features.mention: re-derive
+        // it when either may have changed.
+        if (rebuild || labelsChanged) {
+            this.refreshOutputs();
+        }
     }
 
     // --- ControlledDraftHost contract ---------------------------------------
