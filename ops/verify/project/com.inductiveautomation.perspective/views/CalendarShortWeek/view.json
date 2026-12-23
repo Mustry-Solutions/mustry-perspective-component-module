@@ -19,7 +19,7 @@
     "type": "ia.display.label",
     "version": 0,
     "props": {
-     "text": "#271 review: top, a Monday to Thursday work week (workDays has four entries; Friday must stay out of the work week and be shaded whole in the week view), 600 px wide with every toolbar option on. Bottom, an empty dataset with state.filter pre-set to \"pump\": the list must show the author's emptyMessage, not \"No events match the search\". The e2e suite pins the clock to 2026-06-17.",
+     "text": "#271 review. Top: a Monday to Thursday work week (Friday stays out, and is shaded whole in the week view), 600 px wide with every toolbar option on. Bottom: state.filter is \"pump\" and no event falls on the shown days (one is in August, one on a hidden Saturday), so the list must show the author's emptyMessage. The e2e suite pins the clock to 2026-06-17.",
      "style": {
       "fontSize": "13px"
      }
@@ -99,10 +99,24 @@
       "showMiniNav": false,
       "showSearch": true,
       "emptyMessage": "Nothing planned",
-      "showLegend": false
+      "showLegend": false,
+      "showWeekends": false
      },
      "data": {
-      "events": []
+      "events": [
+       {
+        "id": "aug",
+        "title": "August audit",
+        "start": "2026-08-12T09:00:00",
+        "end": "2026-08-12T10:00:00"
+       },
+       {
+        "id": "sat",
+        "title": "Saturday clean-up",
+        "start": "2026-06-20T09:00:00",
+        "end": "2026-06-20T11:00:00"
+       }
+      ]
      },
      "state": {
       "view": "list",

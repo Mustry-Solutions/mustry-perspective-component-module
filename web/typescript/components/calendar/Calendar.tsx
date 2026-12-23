@@ -39,6 +39,7 @@ import {
     toggleHiddenCategory,
     filterHiddenCategories,
     filterEventsByText,
+    searchHidEvents,
     visibleRangeMs,
     isoWeek,
     displayWeekNumber,
@@ -886,11 +887,11 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return filterEventsByText(this.visibleEvents(), this.searchText(), false);
     }
 
-    /** Whether the window had events that the search alone hid. Only then does
+    /** Whether the shown days had events that the search alone hid. Only then does
      *  an empty list say "No events match the search"; with nothing to find, the
      *  author's empty message (config.emptyMessage) stays. */
     private searchHidAll(): boolean {
-        return !!this.searchText().trim() && this.windowEvents().unsearched.length > 0;
+        return searchHidEvents(this.searchText(), this.windowEvents().unsearched, this.days().map((c) => c.iso));
     }
 
     private renderList(): React.ReactNode {
