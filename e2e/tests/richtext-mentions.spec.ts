@@ -116,9 +116,15 @@ test('richtext mentions: a list change re-derives plainText from the note on scr
     await expect(editor(page)).toHaveText('next note');
     await expect(plain(page)).toHaveText('output.plainText=next note');
     await page.getByRole('button', { name: 'Add a person' }).click();
-    // The list change has landed once the popup offers the new person.
+    // The list change has landed once the popup offers the new person. The
+    // popup queries the list on each keystroke only, so retype the last one
+    // until it does.
     await typeAtEnd(page, ' @new');
-    await expect(options(page)).toHaveText([/New Hire/]);
+    await expect(async () => {
+        await page.keyboard.press('Backspace');
+        await page.keyboard.type('w');
+        await expect(options(page)).toHaveText([/New Hire/], { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(plain(page)).toHaveText('output.plainText=next note');
 });
 
