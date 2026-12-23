@@ -513,3 +513,17 @@ test('panzoom alarms: a colour that would not show is ignored, whatever form it 
     await page.waitForTimeout(500);
     expect(probed).toEqual([]);
 });
+
+test('panzoom alarms: a colour from a variable follows a theme change without a redraw', async ({ page }) => {
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const ring = page.locator('.mustry-pz-pulse').nth(1);            // Valve 8
+    const field = page.locator('input[placeholder="Valve 8/9 color"]');
+    const setVar = (v: string) => page.evaluate((x) => document.documentElement.style.setProperty('--pz-test-t', x), v);
+    await setVar('#1e3a8a');
+    await field.fill('var(--pz-test-t)');
+    await field.press('Enter');
+    await expect.poll(() => borderColor(ring)).toBe('rgb(30, 58, 138)');
+    // only the variable changes, as a theme switch does; nothing writes to the component
+    await setVar('#e5e7eb');
+    expect(await borderColor(ring)).toBe('rgb(229, 231, 235)');
+});

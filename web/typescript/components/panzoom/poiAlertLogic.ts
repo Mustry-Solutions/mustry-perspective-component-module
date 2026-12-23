@@ -15,7 +15,7 @@ export interface PzPaint {
 /** Light fills get this ink, dark ones white. */
 const DARK_INK = 'var(--pz-prio-ink)';
 
-/** Resolves a POI's `color` to the colour that would actually be drawn, or
+/** Checks a POI's `color`: the colour it draws as (for the text colour), or
  *  null when it would not show. The browser side is PoiColorProbe. */
 export type PzColorResolve = (value: string) => string | null;
 
@@ -25,13 +25,14 @@ export const PZ_MIN_ALPHA = 0.5;
 /** The colour rule. A usable `color` wins; otherwise a known priority picks its
  *  theme variable (--pz-prio-critical …, defaults in panzoom.scss); otherwise
  *  the flagged look from before priorities existed (--pz-alert on --pz-bg).
- *  `resolve` hands back the colour as the browser computed it, so the paint
- *  never carries a var(), a url() or anything else that could stop it showing. */
+ *  A usable `color` is painted as the author wrote it, so a var() in it keeps
+ *  following the theme; `resolve` only decides whether it is usable and how
+ *  light it is. */
 export function poiPaint(poi: Pick<PzPoi, 'priority' | 'color'>, resolve: PzColorResolve): PzPaint {
     const drawn = poi.color ? resolve(poi.color) : null;
     if (drawn) {
         const c = parseComputedColor(drawn);
-        return { fill: drawn, ink: c && c.rgb && isLight(c.rgb) ? DARK_INK : '#ffffff' };
+        return { fill: poi.color, ink: c && c.rgb && isLight(c.rgb) ? DARK_INK : '#ffffff' };
     }
     if (poi.priority >= 0 && poi.priority < PRIORITIES.length) {
         // the whole ramp is light enough for dark text (see panzoom.scss)

@@ -51,10 +51,10 @@ describe('poiPaint: one colour rule for ring, chip and minimap dot', () => {
         expect(paint({ priority: 0, color: '' }).fill).toBe('var(--pz-prio-diagnostic)');
         expect(paint({ priority: 2, color: '' }).fill).toBe('var(--pz-prio-medium)');
     });
-    it('a usable color wins over priority, as resolved; the ink follows how light it is', () => {
-        expect(paint({ priority: 4, color: '#1e3a8a' })).toEqual({ fill: 'rgb(30, 58, 138)', ink: '#ffffff' });
-        expect(paint({ priority: 4, color: '#ff0' })).toEqual({ fill: 'rgb(255, 255, 0)', ink: 'var(--pz-prio-ink)' });
-        expect(paint({ priority: -1, color: 'purple' })).toEqual({ fill: 'rgb(128, 0, 128)', ink: '#ffffff' });
+    it('a usable color wins over priority, painted as written; the ink follows how light it resolves', () => {
+        expect(paint({ priority: 4, color: '#1e3a8a' })).toEqual({ fill: '#1e3a8a', ink: '#ffffff' });
+        expect(paint({ priority: 4, color: '#ff0' })).toEqual({ fill: '#ff0', ink: 'var(--pz-prio-ink)' });
+        expect(paint({ priority: -1, color: 'purple' })).toEqual({ fill: 'purple', ink: '#ffffff' });
         expect(paint({ priority: -1, color: 'color-mix(in srgb, yellow 100%, white)' }).ink).toBe('var(--pz-prio-ink)');
         // a space without channels to judge: white text
         expect(paint({ priority: -1, color: 'oklch(0.6 0.2 30)' })).toEqual({ fill: 'oklch(0.6 0.2 30)', ink: '#ffffff' });
