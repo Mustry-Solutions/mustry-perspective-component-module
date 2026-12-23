@@ -11,6 +11,7 @@ const VIEW_LABEL: { [v in CalView]: keyof CalLabels } = {
 interface ToolbarProps {
     title: string;
     weekLabel: string;    // ISO week number shown after the title ('' = hidden)
+    showWeekNumbers: boolean;   // config.showWeekNumbers, so the layout stays the same in every view
     view: CalView;
     showMiniNav: boolean;
     miniOpen: boolean;
@@ -49,11 +50,11 @@ function WeekLabel({ text }: { text: string }): React.ReactElement {
 
 export function Toolbar(props: ToolbarProps): React.ReactElement {
     const {
-        title, weekLabel, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, showWorkWeek, search, emptyLabel, emptyHint, followNow, labels,
+        title, weekLabel, showWeekNumbers, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, showWorkWeek, search, emptyLabel, emptyHint, followNow, labels,
         onToggleMini, onSetView, onExport, onExportIcs, onSearch, onToggleFollow, onPrev, onToday, onNext
     } = props;
     return (
-        <div className={`mustry-cal-toolbar${showSearch ? ' mustry-cal-toolbar--search' : ''}`}>
+        <div className={`mustry-cal-toolbar${showSearch || showWorkWeek || showWeekNumbers ? ' mustry-cal-toolbar--wrap' : ''}`}>
             {showMiniNav ? (
                 <button
                     type="button"

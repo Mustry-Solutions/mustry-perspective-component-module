@@ -187,13 +187,13 @@
         line-height: 1;
     }
 
-    // A toolbar with the search box (config.showSearch) has more to fit, so it
-    // gets its own layout; a toolbar without one keeps the original. The nav
-    // group (search + buttons) wraps onto a second row when the row is too
-    // narrow, rather than pushing its buttons off the edge, and on its row the
-    // search box takes the room the buttons leave. The view buttons never wrap
-    // their labels (Work week).
-    .mustry-cal-toolbar--search {
+    // A toolbar with any of the #271 additions (search box, Work week button,
+    // week numbers) has more to fit, so it gets its own layout; a toolbar without
+    // them keeps the original. The nav group (search + buttons) wraps onto a
+    // second row when the row is too narrow, rather than pushing its buttons off
+    // the edge, and on its row the search box takes the room the buttons leave.
+    // The view buttons never wrap their labels (Work week).
+    .mustry-cal-toolbar--wrap {
         flex-wrap: wrap;
         row-gap: 6px;
 

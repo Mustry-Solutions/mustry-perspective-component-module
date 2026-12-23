@@ -935,6 +935,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             <Toolbar
                 title={this.title()}
                 weekLabel={this.weekLabel()}
+                showWeekNumbers={this.props.props.showWeekNumbers}
                 view={this.props.props.view}
                 showMiniNav={this.props.props.showMiniNav}
                 miniOpen={!!this.state.mini}
