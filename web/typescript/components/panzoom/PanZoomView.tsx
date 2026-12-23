@@ -51,7 +51,6 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private resizeObs: ResizeObserver | null = null;
     // Debounced two-way write of zoom/center, and echo detection for it.
     private writer = new PzStateWriter((vpt) => this.sendState(vpt));
-    private sending = false;   // our own zoom/center writes are landing
     // fly-to animation (visual only — the target is already in props)
     private flyRaf = 0;
     private flyTimeout = 0;
@@ -123,7 +122,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const changed = Math.abs(p.zoom - q.zoom) > 1e-6
             || Math.abs(p.center.x - q.center.x) > 0.5
             || Math.abs(p.center.y - q.center.y) > 0.5;
-        if (changed && !this.sending && !this.writer.received({ zoom: p.zoom, center: p.center })) {
+        if (changed && !this.writer.received({ zoom: p.zoom, center: p.center })) {
             this.startFly(q);
         }
         // A name written to state.target flies to that POI (and clears the target
@@ -341,17 +340,10 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     }
 
     /** Write zoom and center as their own keys, the way they are bound and the
-     *  way the other components write state; `target` is left alone. The props
-     *  update per key, so the half-written state in between must not count as
-     *  an external change. */
+     *  way the other components write state; `target` is left alone. */
     private sendState(vpt: PzViewport): void {
-        this.sending = true;
-        try {
-            this.props.store.props.write('state.zoom', vpt.zoom);
-            this.props.store.props.write('state.center', { x: Math.round(vpt.center.x), y: Math.round(vpt.center.y) });
-        } finally {
-            this.sending = false;
-        }
+        this.props.store.props.write('state.zoom', vpt.zoom);
+        this.props.store.props.write('state.center', { x: Math.round(vpt.center.x), y: Math.round(vpt.center.y) });
     }
 
     /** Fly to a POI: write the destination (own write — no echo re-fly), clear the
