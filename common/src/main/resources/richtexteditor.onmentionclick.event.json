@@ -8,7 +8,7 @@
     },
     "label": {
       "type": "string",
-      "description": "The label stored with the mention (the id when it has none)."
+      "description": "The label on the chip: for an id listed in data.mentionables its current label, otherwise the label stored with the mention (the id when it has none)."
     }
   }
 }

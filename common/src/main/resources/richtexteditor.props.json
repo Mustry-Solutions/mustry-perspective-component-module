@@ -310,7 +310,7 @@
         },
         "mentionables": {
           "type": "array",
-          "description": "Who can be @mentioned: [{id, label}]. Bind it to your user source (e.g. the User Manager's users); the editor never fetches anyone itself. Extra fields on an entry are ignored. A mention stores the id and the label at the time of the pick.",
+          "description": "Who can be @mentioned: [{id, label}]. Bind it to your user source (e.g. the User Manager's users); the editor never fetches anyone itself. Extra fields on an entry are ignored. A mention stores the id and the label at the time of the pick; while its id is listed here, its chip, output.plainText and onMentionClick use the current label instead.",
           "items": {
             "type": "object",
             "properties": {
