@@ -127,7 +127,6 @@ test('working hours: the time outside them is dimmed per day, days off whole (#2
     await expect.poll(() => bands('2026-06-17')).toEqual([[0, 7 * HOUR_PX], [17 * HOUR_PX, 7 * HOUR_PX]]);
     expect(await bands('2026-06-20')).toEqual([[0, 24 * HOUR_PX]]);
     expect(await bands('2026-06-21')).toEqual([[0, 24 * HOUR_PX]]);
-
 });
 
 test('working hours: a click on dimmed time still opens the editor (#271)', async ({ page }) => {
@@ -176,9 +175,12 @@ test('work week: a four-day workDays list stays four days, and Friday is shaded 
     await expect.poll(() => bands('2026-06-19')).toEqual([[0, 24 * HOUR_PX]]);
 });
 
-test('search: with no events at all, the list keeps the author\'s empty message (#271)', async ({ page }) => {
+test('search: with no events on the shown days, the list keeps the author\'s empty message (#271)', async ({ page }) => {
+    // Its only events are in August and on a Saturday it hides (showWeekends off):
+    // the search hid nothing from this week, so "No events match the search" would be wrong.
     await openShortWeek(page);
     const empty = page.locator('#shortweek-empty');
+    await expect(empty.locator('.mustry-cal-list-date')).toHaveCount(0);
     await expect(empty.getByRole('searchbox', { name: 'Search' })).toHaveValue('pump');
     await expect(empty.locator('.mustry-cal-list-empty')).toHaveText('Nothing planned');
 });
@@ -211,4 +213,18 @@ test('toolbar: a 600 px calendar with search, work week and week numbers keeps e
     await expectToolbarInside(cal);
     // The search box stays usable, not squeezed to nothing.
     expect((await cal.getByRole('searchbox', { name: 'Search' }).boundingBox())!.width).toBeGreaterThanOrEqual(70);
+});
+
+test('toolbar: a 560 px calendar with work week and week numbers but no search keeps every button inside (#271)', async ({ page }) => {
+    // The Work week button and the week label alone are enough to push Next off
+    // the edge of a toolbar laid out the old way; each view's title differs in length.
+    await openShortWeek(page);
+    const cal = page.locator('#shortweek-nosearch');
+    await expect(cal.locator('.mustry-cal-toolbar .mustry-cal-weeknum')).toHaveText('Week 25');
+    await expectToolbarInside(cal);
+    for (const name of ['Week', 'Work week']) {
+        await cal.getByRole('button', { name, exact: true }).click();
+        await expect(cal.getByRole('button', { name, exact: true })).toHaveClass(/mustry-cal-view-btn--active/);
+        await expectToolbarInside(cal);
+    }
 });
