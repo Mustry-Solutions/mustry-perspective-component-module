@@ -3,10 +3,16 @@ import {
     weekDays, timeMinutes, isTimed, layoutDayEvents,
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
-    toggleHiddenCategory, filterHiddenCategories,
-    visibleRangeMs, monthTabStop, monthArrowTarget, CalEvent
+    toggleHiddenId, filterHiddenCategories,
+    visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
+    isoWeek, displayWeekNumber, filterEventsByText, searchHidEvents, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent,
+    CalendarDef, calendarAllowsEdit, writableCalendars, canCreateEvents, defaultCalendarId, listedCalendars,
+    filterHiddenCalendars, withCalendarColor, liveRowOf
 } from '../calendar/calendarLogic';
+import { resolveColor } from '../../shared/eventColor';
 import { expandEvents } from '../../shared/recurrence';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const td = new Date(2026, 5, 17); // fixed "today": Wed 2026-06-17 (Jun 1 2026 is a Monday)
 
@@ -619,22 +625,22 @@ describe('legend category filter (state.hiddenCategories, two-way)', () => {
     });
 
     it('the legend toggle round-trips through the prop array', () => {
-        const once = toggleHiddenCategory([], 'ops');
+        const once = toggleHiddenId([], 'ops');
         expect(once).toEqual(['ops']);
         expect(filterHiddenCategories(evs, once).map((e) => e.id)).toEqual(['2', '3']);
         // Toggling the same id again writes the category back visible.
-        const twice = toggleHiddenCategory(once, 'ops');
+        const twice = toggleHiddenId(once, 'ops');
         expect(twice).toEqual([]);
         expect(filterHiddenCategories(evs, twice).map((e) => e.id)).toEqual(['1', '2', '3']);
         // Other hidden ids survive a toggle (the array is the source of truth).
-        expect(toggleHiddenCategory(['maint'], 'ops')).toEqual(['maint', 'ops']);
-        expect(toggleHiddenCategory(['maint', 'ops'], 'maint')).toEqual(['ops']);
+        expect(toggleHiddenId(['maint'], 'ops')).toEqual(['maint', 'ops']);
+        expect(toggleHiddenId(['maint', 'ops'], 'maint')).toEqual(['ops']);
     });
 
     it('toggle does not mutate the input array (a fresh write every time)', () => {
         const hidden = ['ops'];
-        toggleHiddenCategory(hidden, 'maint');
-        toggleHiddenCategory(hidden, 'ops');
+        toggleHiddenId(hidden, 'maint');
+        toggleHiddenId(hidden, 'ops');
         expect(hidden).toEqual(['ops']);
     });
 });
@@ -763,5 +769,450 @@ describe('week/day column create buttons (#250)', () => {
         expect(colArrowTarget(cols, '2026-06-18', 'ArrowRight')).toBe('2026-06-18');
         expect(colArrowTarget(cols, '2026-06-16', 'ArrowDown')).toBeNull();
         expect(colArrowTarget(cols, '2026-06-16', 'Enter')).toBeNull();
+    });
+});
+
+describe('safeEventUrl (#270)', () => {
+    it('allows http and https, normalised', () => {
+        expect(safeEventUrl('https://teams.example.com/l/meetup-join/19%3a1')).toBe('https://teams.example.com/l/meetup-join/19%3a1');
+        expect(safeEventUrl('  HTTP://Example.COM/a b ')).toBe('http://example.com/a%20b');
+    });
+
+    it('refuses every other scheme, however it is spelled', () => {
+        for (const url of [
+            'javascript:alert(1)', 'JavaScript:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)',
+            'data:text/html,<script>alert(1)</script>', 'vbscript:x', 'file:///C:/secret.txt',
+            'mailto:ops@example.com', 'msteams://join', 'ftp://example.com/x'
+        ]) {
+            expect(safeEventUrl(url)).toBeNull();
+        }
+    });
+
+    it('refuses relative and empty values', () => {
+        for (const url of ['/plant/line3', 'example.com', '//example.com/x', '', undefined]) {
+            expect(safeEventUrl(url)).toBeNull();
+        }
+    });
+});
+
+describe('busyClass (#270)', () => {
+    const ev = (busy?: boolean): CalEvent => ({ id: '1', title: 'T', start: '2026-06-17', busy });
+    it('fades only an event marked free', () => {
+        expect(busyClass(ev(false))).toBe(' mustry-cal-ev--free');
+        expect(busyClass(ev(true))).toBe('');
+        expect(busyClass(ev(undefined))).toBe('');
+    });
+});
+
+describe('popoverPlacement (#270)', () => {
+    const size = { width: 240, height: 120 };
+    const vp = { width: 820, height: 800 };
+    const rect = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, right: left + width, bottom: top + height });
+    const covers = (r: ReturnType<typeof rect>, p: { top: number; left: number }) =>
+        p.left < r.right && p.left + size.width > r.left && p.top < r.bottom && p.top + size.height > r.top;
+
+    it('goes right of the event when there is room, else left', () => {
+        expect(popoverPlacement(rect(100, 300, 80, 40), size, vp)).toEqual({ left: 188, top: 300 });
+        expect(popoverPlacement(rect(500, 300, 80, 40), size, vp)).toEqual({ left: 252, top: 300 });
+    });
+
+    it('goes below a wide event, or above it near the bottom, never over it', () => {
+        const wide = rect(70, 328, 602, 42);   // a day-view chip at 820 px
+        expect(popoverPlacement(wide, size, vp)).toEqual({ left: 70, top: 378 });
+        const low = rect(70, 700, 602, 42);
+        expect(popoverPlacement(low, size, vp)).toEqual({ left: 70, top: 572 });
+        expect(covers(wide, popoverPlacement(wide, size, vp))).toBe(false);
+    });
+
+    it('keeps its measured height on screen', () => {
+        const tall = { width: 240, height: 300 };
+        expect(popoverPlacement(rect(100, 700, 80, 40), tall, vp)).toEqual({ left: 188, top: 492 });
+    });
+
+    it('covers the event as little as it can when nothing is free', () => {
+        // Covered area per spot: right 88x120, left 228x120, below and above 240x108.
+        const big = rect(20, 20, 640, 760);
+        expect(popoverPlacement(big, size, vp)).toEqual({ left: 572, top: 20 });
+    });
+});
+
+describe('intersectBox / boxesOverlap (#270)', () => {
+    const box = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom });
+
+    it('cuts an event down to what a scroller shows', () => {
+        expect(intersectBox(box(70, -200, 670, 900), box(16, 200, 676, 740))).toEqual(box(70, 200, 670, 740));
+    });
+
+    it('gives an empty box, not an inverted one, when they do not meet', () => {
+        const none = intersectBox(box(0, 0, 10, 10), box(20, 20, 30, 30));
+        expect(none.right - none.left).toBe(0);
+        expect(none.bottom - none.top).toBe(0);
+    });
+
+    it('overlap needs shared area: touching edges do not count', () => {
+        expect(boxesOverlap(box(0, 0, 10, 10), box(5, 5, 15, 15))).toBe(true);
+        expect(boxesOverlap(box(0, 0, 10, 10), box(10, 0, 20, 10))).toBe(false);
+    });
+});
+
+describe('isoWeek (#271)', () => {
+    const wk = (y: number, m: number, d: number): number => isoWeek(new Date(y, m - 1, d));
+
+    it('numbers an ordinary mid-year week', () => {
+        expect(wk(2026, 6, 15)).toBe(25);   // Monday
+        expect(wk(2026, 6, 17)).toBe(25);
+        expect(wk(2026, 6, 21)).toBe(25);   // Sunday ends the ISO week
+        expect(wk(2026, 6, 22)).toBe(26);
+    });
+
+    it('gives a 53-week year its week 53, across New Year (2026 starts on a Thursday)', () => {
+        expect(wk(2026, 1, 1)).toBe(1);
+        expect(wk(2025, 12, 29)).toBe(1);    // the Monday before belongs to 2026-W01
+        expect(wk(2026, 12, 27)).toBe(52);
+        expect(wk(2026, 12, 28)).toBe(53);
+        expect(wk(2026, 12, 31)).toBe(53);
+        expect(wk(2027, 1, 3)).toBe(53);     // Sunday: still 2026-W53
+        expect(wk(2027, 1, 4)).toBe(1);
+    });
+
+    it('handles the leap 53-week year 2020 and the 2032 one', () => {
+        expect(wk(2020, 12, 31)).toBe(53);
+        expect(wk(2021, 1, 1)).toBe(53);
+        expect(wk(2021, 1, 3)).toBe(53);
+        expect(wk(2021, 1, 4)).toBe(1);
+        expect(wk(2032, 12, 31)).toBe(53);
+    });
+
+    it('ends a 52-week year on week 52 and lets early January days belong to it', () => {
+        expect(wk(2027, 12, 31)).toBe(52);
+        expect(wk(2028, 1, 2)).toBe(52);     // Sunday 2 Jan 2028 is 2027-W52
+        expect(wk(2028, 1, 3)).toBe(1);
+        expect(wk(2023, 1, 1)).toBe(52);     // Sunday 1 Jan 2023 is 2022-W52
+        expect(wk(2023, 1, 2)).toBe(1);
+    });
+
+    it('puts late December days in week 1 of the next year', () => {
+        expect(wk(2024, 12, 29)).toBe(52);   // Sunday
+        expect(wk(2024, 12, 30)).toBe(1);    // Monday 30 Dec 2024 is 2025-W01
+        expect(wk(2024, 12, 31)).toBe(1);
+        expect(wk(2019, 12, 30)).toBe(1);
+    });
+});
+
+describe('displayWeekNumber (#271)', () => {
+    const at = (y: number, m: number, d: number): Date => new Date(y, m - 1, d);
+
+    it('is plain ISO for a Monday start, whichever day of the week is asked', () => {
+        for (let d = 15; d <= 21; d++) {
+            expect(displayWeekNumber(at(2026, 6, d), 1)).toBe(25);
+        }
+    });
+
+    it('gives a Sunday-start week the ISO week of its Monday to Saturday, not of its Sunday', () => {
+        // Sun 14 Jun 2026 is in ISO week 24, Mon 15 to Sat 20 in week 25.
+        expect(isoWeek(at(2026, 6, 14))).toBe(24);
+        expect(displayWeekNumber(at(2026, 6, 14), 0)).toBe(25);
+        expect(displayWeekNumber(at(2026, 6, 20), 0)).toBe(25);
+    });
+
+    it('takes the ISO week holding most of the days for other week starts', () => {
+        // Sat 13 to Fri 19 Jun 2026: two days in week 24, five in week 25.
+        expect(displayWeekNumber(at(2026, 6, 13), 6)).toBe(25);
+        // Thu 11 to Wed 17 Jun 2026: four days in week 24, three in week 25.
+        expect(displayWeekNumber(at(2026, 6, 11), 4)).toBe(24);
+        expect(displayWeekNumber(at(2026, 6, 17), 4)).toBe(24);
+    });
+
+    it('crosses New Year with a Sunday start', () => {
+        // Sun 27 Dec 2026 (W52) to Sat 2 Jan 2027 (W53): six days in W53.
+        expect(displayWeekNumber(at(2026, 12, 27), 0)).toBe(53);
+        expect(displayWeekNumber(at(2027, 1, 2), 0)).toBe(53);
+        // Sun 3 Jan 2027 (W53) to Sat 9 Jan (W1).
+        expect(displayWeekNumber(at(2027, 1, 3), 0)).toBe(1);
+        // Sun 29 Dec 2024 (W52) to Sat 4 Jan 2025 (2025-W01).
+        expect(displayWeekNumber(at(2024, 12, 29), 0)).toBe(1);
+    });
+});
+
+describe('filterEventsByText (#271)', () => {
+    const evs: CalEvent[] = [
+        { id: 'a', title: 'Pump overhaul', start: '2026-06-17T09:00:00' },
+        { id: 'b', title: 'Standup', start: '2026-06-17T08:00:00', description: 'Daily PUMP status round' },
+        { id: 'c', title: 'Line review', start: '2026-06-18T09:00:00', location: 'Hall 2, Line 3' },
+        { id: 'd', title: 'Audit', start: '2026-06-19', allDay: true },
+        { id: 'bg', title: 'Downtime', start: '2026-06-17T00:00:00', end: '2026-06-17T06:00:00', display: 'background' }
+    ];
+    const ids = (q: string): string[] => filterEventsByText(evs, q).map((e) => e.id);
+
+    it('keeps everything for an empty or blank query', () => {
+        expect(ids('')).toEqual(['a', 'b', 'c', 'd', 'bg']);
+        expect(ids('   ')).toEqual(['a', 'b', 'c', 'd', 'bg']);
+    });
+
+    it('matches the title and the description, ignoring case and surrounding spaces', () => {
+        expect(ids('pump')).toEqual(['a', 'b', 'bg']);
+        expect(ids('  OVERHAUL ')).toEqual(['a', 'bg']);
+    });
+
+    it('matches the location', () => {
+        expect(ids('hall 2')).toEqual(['c', 'bg']);
+    });
+
+    it('matches a phrase as typed, not its words separately', () => {
+        expect(ids('pump review')).toEqual(['bg']);
+    });
+
+    it('keeps background bands for the time grid, even when nothing else matches', () => {
+        expect(ids('zzz')).toEqual(['bg']);
+    });
+
+    it('matches background bands like any event where they show their title', () => {
+        expect(filterEventsByText(evs, 'zzz', false)).toEqual([]);
+        expect(filterEventsByText(evs, 'downtime', false).map((e) => e.id)).toEqual(['bg']);
+        expect(filterEventsByText(evs, '', false)).toHaveLength(5);
+    });
+
+    it('combines with the legend filter: an event must pass both', () => {
+        const tagged = evs.map((e) => (e.id === 'a' ? { ...e, category: 'maint' } : e));
+        const shown = filterEventsByText(filterHiddenCategories(tagged, ['maint']), 'pump').map((e) => e.id);
+        expect(shown).toEqual(['b', 'bg']);
+    });
+
+    it('filters expanded occurrences by their series text', () => {
+        const series: CalEvent = {
+            id: 's', title: 'Shift handover', start: '2026-06-15T06:00:00', end: '2026-06-15T06:30:00',
+            rrule: { freq: 'daily', count: 3 }
+        };
+        const occ = expandEvents([series, evs[3]], new Date(2026, 5, 14), new Date(2026, 5, 21));
+        expect(filterEventsByText(occ, 'handover')).toHaveLength(3);
+        expect(filterEventsByText(occ, 'audit')).toHaveLength(1);
+    });
+});
+
+describe('searchHidEvents (#271)', () => {
+    // A Monday to Friday list window (showWeekends off).
+    const days = ['2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18', '2026-06-19'];
+    const ev = (id: string, start: string, extra: Partial<CalEvent> = {}): CalEvent => ({ id, title: id, start, ...extra });
+
+    it('is true when the shown days had events before the search', () => {
+        expect(searchHidEvents('pump', [ev('a', '2026-06-17T09:00:00')], days)).toBe(true);
+    });
+
+    it('is false without a search, whatever the events', () => {
+        expect(searchHidEvents('', [ev('a', '2026-06-17T09:00:00')], days)).toBe(false);
+        expect(searchHidEvents('   ', [ev('a', '2026-06-17T09:00:00')], days)).toBe(false);
+    });
+
+    it('ignores events outside the shown days', () => {
+        // Non-recurring events reach it unwindowed: one in another month is not on the list.
+        expect(searchHidEvents('pump', [ev('june', '2026-06-08T09:00:00'), ev('aug', '2026-08-12')], days)).toBe(false);
+    });
+
+    it('ignores a weekend event when the weekend is not shown', () => {
+        expect(searchHidEvents('pump', [ev('sat', '2026-06-20T09:00:00')], days)).toBe(false);
+        expect(searchHidEvents('pump', [ev('sat', '2026-06-20T09:00:00')], [...days, '2026-06-20', '2026-06-21'])).toBe(true);
+    });
+
+    it('counts a multi-day all-day event that started before the shown days', () => {
+        const shutdown = ev('shutdown', '2026-06-12', { allDay: true, end: '2026-06-17' });
+        expect(searchHidEvents('pump', [shutdown], days)).toBe(true);
+        expect(searchHidEvents('pump', [ev('done', '2026-06-10', { allDay: true, end: '2026-06-15' })], days)).toBe(false);
+    });
+});
+
+describe('working hours (#271)', () => {
+    it('reads workDays names as Date.getDay() indexes, sorted and deduplicated', () => {
+        expect(parseWorkDays(['friday', 'monday', 'Monday', 'sunday'])).toEqual([0, 1, 5]);
+        expect(parseWorkDays(['sunday', 'monday', 'tuesday', 'wednesday', 'thursday'])).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('falls back to Monday to Friday when workDays names no valid day', () => {
+        expect(parseWorkDays([])).toEqual([1, 2, 3, 4, 5]);
+        expect(parseWorkDays(undefined)).toEqual([1, 2, 3, 4, 5]);
+        expect(parseWorkDays(['funday', 3, null])).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it('reads the working day as wall minutes, with 24:00 allowed as the end', () => {
+        expect(parseWorkHours('07:30', '16:00')).toEqual({ startMin: 450, endMin: 960 });
+        expect(parseWorkHours('6:00', '24:00')).toEqual({ startMin: 360, endMin: 1440 });
+    });
+
+    it('turns shading off for an unset, malformed or empty working day', () => {
+        expect(parseWorkHours('', '')).toBeNull();
+        expect(parseWorkHours('08:00', '')).toBeNull();
+        expect(parseWorkHours('8h', '17:00')).toBeNull();
+        expect(parseWorkHours('08:00', '24:30')).toBeNull();
+        expect(parseWorkHours('08:75', '17:00')).toBeNull();
+        expect(parseWorkHours('17:00', '08:00')).toBeNull();
+        expect(parseWorkHours('08:00', '08:00')).toBeNull();
+    });
+
+    const hours = { startMin: 8 * 60, endMin: 17 * 60 };
+    const week = [1, 2, 3, 4, 5];
+
+    it('dims before the start and after the end of a working day', () => {
+        expect(offHoursBands(3, hours, week, 0, 1440)).toEqual([
+            { startMin: 0, endMin: 480 }, { startMin: 1020, endMin: 1440 }
+        ]);
+    });
+
+    it('dims the whole visible window on a day off', () => {
+        expect(offHoursBands(6, hours, week, 360, 1320)).toEqual([{ startMin: 360, endMin: 1320 }]);
+        expect(offHoursBands(0, hours, [0, 1, 2, 3, 4], 0, 1440)).toEqual([
+            { startMin: 0, endMin: 480 }, { startMin: 1020, endMin: 1440 }
+        ]);
+    });
+
+    it('clips the bands to the visible hours, dropping the ones outside', () => {
+        expect(offHoursBands(1, hours, week, 9 * 60, 20 * 60)).toEqual([{ startMin: 1020, endMin: 1200 }]);
+        expect(offHoursBands(1, hours, week, 6 * 60, 12 * 60)).toEqual([{ startMin: 360, endMin: 480 }]);
+        expect(offHoursBands(1, hours, week, 9 * 60, 16 * 60)).toEqual([]);
+    });
+
+    it('dims nothing when shading is off', () => {
+        expect(offHoursBands(6, null, week, 0, 1440)).toEqual([]);
+    });
+});
+
+describe('workWeekDays (#271)', () => {
+    const isos = (cols: { iso: string }[]): string[] => cols.map((c) => c.iso);
+    const wed = new Date(2026, 5, 17);
+
+    it('shows Monday to Friday of the cursor week', () => {
+        expect(isos(workWeekDays(wed, 1, [1, 2, 3, 4, 5], td)))
+            .toEqual(['2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18', '2026-06-19']);
+    });
+
+    it('keeps the week order of a Sunday start, with a Sunday to Thursday work week', () => {
+        expect(isos(workWeekDays(wed, 0, [0, 1, 2, 3, 4], td)))
+            .toEqual(['2026-06-14', '2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18']);
+    });
+
+    it('shows a six-day or a gapped work week as configured', () => {
+        expect(isos(workWeekDays(wed, 1, [1, 2, 3, 4, 5, 6], td))).toHaveLength(6);
+        expect(isos(workWeekDays(wed, 1, [1, 3, 5], td))).toEqual(['2026-06-15', '2026-06-17', '2026-06-19']);
+    });
+
+    it('stays on the cursor week when the cursor is on a day off', () => {
+        expect(isos(workWeekDays(new Date(2026, 5, 21), 1, [1, 2, 3, 4, 5], td))[0]).toBe('2026-06-15');
+    });
+
+    it('marks today', () => {
+        expect(workWeekDays(wed, 1, [1, 2, 3, 4, 5], td).filter((c) => c.isToday).map((c) => c.iso)).toEqual(['2026-06-17']);
+    });
+});
+
+describe('workdayStart / workdayEnd schema patterns (#271)', () => {
+    // The Designer flags a value the pattern rejects, so the pattern must accept
+    // exactly what parseWorkHours reads (or '' = off) and reject the rest.
+    const schema = JSON.parse(fs.readFileSync(
+        path.join(__dirname, '../../../../common/src/main/resources/calendar.props.json'), 'utf8'));
+    const props = schema.properties.config.properties;
+    const startRe = new RegExp(props.workdayStart.pattern);
+    const endRe = new RegExp(props.workdayEnd.pattern);
+    const samples = ['', ' ', '7:30', '07:30', ' 07:30 ', '0:00', '00:00', '23:59', '24:00', '24:30', '25:00',
+        '7:5', '07:60', '7h30', '0730', '-1:00', '12:00:00', 'abc'];
+
+    it('accepts a start exactly when the parser reads it as one (with 24:00 as the end)', () => {
+        for (const v of samples) {
+            expect([v, startRe.test(v)]).toEqual([v, v.trim() === '' || parseWorkHours(v, '24:00') !== null]);
+        }
+    });
+
+    it('accepts an end exactly when the parser reads it as one (with 00:00 as the start)', () => {
+        for (const v of samples.filter((x) => !/^\s*0?0:00\s*$/.test(x))) {
+            expect([v, endRe.test(v)]).toEqual([v, v.trim() === '' || parseWorkHours('00:00', v) !== null]);
+        }
+        expect(endRe.test('00:00')).toBe(true);   // a valid time; only the pair 00:00 to 00:00 is empty
+    });
+});
+
+describe('calendars (data.calendars, #272)', () => {
+    const cal = (id: string, o: Partial<CalendarDef> = {}): CalendarDef =>
+        ({ id, name: id, color: '', visible: true, editable: true, ...o });
+    const prod = cal('prod', { color: '#2e86c1' });
+    const hol = cal('hol', { color: '#27ae60', editable: false });
+    const shifts = cal('shifts', { visible: false });
+    const cals = [prod, hol, shifts];
+    const ev = (id: string, calendarId?: string, o: Partial<CalEvent> = {}): CalEvent =>
+        ({ id, title: id, start: '2026-06-17T09:00:00', end: '2026-06-17T10:00:00', ...(calendarId ? { calendarId } : {}), ...o });
+
+    it('without calendars every event may be changed, with or without a calendarId', () => {
+        expect(calendarAllowsEdit([], ev('a'))).toBe(true);
+        expect(calendarAllowsEdit([], ev('a', 'anything'))).toBe(true);
+    });
+
+    it('with calendars only an event on a listed, editable calendar may be changed (fail closed)', () => {
+        expect(calendarAllowsEdit(cals, ev('a', 'prod'))).toBe(true);
+        expect(calendarAllowsEdit(cals, ev('a', 'hol'))).toBe(false);       // read-only
+        expect(calendarAllowsEdit(cals, ev('a', 'ghost'))).toBe(false);     // not listed
+        expect(calendarAllowsEdit(cals, ev('a'))).toBe(false);              // no calendar
+    });
+
+    it('liveRowOf finds the row as bound now: the series row for an occurrence, else its own', () => {
+        const rows = [ev('a', 'hol'), ev('s', 'hol', { rrule: { freq: 'daily' } })];
+        const lookup = (id: string) => rows.find((r) => r.id === id);
+        expect(liveRowOf(ev('a', 'prod'), lookup).calendarId).toBe('hol');
+        const occ = expandEvents([ev('s', 'prod', { rrule: { freq: 'daily' } })],
+            new Date('2026-06-17T00:00:00Z'), new Date('2026-06-18T00:00:00Z'), 'UTC')[0];
+        expect(liveRowOf(occ, lookup).calendarId).toBe('hol');
+        const gone = ev('gone', 'prod');
+        expect(liveRowOf(gone, lookup)).toBe(gone);
+    });
+
+    it('offers only visible, editable calendars, and creating stops when there are none', () => {
+        expect(writableCalendars(cals).map((c) => c.id)).toEqual(['prod']);
+        expect(canCreateEvents(cals)).toBe(true);
+        expect(canCreateEvents([hol, cal('x', { editable: false })])).toBe(false);
+        expect(canCreateEvents([shifts])).toBe(false);   // writable but not in this view
+        expect(canCreateEvents([])).toBe(true);
+    });
+
+    it('a new event goes to the first writable calendar the user has not hidden', () => {
+        const two = [hol, cal('a'), cal('b')];
+        expect(defaultCalendarId(two, [])).toBe('a');
+        expect(defaultCalendarId(two, ['a'])).toBe('b');
+        expect(defaultCalendarId(two, ['a', 'b'])).toBe('a');   // all hidden: still a writable one
+        expect(defaultCalendarId([hol], [])).toBe('');
+        expect(defaultCalendarId([], [])).toBe('');
+    });
+
+    it('the legend lists every calendar except visible: false', () => {
+        expect(listedCalendars(cals).map((c) => c.id)).toEqual(['prod', 'hol']);
+    });
+
+    it('hides the events of toggled-off and visible: false calendars, never those on no or an unlisted calendar', () => {
+        const evs = [ev('1', 'prod'), ev('2', 'hol'), ev('3', 'shifts'), ev('4', 'ghost'), ev('5')];
+        expect(filterHiddenCalendars(evs, cals, []).map((e) => e.id)).toEqual(['1', '2', '4', '5']);
+        expect(filterHiddenCalendars(evs, cals, ['hol']).map((e) => e.id)).toEqual(['1', '4', '5']);
+        expect(filterHiddenCalendars(evs, [], [])).toBe(evs);   // nothing hidden -> untouched
+        // Only listed calendars can be toggled: an unlisted id in hidden hides nothing.
+        expect(filterHiddenCalendars(evs, cals, ['ghost']).map((e) => e.id)).toEqual(['1', '2', '4', '5']);
+        expect(filterHiddenCalendars(evs, [], ['ghost'])).toBe(evs);
+        // A recurring series hides with its calendar, so none of its occurrences is drawn.
+        const series = ev('s', 'hol', { rrule: { freq: 'daily' } });
+        const shown = filterHiddenCalendars([series], cals, ['hol']);
+        expect(expandEvents(shown, new Date(2026, 5, 15), new Date(2026, 5, 22))).toEqual([]);
+    });
+
+    it('colour: the event\'s own colour, then its calendar\'s, then its category\'s', () => {
+        const categories = [{ id: 'maint', label: 'Maintenance', color: '#c0392b' }];
+        const drawn = (e: CalEvent) => resolveColor(categories, withCalendarColor(e, cals));
+        expect(drawn(ev('a', 'prod', { category: 'maint', color: '#000000' }))).toBe('#000000');
+        expect(drawn(ev('a', 'prod', { category: 'maint' }))).toBe('#2e86c1');
+        expect(drawn(ev('a', 'shifts', { category: 'maint' }))).toBe('#c0392b');   // calendar without a colour
+        expect(drawn(ev('a', 'ghost', { category: 'maint' }))).toBe('#c0392b');
+        expect(drawn(ev('a', 'prod'))).toBe('#2e86c1');
+    });
+
+    it('tags only the drawn copy, never the bound event', () => {
+        const bound = ev('a', 'prod');
+        const drawn = withCalendarColor(bound, cals);
+        expect(drawn.__calendarColor).toBe('#2e86c1');
+        expect(bound).not.toHaveProperty('__calendarColor');
+        expect(drawn.color).toBeUndefined();
+        const plain = ev('b', 'ghost');
+        expect(withCalendarColor(plain, cals)).toBe(plain);
     });
 });

@@ -20,6 +20,10 @@
         "allDay": {
             "type": "boolean",
             "description": "Whether the event is all-day."
+        },
+        "calendarId": {
+            "type": "string",
+            "description": "The event's calendar (data.calendars), when it has one. A read-only calendar's event fires this even with the built-in editor on."
         }
     }
 }

@@ -18,12 +18,50 @@ deliberate decision, never an accident.
   viewport flies to fit it; Escape or a tiny rectangle cancels, and a
   shift-click still reaches the embedded view. `config.zoom.box` (default on)
   and `config.locked` turn it off (#318).
+- Calendar: events take `location`, `url` and `busy`. The hover popover and the
+  built-in editor show the location and a Join action that opens the link in a
+  new tab; only `http` and `https` links are rendered. `busy: false` draws the
+  event faded. The `.ics` export writes `LOCATION`, `URL` and, for free events,
+  `TRANSP:TRANSPARENT`. New labels `location`, `link`, `join` and `free` (#270).
+- Calendar: `onChange` carries `previous`, the event before the change (absent
+  on create), so a write-back script can keep an audit trail or check its stored
+  row before writing. For a recurring series it is the series ("All events") or
+  the occurrence as shown ("This event") (#270).
 - Pan & Zoom View: back/forward viewport history. Two buttons in the controls
   step through the views visited by discrete moves (a POI, `state.target`,
   home, fit, a minimap jump, double-click, box zoom), like a browser; plain
   pans and zooms and `state.zoom` / `state.center` writes are not recorded.
   Keeps the last 50 views. When locked, the buttons are hidden with the
   other controls and nothing is recorded (#317).
+- Calendar: `config.showWeekNumbers` shows ISO 8601 week numbers after the week
+  and day view title and down the left of the month view. A week that starts on
+  another day than Monday shows the ISO week holding most of its days. New label
+  `weekNumber` (#271).
+- Calendar: a two-way `state.filter` shows only the events whose title,
+  description or location contains the text, and `config.showSearch` adds a
+  toolbar search box that writes it. It combines with the legend filter, and the
+  month "+N more", the day popover and the list view count matches only. New
+  labels `search` and `noMatches` (#271).
+- Calendar: `config.workdayStart`, `workdayEnd` and `workDays` dim the time
+  outside working hours, and every day off, in week and day view. The shading is
+  a hatched tint under background bands, shift lines and events, themable with
+  `--cal-offhours-bg` and `--cal-offhours-line` (#271).
+- Calendar: a work week view (`state.view = "workweek"`) shows only the days in
+  `config.workDays`, and `config.showWorkWeek` adds its button to the toolbar.
+  Unlike `showWeekends` it leaves the other views alone and follows any work
+  week. New label `workWeek` (#271).
+- Calendar: multiple calendars. `data.calendars` (`{id, name, color, visible,
+  editable}`) and `event.calendarId` give each event a calendar; the legend lists
+  them and writes a two-way `state.hiddenCalendars`. An event without its own
+  colour draws in its calendar's colour, which is never written back through
+  `onChange`. A read-only calendar's events can't be dragged, resized, edited or
+  deleted, and the editor's new Calendar field offers only writable calendars.
+  With calendars configured, an event on no calendar or an unlisted one is
+  view-only. `editable` is a UI hint, not access control: the docs and the
+  `calendarAuth` reference library show how the `onChange` script authorizes
+  each write. `onChange` and `onEventClick` carry `calendarId` when the event has
+  one. New labels `calendar`, `calendars`, `readOnly` and `calendarReadOnly`
+  (#272).
 - Pan & Zoom View docs: two recipes, both with a reference route in the verify
   project. **Sync groups**: bind `state.zoom` and `state.center` of several
   views bidirectionally to one session property, and they show the same

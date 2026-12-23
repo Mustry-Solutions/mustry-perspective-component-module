@@ -12,6 +12,8 @@
     --cal-weekend-bg: var(--neutral-20, #f6f7f9);
     --cal-today: color-mix(in srgb, var(--cal-accent) 7%, var(--cal-bg)); // subtle today tint
     --cal-shift-line: color-mix(in srgb, var(--cal-accent) 40%, var(--cal-bg)); // shift boundary lines
+    --cal-offhours-bg: color-mix(in srgb, var(--cal-text) 5%, transparent); // time outside working hours
+    --cal-offhours-line: color-mix(in srgb, var(--cal-text) 9%, transparent);
 }
 
 .mustry-calendar {
@@ -45,6 +47,25 @@
     .mustry-cal-title {
         font-size: 15px;
         font-weight: 600;
+    }
+
+    // Read by screen readers, not shown (e.g. the separator before the week label).
+    .mustry-cal-visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    // ISO week number after the title (config.showWeekNumbers, week/day views).
+    .mustry-cal-weeknum {
+        margin-left: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--cal-muted);
+        white-space: nowrap;
     }
 
     // Subtle "nothing configured" badge next to the title (no events in the dataset).
@@ -166,6 +187,56 @@
         line-height: 1;
     }
 
+    // A toolbar with any of the #271 additions (search box, Work week button,
+    // week numbers) has more to fit, so it gets its own layout; a toolbar without
+    // them keeps the original. The nav group (search + buttons) wraps onto a
+    // second row when the row is too narrow, rather than pushing its buttons off
+    // the edge, and on its row the search box takes the room the buttons leave.
+    // The view buttons never wrap their labels (Work week).
+    .mustry-cal-toolbar--wrap {
+        flex-wrap: wrap;
+        row-gap: 6px;
+
+        .mustry-cal-nav {
+            flex: 1 1 auto;
+            justify-content: flex-end;
+            min-width: 0;
+
+            > button {
+                flex-shrink: 0;
+            }
+        }
+
+        .mustry-cal-view-btn {
+            white-space: nowrap;
+        }
+    }
+
+    // Toolbar search box (config.showSearch, writes state.filter).
+    .mustry-cal-search {
+        flex: 1 1 70px;
+        min-width: 70px;
+        max-width: 180px;
+        height: 28px;
+        padding: 0 8px;
+        font: inherit;
+        font-size: 12px;
+        color: var(--cal-text);
+        background: var(--cal-bg);
+        border: 1px solid var(--cal-border);
+        border-radius: 6px;
+
+        &:focus {
+            outline: none;
+            border-color: var(--cal-accent);
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--cal-accent) 25%, transparent);
+        }
+
+        &::placeholder {
+            color: var(--cal-muted);
+        }
+    }
+
     .mustry-cal-today {
         height: 28px;
         padding: 0 10px;
@@ -243,6 +314,38 @@
         display: grid;
         grid-template-columns: repeat(var(--cal-cols, 7), 1fr);
         min-height: 0;
+    }
+
+    // Week-number gutter down the left of the month view (config.showWeekNumbers).
+    // Padding, not an extra grid column: the day cells and the bar overlay keep
+    // their own column numbering.
+    .mustry-cal-body--weeknums {
+        --cal-weeknum-w: 26px;
+
+        .mustry-cal-weekdays,
+        .mustry-cal-week {
+            padding-left: var(--cal-weeknum-w);
+        }
+
+        .mustry-cal-week-bars {
+            left: var(--cal-weeknum-w);
+        }
+    }
+
+    .mustry-cal-weeknum-cell {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 0;
+        width: var(--cal-weeknum-w);
+        padding-top: 5px;
+        font-size: 10px;
+        font-weight: 600;
+        text-align: center;
+        color: var(--cal-muted);
+        border-right: 1px solid var(--cal-line);
+        border-bottom: 1px solid var(--cal-line);
+        cursor: default;
     }
 
     // Event bars overlay the day cells, below the date-number row, aligned to the
@@ -800,6 +903,24 @@
         white-space: nowrap;
     }
 
+    // Off-hours shading (config.workdayStart / workdayEnd / workDays): a light
+    // tint with thin diagonal hatching, so it reads apart from the flat background
+    // bands and the dashed shift lines drawn over it. The bottom layer: it comes
+    // first in the column, at the bands' z-index.
+    .mustry-cal-tg-off {
+        position: absolute;
+        left: 0;
+        right: 0;
+        background-color: var(--cal-offhours-bg);
+        background-image: repeating-linear-gradient(
+            -45deg,
+            var(--cal-offhours-line) 0 1px,
+            transparent 1px 7px
+        );
+        pointer-events: none;
+        z-index: 0;
+    }
+
     // Background (downtime / availability) bands behind the events.
     .mustry-cal-tg-bg {
         position: absolute;
@@ -918,6 +1039,28 @@
         border-radius: 3px;
         transition: background 0.15s ease;
     }
+
+    // Calendar list (data.calendars): its own group before the categories.
+    .mustry-cal-legend-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+    }
+
+    .mustry-cal-legend-group--cats {
+        padding-left: 12px;
+        border-left: 1px solid var(--cal-border);
+    }
+
+    .mustry-cal-legend-caldot { border-radius: 50%; }   // round: a calendar, not a category
+
+    .mustry-cal-legend-lock {
+        flex: 0 0 auto;
+        width: 11px;
+        height: 11px;
+        color: var(--cal-muted);
+    }
 }
 
 // Hover detail popover — portaled to document.body, so it lives at the top level and
@@ -967,6 +1110,56 @@
         font-size: 12px;
         line-height: 1.4;
         white-space: pre-wrap;
+    }
+
+    .mustry-cal-popover-location {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .mustry-cal-popover-calendar {
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 1.4;
+        overflow-wrap: anywhere;
+    }
+
+    .mustry-cal-popover-key {
+        color: var(--cal-muted);
+    }
+
+    // The Join row alone takes the pointer, so the link can be clicked while the
+    // rest of the popover never blocks the grid under it.
+    .mustry-cal-popover-link {
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+        margin-top: 6px;
+        font-size: 12px;
+        pointer-events: auto;
+
+        // Sitting on its own event (no free spot): see-through, so the event keeps its clicks.
+        &.mustry-cal-popover-link--inert { pointer-events: none; }
+
+        a {
+            flex: 0 0 auto;
+            font-weight: 600;
+            color: var(--cal-accent);
+            text-decoration: none;
+
+            &:hover { text-decoration: underline; }
+        }
+    }
+
+    // The host says where Join goes before anyone clicks it.
+    .mustry-cal-popover-host {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--cal-muted);
     }
 }
 
@@ -1166,6 +1359,8 @@
     box-sizing: border-box;
     width: 340px;
     max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 24px);   // a repeating event with a location and link outgrows a short screen
+    overflow-y: auto;
     padding: 20px;
     font-family: inherit;
     color: var(--cal-text);
@@ -1216,6 +1411,29 @@
                 box-shadow: 0 0 0 2px var(--cal-today);
             }
         }
+    }
+
+    // Link field with its Join action beside it.
+    .mustry-cal-editor-linkrow {
+        display: flex;
+        align-items: flex-end;
+        gap: 8px;
+
+        .mustry-cal-editor-field { flex: 1 1 auto; min-width: 0; }
+    }
+
+    .mustry-cal-editor-join {
+        flex: 0 0 auto;
+        margin-bottom: 14px;   // line up with the input above the field's bottom margin
+        padding: 5px 10px;
+        font-size: 13px;
+        font-weight: 600;
+        border: 1px solid var(--cal-accent);
+        border-radius: 6px;
+        color: var(--cal-accent);
+        text-decoration: none;
+
+        &:hover { background: color-mix(in srgb, var(--cal-accent) 10%, var(--cal-bg)); }
     }
 
     .mustry-cal-editor-check {
@@ -1482,6 +1700,9 @@
     opacity: 0.9;
     font-style: italic;
 }
+
+// Free time (busy: false): faded, without the strike-through of done/cancelled.
+.mustry-cal-ev--free { opacity: 0.5; }
 
 // Striped fill for tentative chips/bars (not list/popover rows).
 .mustry-calendar .mustry-cal-mbar.mustry-cal-ev--tentative,

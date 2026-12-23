@@ -1,7 +1,7 @@
 // One event bar — a column-span segment on a lane row. Shared by the month week-rows
 // and the week/day all-day strip. `colOffset` shifts for a leading gutter column.
 import * as React from 'react';
-import { CalEvent, WeekSeg, hhmm, isOccurrence, timeMinutes } from './calendarLogic';
+import { CalEvent, WeekSeg, busyClass, hhmm, isOccurrence, timeMinutes } from './calendarLogic';
 import { Category } from './calendarTypes';
 import { EventIcon, resolveColor, statusClass } from '../../shared/eventStyle';
 
@@ -30,7 +30,7 @@ export function EventBar({ seg, colOffset, categories, draggingId, enterClass, h
     return (
         <button
             type="button"
-            className={cls.join(' ') + statusClass(ev) + enterClass(ev)}
+            className={cls.join(' ') + statusClass(ev) + busyClass(ev) + enterClass(ev)}
             style={{
                 gridColumn: `${seg.startCol + colOffset} / ${seg.endCol + colOffset + 1}`,
                 gridRow: seg.lane + 1,
