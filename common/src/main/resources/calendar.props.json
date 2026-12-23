@@ -12,16 +12,22 @@
         "showMiniNav": true,
         "showExport": false,
         "showExportIcs": false,
+        "showSearch": false,
+        "showWorkWeek": false,
         "editable": false,
         "selectable": false,
         "weekStart": "monday",
         "locale": "",
         "timezone": "",
         "showWeekends": true,
+        "showWeekNumbers": false,
         "dayStartHour": 0,
         "dayEndHour": 24,
         "slotMinutes": 60,
         "shifts": [],
+        "workdayStart": "",
+        "workdayEnd": "",
+        "workDays": [],
         "scrollToHour": 7,
         "scrollToNow": false,
         "refreshSeconds": 0,
@@ -67,6 +73,16 @@
           "default": false,
           "description": "Show a toolbar button that downloads the loaded events as an iCalendar file (calendar-events.ics) for Outlook, Google Calendar and similar apps. Recurring series stay series."
         },
+        "showSearch": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show a search box in the toolbar. Typing writes state.filter (after a short pause), which hides the events that do not match."
+        },
+        "showWorkWeek": {
+          "type": "boolean",
+          "default": false,
+          "description": "Add a Work week button to the toolbar view switcher: the week view showing only config.workDays (state.view = workweek)."
+        },
         "weekStart": {
           "enum": [
             "monday",
@@ -94,6 +110,11 @@
           "type": "boolean",
           "default": true,
           "description": "When false, Saturday and Sunday columns are hidden."
+        },
+        "showWeekNumbers": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show ISO 8601 week numbers: in the toolbar title of the week and day views and down the left of the month view. Always ISO numbering (weeks start on Monday, week 1 holds the first Thursday), whatever weekStart is. A week that starts on another day spans two ISO weeks and shows the one holding most of its days (for a Sunday start, the week of its Monday)."
         },
         "dayStartHour": {
           "type": "number",
@@ -126,6 +147,34 @@
                 "description": "Start of the shift as a zone-local wall time 'HH:mm' (e.g. '06:00')."
               }
             }
+          }
+        },
+        "workdayStart": {
+          "type": "string",
+          "default": "",
+          "pattern": "^\\s*(([01]?[0-9]|2[0-3]):[0-5][0-9])?\\s*$",
+          "description": "Week/Day views: start of the working day as a zone-local wall time HH:mm (e.g. 07:30). With workdayEnd set too, the time outside working hours, and the whole of every day not in workDays, is dimmed. Empty = no shading."
+        },
+        "workdayEnd": {
+          "type": "string",
+          "default": "",
+          "pattern": "^\\s*(([01]?[0-9]|2[0-3]):[0-5][0-9]|24:00)?\\s*$",
+          "description": "Week/Day views: end of the working day as a zone-local wall time HH:mm (24:00 allowed), after workdayStart. Empty = no shading."
+        },
+        "workDays": {
+          "type": "array",
+          "default": [],
+          "description": "The working days, spelled like weekStart, e.g. [\"monday\", \"tuesday\", \"wednesday\", \"thursday\"]. Empty (the default) means Monday to Friday, and so does a list with no valid day; unknown names are ignored. The work week view shows these days and the working-hours shading dims all of every other day. (Empty by default on purpose: Perspective merges an array default into an authored array per index, so a five-day default would add days to a shorter list.)",
+          "items": {
+            "enum": [
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+              "sunday"
+            ]
           }
         },
         "scrollToHour": {
@@ -201,6 +250,10 @@
             "week": {
               "type": "string",
               "description": "View-switcher button: week view."
+            },
+            "workWeek": {
+              "type": "string",
+              "description": "View-switcher button: work week view (config.showWorkWeek)."
             },
             "day": {
               "type": "string",
@@ -426,6 +479,18 @@
               "type": "string",
               "description": "Hover popover: note shown on an event with busy = false."
             },
+            "weekNumber": {
+              "type": "string",
+              "description": "ISO week number in the week/day toolbar title and the tooltip of the month view week numbers; {n} = the number."
+            },
+            "search": {
+              "type": "string",
+              "description": "Placeholder and accessible label of the toolbar search box (config.showSearch)."
+            },
+            "noMatches": {
+              "type": "string",
+              "description": "Text of the list view and the month day popover when the search (state.filter) hid every event on their days. Days with no events to hide keep emptyMessage (list) or noEvents (popover)."
+            },
             "save": {
               "type": "string",
               "description": "Editor: save button (editing)."
@@ -441,6 +506,22 @@
             "delete": {
               "type": "string",
               "description": "Editor: delete button."
+            },
+            "calendar": {
+              "type": "string",
+              "description": "Editor: calendar field label; hover popover: the key before the event's calendar name (data.calendars)."
+            },
+            "calendars": {
+              "type": "string",
+              "description": "Accessible name of the calendar list in the legend (data.calendars)."
+            },
+            "readOnly": {
+              "type": "string",
+              "description": "Marks a read-only calendar (editable: false) in the legend and the hover popover."
+            },
+            "calendarReadOnly": {
+              "type": "string",
+              "description": "Editor: shown while Save is off because the event's calendar, or the one chosen, turned read-only while the editor was open."
             }
           }
         }
@@ -452,9 +533,40 @@
       "description": "The events to display. Bind 'events' to a query/dataset returning the events for the visible window (see output.visibleStart/visibleEnd).",
       "default": {
         "events": [],
-        "recurringEvents": []
+        "recurringEvents": [],
+        "calendars": []
       },
       "properties": {
+        "calendars": {
+          "type": "array",
+          "default": [],
+          "description": "Calendars the events belong to (event.calendarId). Each has a name and colour, appears in the legend as a show/hide toggle (state.hiddenCalendars) and can be read-only. An event with no colour of its own draws in its calendar's colour. Once this list is non-empty, only an event on a listed calendar with editable not false can be dragged, resized, edited or deleted: an event with no calendarId or an unlisted one is view-only. 'editable' is a UI hint, not access control: props reach the browser, so the onChange script must authorize every change against your own data (see the docs). Empty = no calendars: every event behaves as before.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Calendar id: set an event's 'calendarId' to this. Entries without an id are ignored; a repeated id keeps its first entry."
+              },
+              "name": {
+                "type": "string",
+                "description": "Name shown in the legend, the editor and the hover popover (defaults to the id)."
+              },
+              "color": {
+                "type": "string",
+                "description": "Colour (any CSS colour) for this calendar's events that set no 'color' of their own. It beats the category colour. It is never written back through onChange."
+              },
+              "visible": {
+                "type": "boolean",
+                "description": "false = left out of this view: no legend item, its events are not drawn and it is not offered in the editor. Unset = true. A database 0 or 'false' also means false. Not access control: the events still reach the browser."
+              },
+              "editable": {
+                "type": "boolean",
+                "description": "false = read-only: its events can't be dragged, resized, edited or deleted, and it isn't offered when creating. Unset = true. A database 0 or 'false' also means false. A UI hint only: authorize every write in the onChange script."
+              }
+            }
+          }
+        },
         "events": {
           "type": "array",
           "default": [],
@@ -489,6 +601,10 @@
               "category": {
                 "type": "string",
                 "description": "Category id (see config.categories) — supplies the chip colour and the legend grouping unless 'color' is set."
+              },
+              "calendarId": {
+                "type": "string",
+                "description": "Calendar id (see data.calendars): supplies the colour when 'color' is unset, the show/hide toggle and whether the event can be changed. With calendars configured, an event without one or naming an unlisted calendar is view-only."
               },
               "status": {
                 "enum": [
@@ -586,18 +702,21 @@
       "default": {
         "view": "month",
         "followNow": false,
-        "hiddenCategories": []
+        "hiddenCategories": [],
+        "hiddenCalendars": [],
+        "filter": ""
       },
       "properties": {
         "view": {
           "enum": [
             "month",
             "week",
+            "workweek",
             "day",
             "list"
           ],
           "default": "month",
-          "description": "The active view (two-way): the toolbar writes the user's choice back here, and setting it switches the view."
+          "description": "The active view (two-way): the toolbar writes the user's choice back here, and setting it switches the view. 'workweek' is the week view showing only config.workDays; it works whether or not config.showWorkWeek puts its button in the toolbar."
         },
         "followNow": {
           "type": "boolean",
@@ -611,6 +730,19 @@
           "items": {
             "type": "string"
           }
+        },
+        "hiddenCalendars": {
+          "type": "array",
+          "default": [],
+          "description": "Calendar ids hidden by the calendar list in the legend (two-way): clicking a calendar writes the hidden set back, and pre-setting (or binding) ids here hides those calendars' events from first render. A hidden calendar's events are not drawn, so they can't be dragged or clicked.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "filter": {
+          "type": "string",
+          "default": "",
+          "description": "Search filter (two-way): only events whose title, description or location contain this text (ignoring case) are shown, in every view. The toolbar search box (config.showSearch) writes it back; pre-set or bind it to open filtered. It combines with hiddenCategories: an event must pass both. Background bands stay in week and day view, where they show no text; in the list and the day popover they are matched like any event. The exports ignore it."
         }
       }
     },

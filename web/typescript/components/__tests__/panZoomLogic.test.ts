@@ -1,10 +1,11 @@
 import {
-    PZ_BOX_MIN_PX, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
-    edgeIndicator, fitZoom, flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor,
+    PZ_BOX_MIN_PX, PZ_HISTORY_MAX, PzHistory, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
+    canStep, edgeIndicator, emptyHistory, fitZoom, flyStep, gestureAllowed, glideFrame, historyFor, historyPush, historyRecord, historyStep, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
-    rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
+    PzStateWriter, rubberBandCenter, viewTransform, wheelZoomFactor, writePzState, zoomAt
 } from '../panzoom/panZoomLogic';
+import { propertyTreeStore } from './_stubReader';
 
 // content 2000x1200, viewport 800x600 throughout
 const CW = 2000, CH = 1200, VW = 800, VH = 600;
@@ -347,10 +348,119 @@ describe('panRelease (drag release decision)', () => {
     });
 });
 
+describe('PzStateWriter', () => {
+    const at = (zoom: number, x: number, y: number) => ({ zoom, center: { x, y } });
+    let sent: { zoom: number; x: number; y: number }[];
+    const writer = (): PzStateWriter => new PzStateWriter((vp) => sent.push({ zoom: vp.zoom, ...vp.center }));
+
+    beforeEach(() => {
+        sent = [];
+        jest.useFakeTimers();
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('recognises the echo of its own write, so it does not re-animate', () => {
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(1);
+        expect(w.received(at(1.25, 1200, 750))).toBe(true);
+    });
+
+    it('skips a repeat of its own last write', () => {
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(1);
+    });
+
+    it('treats a change from elsewhere as external', () => {
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        expect(w.received(at(1.5625, 1200, 750))).toBe(false);
+    });
+
+    it('writes its previous position again after someone else moved the state', () => {
+        // Two views in a sync group: A zooms in, B zooms in further, A zooms
+        // back out to the zoom it wrote first. That write must go out, or A
+        // shows one zoom while the shared state and B hold another.
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        w.received(at(1.5625, 1200, 750));
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(2);
+    });
+
+    it('writes after an external change even when it rounds to the same value', () => {
+        // The signature rounds, so a write a hair away from the external value
+        // looks the same as it. Remembering the external value as "already
+        // held" would skip that write and leave this view on its own draft.
+        const w = writer();
+        w.write(at(0.32409, 1200, 750));
+        w.received(at(0.259271, 1200, 750));
+        w.write(at(0.259284, 1200, 750));
+        expect(sent).toEqual([{ zoom: 0.32409, x: 1200, y: 750 }, { zoom: 0.259284, x: 1200, y: 750 }]);
+    });
+
+    it('debounces: only the newest pending write goes out, after the delay', () => {
+        const w = writer();
+        w.write(at(1, 100, 100), 200);
+        w.write(at(1, 150, 100), 200);
+        expect(sent).toHaveLength(0);
+        jest.advanceTimersByTime(200);
+        expect(sent).toEqual([{ zoom: 1, x: 150, y: 100 }]);
+    });
+
+    it('drops a pending write when another view or a script moves the state', () => {
+        // A wheel on A is still debouncing when B's write arrives. A's stale
+        // write must not land afterwards and override B.
+        const w = writer();
+        w.write(at(1.25, 1200, 750), 200);
+        expect(w.received(at(2, 300, 300))).toBe(false);
+        jest.advanceTimersByTime(500);
+        expect(sent).toHaveLength(0);
+    });
+
+    it('forget() forces the next write', () => {
+        const w = writer();
+        w.write(at(1, 10, 10));
+        w.forget();
+        w.write(at(1, 10, 10));
+        expect(sent).toHaveLength(2);
+    });
+});
+
+describe('writePzState', () => {
+    const vp = { zoom: 1.5, center: { x: 2030.4, y: 989.6 } };
+
+    test('writes zoom and center as their own keys and leaves the rest of state alone', () => {
+        const store = propertyTreeStore({ state: { zoom: 0.5, center: { x: 1, y: 2 }, target: 'Pump 3' } });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: 'Pump 3' });
+    });
+
+    test('writes the whole state when a binding left state null', () => {
+        const store = propertyTreeStore({ state: null });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+
+    test('writes the whole state when there is none', () => {
+        const store = propertyTreeStore({ config: {} });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+
+    test('replaces a null center', () => {
+        const store = propertyTreeStore({ state: { zoom: 0, center: null, target: '' } });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+});
+
 describe('gestureAllowed', () => {
     const open = { locked: false, wheelZoom: true, doubleClickZoom: true, boxZoom: true };
     const locked = { ...open, locked: true };
-    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'boxZoom', 'controls', 'minimap'] as const;
+    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'boxZoom', 'controls', 'minimap', 'history'] as const;
 
     it('allows every gesture by default', () => {
         moving.forEach((g) => expect(gestureAllowed(g, open)).toBe(true));
@@ -444,5 +554,141 @@ describe('boxZoomViewport', () => {
         expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX - 1, h: PZ_BOX_MIN_PX - 1 }, VW, VH, 0.1, 8)).toBeNull();
         expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX, h: 0 }, VW, VH, 0.1, 8)).not.toBeNull();
         expect(boxZoomViewport(vp, { x: 10, y: 10, w: 200, h: 100 }, 0, 0, 0.1, 8)).toBeNull();
+    });
+});
+
+describe('viewport history', () => {
+    const EMPTY = emptyHistory('Plant');
+    const at = (x: number, zoom = 1): PzViewport => ({ zoom, center: { x, y: 600 } });
+    const xs = (list: PzViewport[]): number[] => list.map((v) => v.center.x);
+    /** Jump through `stops` starting at the first one; returns the history. */
+    const visit = (...stops: number[]): PzHistory => stops.slice(1).reduce(
+        (h, x, i) => historyPush(h, at(stops[i]), at(x)), EMPTY);
+
+    it('a jump records the position it leaves', () => {
+        const h = visit(100, 500, 900);
+        expect(xs(h.back)).toEqual([100, 500]);
+        expect(h.forward).toEqual([]);
+    });
+
+    it('back returns to the position left, forward returns to the one gone back from', () => {
+        const b = historyStep(visit(100, 500, 900), at(900), -1)!;
+        expect(b.dest.center.x).toBe(500);
+        expect(xs(b.history.back)).toEqual([100]);
+        expect(xs(b.history.forward)).toEqual([900]);
+        const f = historyStep(b.history, at(500), 1)!;
+        expect(f.dest.center.x).toBe(900);
+        expect(xs(f.history.back)).toEqual([100, 500]);
+        expect(f.history.forward).toEqual([]);
+    });
+
+    it('a new jump after going back drops the forward entries', () => {
+        const b = historyStep(visit(100, 500, 900), at(900), -1)!;   // at 500, forward [900]
+        const h = historyPush(b.history, at(500), at(1300));
+        expect(xs(h.back)).toEqual([100, 500]);
+        expect(h.forward).toEqual([]);
+    });
+
+    it('a jump that goes nowhere records nothing and keeps the forward entries', () => {
+        const b = historyStep(visit(100, 500), at(500), -1)!;          // at 100, forward [500]
+        const h = historyPush(b.history, at(100), { zoom: 1.00001, center: { x: 100.4, y: 600 } });
+        expect(h).toBe(b.history);
+    });
+
+    it('does not store the newest entry twice', () => {
+        // jumped 100 -> 500, panned back onto 100, then jumped to 900
+        const h = historyPush(visit(100, 500), at(100), at(900));
+        expect(xs(h.back)).toEqual([100]);
+    });
+
+    it('caps the length, dropping the oldest', () => {
+        const stops = Array.from({ length: PZ_HISTORY_MAX + 10 }, (_, i) => i * 10);
+        const h = visit(...stops);
+        expect(h.back).toHaveLength(PZ_HISTORY_MAX);
+        // 59 jumps leave 59 positions (0..580); the oldest nine go
+        expect(h.back[0].center.x).toBe(90);
+        expect(h.back[PZ_HISTORY_MAX - 1].center.x).toBe(580);
+        expect(xs(historyPush(visit(10, 20, 30, 40), at(40), at(50), 3).back)).toEqual([20, 30, 40]);
+    });
+
+    it('a step skips entries equal to where the user already is', () => {
+        // jumped 100 -> 500 -> 900, then panned by hand onto 500
+        const b = historyStep(visit(100, 500, 900), at(500), -1)!;
+        expect(b.dest.center.x).toBe(100);
+        expect(xs(b.history.forward)).toEqual([500]);
+    });
+
+    it('nothing to go to: null, and the buttons are disabled', () => {
+        expect(historyStep(EMPTY, at(0), -1)).toBeNull();
+        expect(historyStep(visit(100, 500), at(500), 1)).toBeNull();
+        expect(canStep(visit(100, 500), at(500), -1)).toBe(true);
+        expect(canStep(visit(100, 500), at(500), 1)).toBe(false);
+        expect(canStep(visit(100, 500), at(100), -1)).toBe(false);   // panned back onto the only entry
+    });
+
+    it('a stored entry that clamps onto where the user is (after a resize) is skipped', () => {
+        // the pan bounds now pull x 500 onto 600, where the user already is
+        const clamp = (v: PzViewport): PzViewport => (v.center.x === 500 ? { ...v, center: { ...v.center, x: 600 } } : v);
+        const h = visit(100, 500, 900);
+        expect(historyStep(h, at(600), -1, clamp)!.dest.center.x).toBe(100);
+        expect(canStep(visit(500, 900), at(600), -1, clamp)).toBe(false);
+        expect(canStep(visit(500, 900), at(600), -1)).toBe(true);   // without the clamp it would not move on screen
+    });
+
+    it('zoom counts: same center at another zoom is another position', () => {
+        const h = historyPush(EMPTY, at(100, 1), at(100, 2));
+        expect(h.back).toHaveLength(1);
+        expect(historyStep(h, at(100, 2), -1)!.dest.zoom).toBe(1);
+    });
+});
+
+describe('historyRecord / historyFor', () => {
+    const at = (x: number): PzViewport => ({ zoom: 1, center: { x, y: 600 } });
+    const open = { locked: false, wheelZoom: true, doubleClickZoom: true, boxZoom: true };
+    const one = historyPush(emptyHistory('Plant'), at(100), at(500));
+
+    it('records a jump in the view that is shown', () => {
+        expect(historyRecord(one, 'Plant', at(500), 'Plant', at(900), open).back.map((v) => v.center.x)).toEqual([100, 500]);
+    });
+
+    it('records nothing while locked: a script tour must not fill the operator history', () => {
+        const h = historyRecord(one, 'Plant', at(500), 'Plant', at(900), { ...open, locked: true });
+        expect(h.back.map((v) => v.center.x)).toEqual([100]);
+        expect(historyRecord(emptyHistory('Plant'), 'Plant', at(0), 'Plant', at(900), { ...open, locked: true }).back).toEqual([]);
+    });
+
+    it('another view\'s history reads as empty', () => {
+        expect(historyFor(one, 'Plant')).toBe(one);
+        expect(historyFor(one, 'Warehouse')).toEqual(emptyHistory('Warehouse'));
+    });
+
+    it('a jump in a new view starts its history afresh', () => {
+        const h = historyRecord(one, 'Warehouse', at(300), 'Warehouse', at(700), open);
+        expect(h.path).toBe('Warehouse');
+        expect(h.back.map((v) => v.center.x)).toEqual([300]);
+    });
+
+    it('viewPath and target in one write: the old view\'s position is not recorded in the new view', () => {
+        const h = historyRecord(one, 'Warehouse', at(500), 'Plant', at(700), open);
+        expect(h).toEqual(emptyHistory('Warehouse'));
+    });
+
+    it('steps keep the path', () => {
+        expect(historyStep(one, at(500), -1)!.history.path).toBe('Plant');
+    });
+});
+
+describe('PzStateWriter.matches', () => {
+    const at = (zoom: number, x: number, y: number) => ({ zoom, center: { x, y } });
+    it('a draft matches the state its write would give', () => {
+        // a pinch ending at 1.01004 after a write at 1.01002: the last write is
+        // skipped as a repeat, so the state stays 1.01002 and the draft must land
+        expect(PzStateWriter.matches(at(1.01004, 100, 200), at(1.01002, 100, 200))).toBe(true);
+        // centers are written rounded: 100.5 goes out as 101
+        expect(PzStateWriter.matches(at(1, 100.5, 199.6), at(1, 101, 200))).toBe(true);
+    });
+    it('a real difference does not match', () => {
+        expect(PzStateWriter.matches(at(1.0101, 100, 200), at(1.01, 100, 200))).toBe(false);
+        expect(PzStateWriter.matches(at(1, 100, 200), at(1, 102, 200))).toBe(false);
     });
 });

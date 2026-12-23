@@ -1,0 +1,12 @@
+{
+  "custom": {
+    "pzSync": {
+      "zoom": 0,
+      "center": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  },
+  "props": {}
+}

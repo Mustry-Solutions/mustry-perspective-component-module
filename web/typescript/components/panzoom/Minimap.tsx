@@ -3,6 +3,8 @@
 // PanZoomView and arrive as callbacks.
 import * as React from 'react';
 import { PzPoi } from './panZoomLogic';
+import { PzColorResolve, poiPaint } from './poiAlertLogic';
+import { paintStyle } from './PoiOverlays';
 
 interface MinimapProps {
     rootRef: React.RefObject<HTMLDivElement>;
@@ -16,6 +18,7 @@ interface MinimapProps {
     contentH: number;
     preview: boolean;
     pois: PzPoi[];
+    resolveColor: PzColorResolve;   // a POI's `color` as drawn, or null (poiColorProbe)
     onPointerDown: (e: React.PointerEvent, scale: number) => void;
     onPoiClick: (poi: PzPoi) => void;
 }
@@ -43,7 +46,11 @@ export function Minimap(p: MinimapProps): React.ReactElement {
                     key={`${poi.name}-${i}`}
                     type="button"
                     className={`mustry-pz-mini-poi${poi.flagged ? ' mustry-pz-mini-poi--flagged' : ''}`}
-                    style={{ left: poi.x * layout.scale, top: poi.y * layout.scale }}
+                    style={{
+                        left: poi.x * layout.scale,
+                        top: poi.y * layout.scale,
+                        ...(poi.flagged ? paintStyle(poiPaint(poi, p.resolveColor)) : {})
+                    }}
                     title={poi.name}
                     aria-label={poi.name}
                     onClick={() => p.onPoiClick(poi)}

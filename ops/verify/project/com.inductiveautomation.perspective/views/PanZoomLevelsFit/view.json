@@ -1,0 +1,184 @@
+{
+  "custom": {
+    "outLog": ""
+  },
+  "params": {},
+  "propConfig": {
+    "custom.outLog": {
+      "persistent": true
+    }
+  },
+  "props": {
+    "defaultSize": {
+      "width": 900,
+      "height": 540
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {},
+    "meta": {
+      "name": "root"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "Pan & Zoom zoom levels at startup: home.zoom 0 (fit), auto-sized content, zoomLevels [0.35, 1]. The fit is about 32%, so the embedded view must only ever get zoomLevel 0, and output.zoomLevel (default 0) is never written. The button swaps in a 960 x 360 view that fits at about 40%: it must start without a step and then get only 1.",
+          "style": {
+            "fontSize": "12px"
+          }
+        },
+        "meta": {
+          "name": "help"
+        },
+        "position": {
+          "x": 16,
+          "y": 4,
+          "width": 860,
+          "height": 48
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.display.panzoomview",
+        "version": 0,
+        "props": {
+          "config": {
+            "viewPath": "PanZoomLevelsContent",
+            "contentWidth": 0,
+            "contentHeight": 0,
+            "home": {
+              "x": -1,
+              "y": -1,
+              "zoom": 0
+            },
+            "zoomLevels": [
+              0.35,
+              1
+            ]
+          },
+          "data": {
+            "pois": []
+          },
+          "state": {
+            "zoom": 0,
+            "center": {
+              "x": 0,
+              "y": 0
+            },
+            "target": ""
+          },
+          "style": {
+            "classes": "pz-fit"
+          }
+        },
+        "meta": {
+          "name": "pz"
+        },
+        "position": {
+          "x": 16,
+          "y": 56,
+          "width": 400,
+          "height": 300
+        },
+        "propConfig": {
+          "props.output.zoomLevel": {
+            "onChange": {
+              "enabled": true,
+              "script": "\t# Logs every output.zoomLevel value the gateway receives.\n\tlog = self.view.custom.outLog\n\tself.view.custom.outLog = log + ('' if log == '' else ',') + str(currentValue.value)\n"
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "13px"
+          }
+        },
+        "meta": {
+          "name": "out"
+        },
+        "position": {
+          "x": 436,
+          "y": 56,
+          "width": 440,
+          "height": 24
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'output.zoomLevel = ' + {../pz.props.output.zoomLevel}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "13px"
+          }
+        },
+        "meta": {
+          "name": "outLog"
+        },
+        "position": {
+          "x": 436,
+          "y": 82,
+          "width": 440,
+          "height": 24
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'output log = ' + {view.custom.outLog}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Swap to the wide view"
+        },
+        "meta": {
+          "name": "swap"
+        },
+        "position": {
+          "x": 436,
+          "y": 116,
+          "width": 200,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.getSibling('pz').props.config.viewPath = 'PanZoomLevelsContentWide'\n"
+                }
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

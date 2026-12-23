@@ -32,6 +32,18 @@
    "viewPath": "CalendarEventLinks",
    "viewParams": {}
   },
+  "/calendar-week-tools": {
+   "viewPath": "CalendarWeekTools",
+   "viewParams": {}
+  },
+  "/calendar-short-week": {
+   "viewPath": "CalendarShortWeek",
+   "viewParams": {}
+  },
+  "/calendar-calendars": {
+   "viewPath": "CalendarCalendars",
+   "viewParams": {}
+  },
   "/grid": {
    "viewPath": "GridDemo",
    "viewParams": {}
@@ -50,6 +62,30 @@
   },
   "/panzoom-locked": {
    "viewPath": "PanZoomLocked",
+   "viewParams": {}
+  },
+  "/panzoom-sync": {
+   "viewPath": "PanZoomSync",
+   "viewParams": {}
+  },
+  "/panzoom-tag-sync": {
+   "viewPath": "PanZoomTagSync",
+   "viewParams": {}
+  },
+  "/panzoom-restore": {
+   "viewPath": "PanZoomRestore",
+   "viewParams": {}
+  },
+  "/panzoom-alarms": {
+   "viewPath": "PanZoomAlarms",
+   "viewParams": {}
+  },
+  "/panzoom-levels": {
+   "viewPath": "PanZoomLevels",
+   "viewParams": {}
+  },
+  "/panzoom-levels-fit": {
+   "viewPath": "PanZoomLevelsFit",
    "viewParams": {}
   },
   "/picker": {

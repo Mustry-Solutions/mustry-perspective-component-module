@@ -3,15 +3,23 @@ import * as React from 'react';
 import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { CalLabels, CalView } from './calendarTypes';
 
-const VIEWS: CalView[] = ['month', 'week', 'day', 'list'];
+const VIEWS: CalView[] = ['month', 'week', 'workweek', 'day', 'list'];
+const VIEW_LABEL: { [v in CalView]: keyof CalLabels } = {
+    month: 'month', week: 'week', workweek: 'workWeek', day: 'day', list: 'list'
+};
 
 interface ToolbarProps {
     title: string;
+    weekLabel: string;    // ISO week number shown after the title ('' = hidden)
+    showWeekNumbers: boolean;   // config.showWeekNumbers: picks the wrapping layout in every view, not only where weekLabel shows (whether it wraps depends on the width)
     view: CalView;
     showMiniNav: boolean;
     miniOpen: boolean;
     showExport: boolean;
     showExportIcs: boolean;
+    showSearch: boolean;
+    showWorkWeek: boolean;   // offer the work week view in the switcher
+    search: string;       // the search box text (the draft while typing, else state.filter)
     emptyLabel: string;   // shown as a muted badge by the title when no events are configured ('' = hidden)
     emptyHint: string;    // tooltip on that badge — a nutshell of how to use / add events
     followNow: boolean;   // live follow mode armed (state.followNow, two-way)
@@ -20,19 +28,33 @@ interface ToolbarProps {
     onSetView: (v: CalView) => void;
     onExport: () => void;
     onExportIcs: () => void;
+    onSearch: (text: string) => void;
     onToggleFollow: () => void;
     onPrev: () => void;
     onToday: () => void;
     onNext: () => void;
 }
 
+/** The ISO week after the title. In the plain title the hidden ", " keeps it a
+ *  separate phrase when read ("Jun 15 – Jun 21, 2026, Week 25"); on screen the
+ *  margin separates them. The title button names itself with an aria-label
+ *  instead: browsers put a space between its flex items, before the comma. */
+function WeekLabel({ text }: { text: string }): React.ReactElement {
+    return (
+        <>
+            <span className="mustry-cal-visually-hidden">, </span>
+            <span className="mustry-cal-weeknum">{text}</span>
+        </>
+    );
+}
+
 export function Toolbar(props: ToolbarProps): React.ReactElement {
     const {
-        title, view, showMiniNav, miniOpen, showExport, showExportIcs, emptyLabel, emptyHint, followNow, labels,
-        onToggleMini, onSetView, onExport, onExportIcs, onToggleFollow, onPrev, onToday, onNext
+        title, weekLabel, showWeekNumbers, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, showWorkWeek, search, emptyLabel, emptyHint, followNow, labels,
+        onToggleMini, onSetView, onExport, onExportIcs, onSearch, onToggleFollow, onPrev, onToday, onNext
     } = props;
     return (
-        <div className="mustry-cal-toolbar">
+        <div className={`mustry-cal-toolbar${showSearch || showWorkWeek || showWeekNumbers ? ' mustry-cal-toolbar--wrap' : ''}`}>
             {showMiniNav ? (
                 <button
                     type="button"
@@ -40,27 +62,40 @@ export function Toolbar(props: ToolbarProps): React.ReactElement {
                     onClick={onToggleMini}
                     aria-haspopup="true"
                     aria-expanded={miniOpen}
+                    // Starts with the visible text, so voice control still matches it.
+                    aria-label={weekLabel ? `${title}, ${weekLabel}` : undefined}
                 >
                     {title}
+                    {weekLabel && <WeekLabel text={weekLabel} />}
                     <span className="mustry-cal-title-caret" aria-hidden="true">▾</span>
                 </button>
             ) : (
-                <div className="mustry-cal-title">{title}</div>
+                <div className="mustry-cal-title">
+                    {title}
+                    {weekLabel && <WeekLabel text={weekLabel} />}
+                </div>
             )}
             {emptyLabel && <span className="mustry-cal-empty-badge" title={emptyHint || emptyLabel}>{emptyLabel}</span>}
             <div className="mustry-cal-views">
-                {VIEWS.map((v) => (
+                {VIEWS.filter((v) => v !== 'workweek' || showWorkWeek).map((v) => (
                     <button
                         type="button"
                         key={v}
                         className={`mustry-cal-view-btn${view === v ? ' mustry-cal-view-btn--active' : ''}`}
                         onClick={() => onSetView(v)}
                     >
-                        {labels[v]}
+                        {labels[VIEW_LABEL[v]]}
                     </button>
                 ))}
             </div>
             <div className="mustry-cal-nav">
+                {showSearch && (
+                    <input
+                        type="search" className="mustry-cal-search" value={search}
+                        placeholder={labels.search} aria-label={labels.search}
+                        onChange={(e) => onSearch(e.target.value)}
+                    />
+                )}
                 {showExport && (
                     <button type="button" className="mustry-cal-nav-btn mustry-cal-export-btn" onClick={onExport} title={labels.exportCsv} aria-label={labels.exportCsv}>
                         <IconRenderer path="material/get_app" color="var(--cal-accent)" />

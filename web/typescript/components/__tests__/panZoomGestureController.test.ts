@@ -3,7 +3,10 @@
 // tree for Element.closest(), and listener maps so a test can fire the native
 // events attach() subscribes to.
 import { PanZoomGestureController, PzGestureEnv } from '../panzoom/panZoomGestureController';
-import { PzRect, PzViewport } from '../panzoom/panZoomLogic';
+import { PzPoi, PzRect, PzViewport } from '../panzoom/panZoomLogic';
+import * as React from 'react';
+import { PoiOverlays } from '../panzoom/PoiOverlays';
+import { EN_PZ_LABELS } from '../../shared/labels/panzoom';
 
 class FakeEl {
     constructor(readonly className: string, readonly parentElement: FakeEl | null = null) {}
@@ -52,12 +55,14 @@ interface Setup {
     viewport: FakeEl;
     boxed: PzViewport[];               // box zooms handed to the host to fly to
     previews: Array<PzRect | null>;    // rectangles drawn, null = removed
+    jumped: PzViewport[];              // discrete moves (double-click), recorded in history by the host
 }
 
 function setup(over: Partial<PzGestureEnv> = {}, motion = false): Setup {
     const applied: PzViewport[] = [];
     const boxed: PzViewport[] = [];
     const previews: Array<PzRect | null> = [];
+    const jumped: PzViewport[] = [];
     windowListeners.clear();
     const vp: PzViewport = { zoom: 1, center: { x: 1000, y: 600 } };
     const gestures = new PanZoomGestureController({
@@ -68,11 +73,12 @@ function setup(over: Partial<PzGestureEnv> = {}, motion = false): Setup {
         springBack: () => {},
         glide: () => {},
         boxPreview: (rect) => { previews.push(rect); },
-        boxZoom: (target) => { boxed.push(target); }
+        boxZoom: (target) => { boxed.push(target); },
+        jump: (next) => { jumped.push(next); }
     });
     const viewport = new FakeEl('mustry-pz-viewport');
     gestures.attach(viewport as unknown as HTMLElement);
-    return { gestures, applied, viewport, boxed, previews };
+    return { gestures, applied, viewport, boxed, previews, jumped };
 }
 
 function dblclick(target: FakeEl): React.MouseEvent {
@@ -96,48 +102,49 @@ afterAll(() => {
 
 describe('PanZoomGestureController.doubleClick', () => {
     it('zooms in when the embedded content is double-clicked', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, applied, jumped, viewport } = setup();
         const content = new FakeEl('mustry-pz-content', viewport);
         gestures.doubleClick(dblclick(new FakeEl('some-view-child', content)));
-        expect(applied).toHaveLength(1);
-        expect(applied[0].zoom).toBeCloseTo(1.25 * 1.25, 5);
+        expect(jumped).toHaveLength(1);
+        expect(jumped[0].zoom).toBeCloseTo(1.25 * 1.25, 5);
+        expect(applied).toHaveLength(0);   // a jump, not a plain move: it lands in history
     });
 
     it('zooms in when the empty viewport around the content is double-clicked', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         gestures.doubleClick(dblclick(viewport));
-        expect(applied).toHaveLength(1);
+        expect(jumped).toHaveLength(1);
     });
 
     it('ignores a double-click on the zoom out button', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         const controls = new FakeEl('mustry-pz-controls', viewport);
         gestures.doubleClick(dblclick(new FakeEl('', controls)));
-        expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 
     it('leaves a double-click inside a nested Pan & Zoom to the inner one', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         const content = new FakeEl('mustry-pz-content', viewport);
         const inner = new FakeEl('mustry-pz-viewport', new FakeEl('mustry-panzoom', content));
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-controls', inner)));
         gestures.doubleClick(dblclick(new FakeEl('some-view-child', new FakeEl('mustry-pz-content', inner))));
-        expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 
     it('ignores a double-click on the minimap, the POI list and an edge indicator', () => {
-        const { gestures, applied, viewport } = setup();
+        const { gestures, jumped, viewport } = setup();
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-minimap', viewport)));
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-poi-select', viewport)));
         gestures.doubleClick(dblclick(new FakeEl('mustry-pz-indicator', viewport)));
-        expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 });
 
 /** A mouse drag of 80px to the right through the native listeners, then the
  *  click the browser sends on release. Returns whether that click was swallowed. */
 function dragThenClick(gestures: PanZoomGestureController, viewport: FakeEl): boolean {
-    const at = (x: number, t: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: 300, timeStamp: t, type: '' });
+    const at = (x: number, t: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, target: viewport, clientX: x, clientY: 300, timeStamp: t, type: '' });
     viewport.fire('pointerdown', {});
     gestures.pointerDown(at(400, 0) as unknown as React.PointerEvent);
     [420, 440, 460, 480].forEach((x, i) => viewport.fire('pointermove', at(x, 400 + i * 100)));
@@ -149,7 +156,7 @@ function dragThenClick(gestures: PanZoomGestureController, viewport: FakeEl): bo
 
 /** A press and release without moving: a click on the embedded view. */
 function clickInPlace(gestures: PanZoomGestureController, viewport: FakeEl): boolean {
-    const at = { pointerId: 1, pointerType: 'mouse', button: 0, clientX: 400, clientY: 300, timeStamp: 0, type: '' };
+    const at = { pointerId: 1, pointerType: 'mouse', button: 0, target: viewport, clientX: 400, clientY: 300, timeStamp: 0, type: '' };
     viewport.fire('pointerdown', {});
     gestures.pointerDown(at as unknown as React.PointerEvent);
     (windowListeners.get('pointerup') || []).forEach((fn) => fn({ ...at, type: 'pointerup' }));
@@ -157,6 +164,83 @@ function clickInPlace(gestures: PanZoomGestureController, viewport: FakeEl): boo
     viewport.fire('click', { stopPropagation() { swallowed = true; }, preventDefault() {} });
     return swallowed;
 }
+
+describe('PanZoomGestureController and viewport history', () => {
+    it('a drag pans through apply and never records a history entry', () => {
+        const { gestures, applied, jumped, viewport } = setup();
+        dragThenClick(gestures, viewport);
+        expect(applied.length).toBeGreaterThan(0);
+        expect(jumped).toHaveLength(0);
+    });
+
+    it('a wheel tick zooms through apply and never records a history entry', () => {
+        const { applied, jumped, viewport } = setup();
+        viewport.fire('wheel', { deltaY: -100, deltaMode: 0, clientX: 400, clientY: 300, preventDefault() {} });
+        expect(applied).toHaveLength(1);
+        expect(jumped).toHaveLength(0);
+    });
+});
+
+describe('PanZoomGestureController: a press during a flight', () => {
+    const press = (gestures: PanZoomGestureController, target: FakeEl): void => {
+        gestures.pointerDown({ pointerId: 1, pointerType: 'mouse', button: 0, target, clientX: 760, clientY: 40, timeStamp: 0, type: '' } as unknown as React.PointerEvent);
+    };
+
+    it('on the content freezes the view where it is', () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        press(gestures, new FakeEl('some-view-child', new FakeEl('mustry-pz-content', viewport)));
+        expect(applied).toHaveLength(1);
+    });
+
+    it('on a control button (Back during a Go-to flight) leaves the flight running', () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        press(gestures, new FakeEl('mustry-pz-back', new FakeEl('mustry-pz-controls', viewport)));
+        expect(applied).toHaveLength(0);
+    });
+
+    it('on an edge indicator leaves the flight running', () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        press(gestures, new FakeEl('', new FakeEl('mustry-pz-indicator', viewport)));
+        expect(applied).toHaveLength(0);
+    });
+
+    it('on any part of a grouped edge indicator (arrow, name, count) leaves the flight running', () => {
+        // the fake DOM comes from what PoiOverlays renders, so new chip markup is covered
+        const lead: PzPoi = { name: 'Pump 4', x: 0, y: 0, zoom: 0, flagged: true, priority: 4, color: '' };
+        const overlays = PoiOverlays({
+            pulses: [],
+            edges: [{ poi: lead, index: 0, x: 0, y: 0, angle: 0, count: 3, paint: { fill: 'red', ink: 'black' } }],
+            labels: EN_PZ_LABELS,
+            onFly: () => {}
+        });
+        // every element of the chip, as [tag, class names from the chip down to it]
+        const parts: Array<[string, string[]]> = [];
+        const visit = (node: React.ReactNode, chain: string[]): void => {
+            React.Children.forEach(node, (child) => {
+                if (React.isValidElement(child)) {
+                    const props = child.props as { className?: string; children?: React.ReactNode };
+                    const own = [...chain, props.className || ''];
+                    parts.push([String(child.type), own]);
+                    visit(props.children, own);
+                }
+            });
+        };
+        visit((overlays.props as { children: React.ReactNode }).children, []);   // inside the fragment
+        expect(parts.map(([tag]) => tag)).toEqual(['button', 'svg', 'path', 'span', 'b']);
+        for (const [tag, chain] of parts) {
+            const { gestures, applied, viewport } = setup({}, true);
+            press(gestures, chain.reduce((parent, c) => new FakeEl(c, parent), viewport));
+            expect([tag, applied]).toEqual([tag, []]);
+        }
+    });
+
+    it("on a nested Pan & Zoom's controls is a press on this one's content", () => {
+        const { gestures, applied, viewport } = setup({}, true);
+        const inner = new FakeEl('mustry-pz-viewport', new FakeEl('mustry-panzoom', new FakeEl('mustry-pz-content', viewport)));
+        press(gestures, new FakeEl('', new FakeEl('mustry-pz-controls', inner)));
+        expect(applied).toHaveLength(1);
+    });
+});
 
 describe('PanZoomGestureController with config.locked', () => {
     it('unlocked: a drag pans and swallows the release click', () => {
@@ -186,15 +270,16 @@ describe('PanZoomGestureController with config.locked', () => {
     });
 
     it('locked: double-click does not zoom', () => {
-        const { gestures, applied, viewport } = setup({ locked: true });
+        const { gestures, applied, jumped, viewport } = setup({ locked: true });
         gestures.doubleClick(dblclick(new FakeEl('some-view-child', new FakeEl('mustry-pz-content', viewport))));
         expect(applied).toHaveLength(0);
+        expect(jumped).toHaveLength(0);
     });
 
     it('a lock that arrives with one finger down stops the second finger from pinching', () => {
         const over: Partial<PzGestureEnv> = {};
         const { gestures, applied, viewport } = setup(over);
-        const touch = (id: number, x: number) => ({ pointerId: id, pointerType: 'touch', button: 0, clientX: x, clientY: 300, timeStamp: 0, type: '' });
+        const touch = (id: number, x: number) => ({ pointerId: id, pointerType: 'touch', button: 0, target: viewport, clientX: x, clientY: 300, timeStamp: 0, type: '' });
         gestures.pointerDown(touch(1, 300) as unknown as React.PointerEvent);   // unlocked: tracked
         over.locked = true;
         gestures.pointerDown(touch(2, 500) as unknown as React.PointerEvent);
