@@ -14,6 +14,7 @@ import { primaryLang } from './common';
 export interface CalLabels {
     // toolbar
     month: string; week: string; day: string; list: string;
+    workWeek: string;             // view-switcher button: the week view showing only config.workDays (config.showWorkWeek)
     today: string;
     followNow: string;            // toolbar live-follow toggle ('Live')
     exportCsv: string;            // export button tooltip / accessible label
@@ -49,6 +50,13 @@ export interface CalLabels {
     location: string; link: string;   // editor field labels (link = the event's url); location also in the hover popover
     join: string;                 // the action that opens an event's link (popover + editor)
     free: string;                 // hover-popover note on an event with busy: false
+    weekNumber: string;           // ISO week number in the week/day title and the month gutter tooltip, '{n}' = the number
+    search: string;               // toolbar search box placeholder / accessible label (config.showSearch)
+    noMatches: string;            // list / day-popover text when state.filter hid every event on their days
+    calendar: string;             // editor field label + hover-popover key for the event's calendar (data.calendars)
+    calendars: string;            // accessible name of the calendar list in the legend
+    readOnly: string;             // marks a read-only calendar (legend item name, hover popover)
+    calendarReadOnly: string;     // editor: Save is off because the event's or the chosen calendar turned read-only
     save: string; create: string; cancel: string; delete: string;
 }
 
@@ -84,6 +92,11 @@ export const EN_CALENDAR_LABELS: CalLabels = {
     ends: 'Ends', never: 'Never', on: 'On', after: 'After', times: 'times',
     category: 'Category', none: 'None', notes: 'Notes',
     location: 'Location', link: 'Link', join: 'Join', free: 'Free',
+    weekNumber: 'Week {n}',
+    search: 'Search',
+    noMatches: 'No events match the search',
+    calendar: 'Calendar', calendars: 'Calendars', readOnly: 'read-only', calendarReadOnly: 'This calendar is read-only',
+    workWeek: 'Work week',
     save: 'Save', create: 'Create', cancel: 'Cancel', delete: 'Delete'
 };
 
@@ -120,6 +133,11 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Se termine', never: 'Jamais', on: 'Le', after: 'Après', times: 'fois',
         category: 'Catégorie', none: 'Aucune', notes: 'Notes',
         location: 'Lieu', link: 'Lien', join: 'Rejoindre', free: 'Libre',
+        weekNumber: 'Semaine {n}',
+        search: 'Rechercher',
+        noMatches: 'Aucun événement ne correspond à la recherche',
+        calendar: 'Calendrier', calendars: 'Calendriers', readOnly: 'lecture seule', calendarReadOnly: 'Ce calendrier est en lecture seule',
+        workWeek: 'Semaine de travail',
         save: 'Enregistrer', create: 'Créer', cancel: 'Annuler', delete: 'Supprimer'
     },
     de: {
@@ -154,6 +172,11 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Endet', never: 'Nie', on: 'Am', after: 'Nach', times: 'Terminen',
         category: 'Kategorie', none: 'Keine', notes: 'Notizen',
         location: 'Ort', link: 'Link', join: 'Teilnehmen', free: 'Frei',
+        weekNumber: 'KW {n}',
+        search: 'Suchen',
+        noMatches: 'Keine Termine entsprechen der Suche',
+        calendar: 'Kalender', calendars: 'Kalender', readOnly: 'schreibgeschützt', calendarReadOnly: 'Dieser Kalender ist schreibgeschützt',
+        workWeek: 'Arbeitswoche',
         save: 'Speichern', create: 'Erstellen', cancel: 'Abbrechen', delete: 'Löschen'
     },
     es: {
@@ -188,6 +211,11 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Termina', never: 'Nunca', on: 'El', after: 'Después de', times: 'veces',
         category: 'Categoría', none: 'Ninguna', notes: 'Notas',
         location: 'Ubicación', link: 'Enlace', join: 'Unirse', free: 'Libre',
+        weekNumber: 'Semana {n}',
+        search: 'Buscar',
+        noMatches: 'Ningún evento coincide con la búsqueda',
+        calendar: 'Calendario', calendars: 'Calendarios', readOnly: 'solo lectura', calendarReadOnly: 'Este calendario es de solo lectura',
+        workWeek: 'Semana laboral',
         save: 'Guardar', create: 'Crear', cancel: 'Cancelar', delete: 'Eliminar'
     },
     nl: {
@@ -222,6 +250,11 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Eindigt', never: 'Nooit', on: 'Op', after: 'Na', times: 'keer',
         category: 'Categorie', none: 'Geen', notes: 'Notities',
         location: 'Locatie', link: 'Link', join: 'Deelnemen', free: 'Vrij',
+        weekNumber: 'Week {n}',
+        search: 'Zoeken',
+        noMatches: 'Geen afspraken gevonden voor deze zoekopdracht',
+        calendar: 'Agenda', calendars: "Agenda's", readOnly: 'alleen-lezen', calendarReadOnly: 'Deze agenda is alleen-lezen',
+        workWeek: 'Werkweek',
         save: 'Opslaan', create: 'Aanmaken', cancel: 'Annuleren', delete: 'Verwijderen'
     },
     it: {
@@ -256,6 +289,11 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Termina', never: 'Mai', on: 'Il', after: 'Dopo', times: 'volte',
         category: 'Categoria', none: 'Nessuna', notes: 'Note',
         location: 'Luogo', link: 'Link', join: 'Partecipa', free: 'Libero',
+        weekNumber: 'Settimana {n}',
+        search: 'Cerca',
+        noMatches: 'Nessun evento corrisponde alla ricerca',
+        calendar: 'Calendario', calendars: 'Calendari', readOnly: 'sola lettura', calendarReadOnly: 'Questo calendario è di sola lettura',
+        workWeek: 'Settimana lavorativa',
         save: 'Salva', create: 'Crea', cancel: 'Annulla', delete: 'Elimina'
     },
     pt: {
@@ -290,6 +328,11 @@ const CALENDAR_PACKS: { [lang: string]: CalLabels } = {
         ends: 'Termina', never: 'Nunca', on: 'Em', after: 'Após', times: 'vezes',
         category: 'Categoria', none: 'Nenhuma', notes: 'Notas',
         location: 'Local', link: 'Link', join: 'Participar', free: 'Livre',
+        weekNumber: 'Semana {n}',
+        search: 'Pesquisar',
+        noMatches: 'Nenhum evento corresponde à pesquisa',
+        calendar: 'Calendário', calendars: 'Calendários', readOnly: 'somente leitura', calendarReadOnly: 'Este calendário é somente leitura',
+        workWeek: 'Semana de trabalho',
         save: 'Salvar', create: 'Criar', cancel: 'Cancelar', delete: 'Excluir'
     }
 };

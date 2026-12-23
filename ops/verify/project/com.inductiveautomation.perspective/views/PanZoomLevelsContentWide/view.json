@@ -1,0 +1,167 @@
+{
+  "custom": {
+    "changes": 0,
+    "seen": "",
+    "started": ""
+  },
+  "params": {
+    "zoomLevel": -1
+  },
+  "propConfig": {
+    "custom.changes": {
+      "persistent": true
+    },
+    "custom.seen": {
+      "persistent": true
+    },
+    "custom.started": {
+      "persistent": true
+    },
+    "params.zoomLevel": {
+      "paramDirection": "input",
+      "persistent": true,
+      "onChange": {
+        "enabled": true,
+        "script": "\t# Counts and logs every value the embedded view receives, to show the\n\t# param changes once per threshold crossed and never takes a wrong value.\n\tself.custom.changes += 1\n\tseen = self.custom.seen\n\tself.custom.seen = seen + ('' if seen == '' else ',') + str(currentValue.value)\n"
+      }
+    }
+  },
+  "props": {
+    "defaultSize": {
+      "width": 960,
+      "height": 360
+    }
+  },
+  "root": {
+    "type": "ia.container.coord",
+    "version": 0,
+    "props": {
+      "style": {
+        "backgroundColor": "#f8fafc"
+      }
+    },
+    "meta": {
+      "name": "root"
+    },
+    "children": [
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "WIDE VIEW (960 x 360)",
+          "style": {
+            "fontSize": "48px",
+            "fontWeight": "bold"
+          }
+        },
+        "meta": {
+          "name": "title"
+        },
+        "position": {
+          "x": 30,
+          "y": 20,
+          "width": 900,
+          "height": 60
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "36px"
+          }
+        },
+        "meta": {
+          "name": "level"
+        },
+        "position": {
+          "x": 30,
+          "y": 100,
+          "width": 600,
+          "height": 46
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'zoomLevel = ' + {view.params.zoomLevel}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "36px"
+          }
+        },
+        "meta": {
+          "name": "seen"
+        },
+        "position": {
+          "x": 30,
+          "y": 170,
+          "width": 600,
+          "height": 46
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'seen = ' + {view.custom.seen}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "36px"
+          }
+        },
+        "meta": {
+          "name": "started"
+        },
+        "position": {
+          "x": 30,
+          "y": 240,
+          "width": 600,
+          "height": 46
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'started with = ' + {view.custom.started}"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "events": {
+      "system": {
+        "onStartup": {
+          "type": "script",
+          "scope": "G",
+          "config": {
+            "script": "\t# The zoomLevel this view was created with, before any change arrives.\n\tself.view.custom.started = str(self.view.params.zoomLevel)\n"
+          }
+        }
+      }
+    }
+  }
+}

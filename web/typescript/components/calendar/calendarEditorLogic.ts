@@ -3,7 +3,7 @@
 // move / resize decisions (what onChange should carry). Kept perspective-client-
 // and DOM-free so it can be unit-tested under node jest; the component fires the
 // returned ChangeSpec and closes the editor.
-import { CalEvent, RRule } from './calendarLogic';
+import { CalEvent, CalendarDef, RRule, calendarAllowsEdit, liveRowOf, writableCalendars } from './calendarLogic';
 import {
     emitWall, firstGapWall, instantToZonedIso, reanchorSeries, seriesShiftDays, SeriesWrite, seriesWrite, toEpochMs, wallInGap, writtenRangeProblem
 } from '../../shared/dateUtils';
@@ -34,11 +34,14 @@ export function editorDefaults(): Pick<Editor,
 }
 
 /** A fresh editor for a new event on the given range. */
-export function editorForCreate(startIso: string, endIso: string, allDay: boolean, defaultCategory: string): Editor {
+export function editorForCreate(
+    startIso: string, endIso: string, allDay: boolean, defaultCategory: string, defaultCalendar = ''
+): Editor {
     const start = allDay ? startIso.slice(0, 10) : startIso.slice(0, 16);
     const end = allDay ? (endIso || startIso).slice(0, 10) : endIso.slice(0, 16);
     return {
-        id: null, title: '', start, end, allDay, category: defaultCategory, description: '', location: '', url: '',
+        id: null, title: '', start, end, allDay, category: defaultCategory, calendarId: defaultCalendar,
+        description: '', location: '', url: '',
         ...editorDefaults()
     };
 }
@@ -62,6 +65,7 @@ export function editorForEvent(ev: CalEvent, baseEventById: BaseEventLookup): Ed
         end: cut(ev.end || ev.start),
         allDay,
         category: ev.category || '',
+        calendarId: ev.calendarId || '',
         description: ev.description || '',
         location: ev.location || '',
         url: ev.url || '',
@@ -106,6 +110,23 @@ function writtenWalls(ed: Editor, timezone: string, baseEventById: BaseEventLook
     return { start: ed.start, end: ed.end, unchanged: false };
 }
 
+/** Whether the calendars let the editor write what it holds (always, without
+ *  calendars): the event it was opened on must still be on an editable calendar,
+ *  read from its row as bound now (a binding can make the calendar read-only, or
+ *  move the row to another calendar, while the editor is open), and a save must
+ *  go to a writable calendar. `saving` false = a delete, which lands nowhere. */
+export function editorCalendarsAllow(
+    ed: Editor, calendars: ReadonlyArray<CalendarDef>, saving: boolean, baseEventById: BaseEventLookup = () => undefined
+): boolean {
+    if (calendars.length === 0) {
+        return true;
+    }
+    if (ed.opened && !calendarAllowsEdit(calendars, liveRowOf(ed.opened, baseEventById))) {
+        return false;
+    }
+    return !saving || writableCalendars(calendars).some((c) => c.id === ed.calendarId);
+}
+
 /** Why the editor can't save, or null when it can: 'parse' = a time field is
  *  empty/incomplete; 'range' = the end is not after the start, compared as the
  *  instants that would be written (all-day events may end on their start date —
@@ -113,10 +134,18 @@ function writtenWalls(ed: Editor, timezone: string, baseEventById: BaseEventLook
  *  skips one of the times (see editorGapWall). A whole-series edit is checked
  *  where it is written, on the series' own (possibly moved) date, not on the
  *  occurrence that was opened; one that keeps the series' stored times is
- *  always allowed, so a series created in a gap can still be renamed. */
+ *  always allowed, so a series created in a gap can still be renamed.
+ *  'calendar' = the times are fine, but the calendars no longer allow the save
+ *  (see editorCalendarsAllow). */
 export function editorProblem(
-    ed: Editor, timezone: string, baseEventById: BaseEventLookup = () => undefined
-): 'parse' | 'range' | 'gap' | null {
+    ed: Editor, timezone: string, baseEventById: BaseEventLookup = () => undefined,
+    calendars: ReadonlyArray<CalendarDef> = []
+): 'parse' | 'range' | 'gap' | 'calendar' | null {
+    const problem = timeProblem(ed, timezone, baseEventById);
+    return problem || (editorCalendarsAllow(ed, calendars, true, baseEventById) ? null : 'calendar');
+}
+
+function timeProblem(ed: Editor, timezone: string, baseEventById: BaseEventLookup): 'parse' | 'range' | 'gap' | null {
     if (ed.allDay) {
         if (ed.start.length < 10 || ed.end.length < 10) {
             return 'parse';
@@ -207,6 +236,8 @@ export function editorSaveSpec(
     // write-back never strips them from the row.
     const common = {
         title: ed.title || 'New event', allDay: ed.allDay, category: ed.category,
+        // Only when set, so a calendar without data.calendars sends what it always did.
+        ...(ed.calendarId ? { calendarId: ed.calendarId } : {}),
         description: ed.description, location: ed.location.trim(), url: ed.url.trim(), ...(ed.carry || {})
     };
 
@@ -345,8 +376,9 @@ function changedEvent(ev: CalEvent, over: { start?: string; end?: string }, time
         start: emitWall(over.start ?? ev.start ?? '', allDay, timezone),
         end: emitWall(over.end ?? ev.end ?? '', allDay, timezone),
         allDay,
-        color: ev.color || '',         // raw override only (empty when category-coloured)
+        color: ev.color || '',         // raw override only (empty when category- or calendar-coloured)
         category: ev.category || '',
+        ...(ev.calendarId ? { calendarId: ev.calendarId } : {}),
         description: ev.description || '',
         // Untouched-by-gestures fields ride along so verbatim write-backs keep them.
         ...(ev.status ? { status: ev.status } : {}),

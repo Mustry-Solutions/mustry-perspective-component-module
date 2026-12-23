@@ -19,7 +19,9 @@
         "flyToMs": 350,
         "minimap": { "show": true, "preview": true, "position": "bottom-right", "width": 160, "height": 110 },
         "showPoiList": true,
-        "home": { "x": -1, "y": -1, "zoom": 0 }
+        "home": { "x": -1, "y": -1, "zoom": 0 },
+        "zoomLevels": [],
+        "zoomLevelParam": "zoomLevel"
       },
       "properties": {
         "viewPath": {
@@ -67,7 +69,7 @@
           "description": "View-only mode for wall displays: no user gesture moves the viewport (drag, pinch, wheel, double-click, box zoom, the controls, minimap dragging), and the controls are hidden. Scripts and bindings still move it through state.zoom/center/target; clicks inside the embedded view, POI edge indicators, minimap POI dots and the 'Go to…' list keep working (hide the dots with minimap.show false, the list with showPoiList false).",
           "default": false
         },
-        "showControls": { "type": "boolean", "description": "Show the zoom / reset / fit buttons.", "default": true },
+        "showControls": { "type": "boolean", "description": "Show the zoom / reset / fit buttons and the back / forward pair, which step through the views visited by discrete moves (a POI, state.target, home, fit, a minimap jump, double-click, box zoom). Plain pans and zooms are not recorded.", "default": true },
         "locale": {
           "type": "string",
           "description": "BCP-47 locale for the built-in control tooltips (en/fr/de/es/nl/it/pt built in). Empty = English."
@@ -124,6 +126,17 @@
             "y": { "type": "number", "description": "Center y in content coordinates (-1 = content center).", "default": -1 },
             "zoom": { "type": "number", "description": "Zoom factor (0 = fit the whole content).", "default": 0 }
           }
+        },
+        "zoomLevels": {
+          "type": "array",
+          "description": "Zoom thresholds for decluttering, e.g. [0.5, 1, 2]. The embedded view gets a step number as the config.zoomLevelParam param: 0 below the first threshold, 1 from the first, up to the number of thresholds from the last. It changes only when a threshold is crossed. Sorted and de-duplicated; entries that are not positive numbers are ignored. Empty (default) = no param.",
+          "default": [],
+          "items": { "type": "number" }
+        },
+        "zoomLevelParam": {
+          "type": "string",
+          "description": "Name of the embedded view's input param that receives the zoom step. The view must define it. A param of the same name in config.viewParams wins.",
+          "default": "zoomLevel"
         }
       }
     },
@@ -135,7 +148,7 @@
       "properties": {
         "pois": {
           "type": "array",
-          "description": "Named fly-to targets in content coordinates. Write a name to state.target (or pick it in the 'Go to…' list) to fly there. Flagged POIs get an edge indicator when off-screen and a pulse ring when visible — bind flagged to alarm state.",
+          "description": "Named fly-to targets in content coordinates. Write a name to state.target (or pick it in the 'Go to…' list) to fly there. Flagged POIs get an edge indicator when off-screen (indicators that would overlap become one, with a count) and a pulse ring when visible. Bind flagged and priority to alarm state.",
           "default": [],
           "items": {
             "type": "object",
@@ -144,7 +157,9 @@
               "x": { "type": "number", "description": "Content x." },
               "y": { "type": "number", "description": "Content y." },
               "zoom": { "type": "number", "description": "Zoom to fly to (0 = keep the current zoom)." },
-              "flagged": { "type": "boolean", "description": "Highlight this POI (edge indicator off-screen, pulse ring on-screen)." }
+              "flagged": { "type": "boolean", "description": "Highlight this POI (edge indicator off-screen, pulse ring on-screen)." },
+              "priority": { "type": ["string", "integer", "null"], "description": "Alarm priority of a flagged POI: Diagnostic, Low, Medium, High or Critical (any case), or 0-4. Colours its marks (--pz-prio-* variables) and ranks it when off-screen indicators group: the most urgent one leads. Unset = the plain flagged look." },
+              "color": { "type": ["string", "null"], "description": "CSS colour for this POI's marks; overrides the priority colour. Shown as written, so a var() follows the theme. Ignored when it would not show: rejected by the browser, a var() resolving to nothing, under 50% opaque, or taking its colour from where it is drawn (currentColor would be the chip's text colour, inherit the colour behind it)." }
             }
           }
         }
@@ -179,11 +194,16 @@
       "type": "object",
       "additionalProperties": false,
       "description": "Read-only derived values.",
-      "default": { "viewState": "" },
+      "default": { "viewState": "", "zoomLevel": 0 },
       "properties": {
         "viewState": {
           "type": "string",
           "description": "The embedded view's load state: loading / valid / notFound / error / access-denied."
+        },
+        "zoomLevel": {
+          "type": "integer",
+          "description": "The zoom step passed to the embedded view (see config.zoomLevels). Written only once the component has measured itself and the content. 0 while config.zoomLevels is empty.",
+          "default": 0
         }
       }
     },

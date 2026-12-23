@@ -282,13 +282,16 @@ export function boxZoomViewport(vp: PzViewport, rect: PzRect, viewportW: number,
 }
 
 /** A named point of interest (data.pois): a fly-to target by name; `zoom` 0 keeps
- *  the current zoom when flying; `flagged` drives edge indicators + pulse ring. */
+ *  the current zoom when flying; `flagged` drives edge indicators + pulse ring,
+ *  coloured by `priority`/`color` (poiAlertLogic.ts). */
 export interface PzPoi {
     name: string;
     x: number;
     y: number;
     zoom: number;
     flagged: boolean;
+    priority: number;   // alarm priority 0 (Diagnostic) to 4 (Critical); -1 = none
+    color: string;      // overrides the priority colour; '' = none
 }
 
 /** A content point in viewport pixels under the given viewport. */
@@ -400,7 +403,7 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
 
 /** The user gestures that move the viewport. Script and binding writes to
  *  state.zoom/center/target are not gestures and are never gated. */
-export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'boxZoom' | 'controls' | 'minimap' | 'poi';
+export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'boxZoom' | 'controls' | 'minimap' | 'history' | 'poi';
 
 export interface PzGestureFlags {
     locked: boolean;           // config.locked: a view-only wall display
@@ -426,5 +429,184 @@ export function gestureAllowed(gesture: PzGesture, flags: PzGestureFlags): boole
             return !flags.locked && flags.boxZoom;
         default:
             return !flags.locked;
+    }
+}
+
+/** Back/forward viewport history, like a browser's: `back` holds the positions
+ *  left by discrete moves (oldest first), `forward` the ones gone back from
+ *  (the next one last). Only discrete moves are recorded, never pans, wheel
+ *  ticks or pinches, so Back undoes a jump rather than the last nudge. `path`
+ *  is the config.viewPath the positions belong to: another view's history
+ *  reads as empty (historyFor). */
+export interface PzHistory {
+    path: string;
+    back: PzViewport[];
+    forward: PzViewport[];
+}
+
+export const PZ_HISTORY_MAX = 50;
+
+export function emptyHistory(path: string): PzHistory {
+    return { path, back: [], forward: [] };
+}
+
+/** The history of the view at `path`: `h` itself, or empty when `h` belongs to
+ *  a view that was replaced. */
+export function historyFor(h: PzHistory, path: string): PzHistory {
+    return h.path === path ? h : emptyHistory(path);
+}
+
+/** Two viewports a user can't tell apart: the state write rounds the center to
+ *  whole content px and the zoom to 4 decimals, so a position read back from
+ *  props is never bit-identical to the one written. */
+export function sameViewport(a: PzViewport, b: PzViewport): boolean {
+    return Math.abs(a.zoom - b.zoom) <= 1e-3 * Math.max(a.zoom, b.zoom)
+        && Math.abs(a.center.x - b.center.x) < 1
+        && Math.abs(a.center.y - b.center.y) < 1;
+}
+
+/** A discrete move from `leaving` to `dest`: record the position left and drop
+ *  the forward entries. A move that goes nowhere (Home while at home) records
+ *  nothing and keeps the forward entries. `leaving` equal to the newest entry
+ *  is not stored twice. Past `max` the oldest entry goes. */
+export function historyPush(h: PzHistory, leaving: PzViewport, dest: PzViewport,
+                            max: number = PZ_HISTORY_MAX): PzHistory {
+    if (sameViewport(leaving, dest)) {
+        return h;
+    }
+    const top = h.back[h.back.length - 1];
+    const back = top && sameViewport(top, leaving) ? h.back : [...h.back, leaving];
+    return { path: h.path, back: back.slice(Math.max(0, back.length - max)), forward: [] };
+}
+
+/** The history after a discrete move in the view at `path`. Nothing is
+ *  recorded while the history is off (config.locked: the history is for an
+ *  operator, and a locked view has none, only scripts, whose tour would fill
+ *  it), or when the position left was shown in another view (a script that
+ *  writes config.viewPath and state.target together). */
+export function historyRecord(h: PzHistory, path: string, leaving: PzViewport, leavingPath: string,
+                              dest: PzViewport, flags: PzGestureFlags): PzHistory {
+    const cur = historyFor(h, path);
+    if (!gestureAllowed('history', flags) || leavingPath !== path) {
+        return cur;
+    }
+    return historyPush(cur, leaving, dest);
+}
+
+/** One step back (`dir` -1) or forward (+1) from `here`: the destination and
+ *  the history after it, or null when there is nowhere to go. Entries that
+ *  land on `here` once clamped (the user panned back onto one, or a resize
+ *  moved the pan bounds) are skipped, so a step always moves. `here` goes
+ *  onto the other stack, so the opposite step returns to it. */
+export function historyStep(h: PzHistory, here: PzViewport, dir: -1 | 1,
+                            clamp: (v: PzViewport) => PzViewport = (v) => v):
+    { dest: PzViewport; history: PzHistory } | null {
+    const from = (dir < 0 ? h.back : h.forward).slice();
+    let dest = from.pop();
+    while (dest && sameViewport(clamp(dest), here)) {
+        dest = from.pop();
+    }
+    if (!dest) {
+        return null;
+    }
+    const to = [...(dir < 0 ? h.forward : h.back), here];
+    return {
+        dest,
+        history: dir < 0 ? { path: h.path, back: from, forward: to } : { path: h.path, back: to, forward: from }
+    };
+}
+
+/** Whether a step in `dir` would move (drives the buttons' disabled state). */
+export function canStep(h: PzHistory, here: PzViewport, dir: -1 | 1,
+                        clamp?: (v: PzViewport) => PzViewport): boolean {
+    return historyStep(h, here, dir, clamp) !== null;
+}
+
+/** What writePzState needs of the component's props tree (PropertyTree). */
+export interface PzStateStore {
+    read(path?: string, defaultValue?: any): any;
+    write(path: string, value: any): void;
+}
+
+/** Write zoom and center as their own keys, the way they are bound and the
+ *  way the other components write state; `target` is left alone. When
+ *  `state` itself is not an object (a binding on the whole of it gave null),
+ *  a per-key write has nothing to write into and PropertyTree throws, so the
+ *  whole object is written instead. */
+export function writePzState(store: PzStateStore, vp: PzViewport): void {
+    const center = { x: Math.round(vp.center.x), y: Math.round(vp.center.y) };
+    const state = store.read('state');
+    if (state === null || typeof state !== 'object' || Array.isArray(state)) {
+        store.write('state', { zoom: vp.zoom, center, target: '' });
+        return;
+    }
+    store.write('state.zoom', vp.zoom);
+    store.write('state.center', center);
+}
+
+/** The viewport's two-way state write. Gestures write through it, debounced
+ *  while they last, and it tells the echo of our own write apart from a change
+ *  made elsewhere (a script, or another view bound to the same property), so
+ *  only the latter animates. The signature rounds like the write does. */
+export class PzStateWriter {
+    private last = '';
+    private pending: ReturnType<typeof setTimeout> | null = null;
+
+    constructor(private readonly send: (vp: PzViewport) => void) {}
+
+    private static sig(vp: PzViewport): string {
+        return `${vp.zoom.toFixed(4)}|${Math.round(vp.center.x)}|${Math.round(vp.center.y)}`;
+    }
+
+    /** Write `vp` after `delayMs` (0 = now). A newer write replaces a pending
+     *  one, and a write of what we wrote last is skipped. */
+    write(vp: PzViewport, delayMs: number = 0): void {
+        this.cancel();
+        const flush = (): void => {
+            this.pending = null;
+            const sig = PzStateWriter.sig(vp);
+            if (sig !== this.last) {
+                this.last = sig;
+                this.send(vp);
+            }
+        };
+        if (delayMs > 0) {
+            this.pending = setTimeout(flush, delayMs);
+        } else {
+            flush();
+        }
+    }
+
+    /** A state change arrived: true when it is the echo of our own last write.
+     *  Anything else came from elsewhere and wins: a pending write is dropped,
+     *  because it was aimed from the old state, and the next write always goes
+     *  out, because the state no longer holds what we wrote last. */
+    received(vp: PzViewport): boolean {
+        if (PzStateWriter.sig(vp) === this.last) {
+            return true;
+        }
+        this.cancel();
+        this.last = '';
+        return false;
+    }
+
+    /** True when writing `a` would put `b` in the state: the same values once
+     *  rounded like the write. A draft that matches its state has landed; a
+     *  stricter test leaves drafts behind whose write was skipped as a repeat. */
+    static matches(a: PzViewport, b: PzViewport): boolean {
+        return PzStateWriter.sig(a) === PzStateWriter.sig(b);
+    }
+
+    /** Make the next write go out even if it repeats the last one. */
+    forget(): void {
+        this.last = '';
+    }
+
+    /** Drop a pending write. */
+    cancel(): void {
+        if (this.pending !== null) {
+            clearTimeout(this.pending);
+            this.pending = null;
+        }
     }
 }
