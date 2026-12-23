@@ -353,6 +353,28 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
     };
 }
 
+/** What writePzState needs of the component's props tree (PropertyTree). */
+export interface PzStateStore {
+    read(path?: string, defaultValue?: any): any;
+    write(path: string, value: any): void;
+}
+
+/** Write zoom and center as their own keys, the way they are bound and the
+ *  way the other components write state; `target` is left alone. When
+ *  `state` itself is not an object (a binding on the whole of it gave null),
+ *  a per-key write has nothing to write into and PropertyTree throws, so the
+ *  whole object is written instead. */
+export function writePzState(store: PzStateStore, vp: PzViewport): void {
+    const center = { x: Math.round(vp.center.x), y: Math.round(vp.center.y) };
+    const state = store.read('state');
+    if (state === null || typeof state !== 'object' || Array.isArray(state)) {
+        store.write('state', { zoom: vp.zoom, center, target: '' });
+        return;
+    }
+    store.write('state.zoom', vp.zoom);
+    store.write('state.center', center);
+}
+
 /** The viewport's two-way state write. Gestures write through it, debounced
  *  while they last, and it tells the echo of our own write apart from a change
  *  made elsewhere (a script, or another view bound to the same property), so

@@ -42,3 +42,30 @@ export function propertyTreeReader(data: any): PropReader {
         read: (p = '', fb?: any) => { const v = p ? at(p) : data; return v === undefined ? fb : v; }
     };
 }
+
+/** A props tree that reads like propertyTreeReader and writes the way
+ *  PropertyTree does: every key on the way must hold an object, so a write
+ *  below a null throws; the last key is set or added. */
+export function propertyTreeStore(data: any): { data: any; read(path?: string, fb?: any): any; write(path: string, value: any): void } {
+    const reader = propertyTreeReader(data);
+    return {
+        data,
+        read: (p?: string, fb?: any) => reader.read(p, fb),
+        write: (path: string, value: any) => {
+            const keys = path.split('.');
+            let cur: any = data;
+            keys.forEach((key, i) => {
+                if (cur === null || typeof cur !== 'object' || Array.isArray(cur)) {
+                    throw new Error(`Unexpected type while operating on path "${path}"`);
+                }
+                if (i === keys.length - 1) {
+                    cur[key] = value;
+                } else if (!(key in cur)) {
+                    throw new Error(`Error writing ${path}: ${key} not found`);
+                } else {
+                    cur = cur[key];
+                }
+            });
+        }
+    };
+}

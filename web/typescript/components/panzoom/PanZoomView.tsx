@@ -14,7 +14,7 @@ import {
     PzPoi, PzPoint, PzStateWriter, PzViewport, clampCenter, clampZoom,
     contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
     flyStep, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
-    minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
+    minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, writePzState, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
@@ -50,7 +50,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private viewportRef = React.createRef<HTMLDivElement>();
     private resizeObs: ResizeObserver | null = null;
     // Debounced two-way write of zoom/center, and echo detection for it.
-    private writer = new PzStateWriter((vpt) => this.sendState(vpt));
+    private writer = new PzStateWriter((vpt) => writePzState(this.props.store.props, vpt));
     // fly-to animation (visual only — the target is already in props)
     private flyRaf = 0;
     private flyTimeout = 0;
@@ -337,13 +337,6 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 : clamped
         }));
         this.writer.write(clamped, immediate ? 0 : 200);
-    }
-
-    /** Write zoom and center as their own keys, the way they are bound and the
-     *  way the other components write state; `target` is left alone. */
-    private sendState(vpt: PzViewport): void {
-        this.props.store.props.write('state.zoom', vpt.zoom);
-        this.props.store.props.write('state.center', { x: Math.round(vpt.center.x), y: Math.round(vpt.center.y) });
     }
 
     /** Fly to a POI: write the destination (own write — no echo re-fly), clear the

@@ -35,7 +35,8 @@ deliberate decision, never an accident.
   debounce (a wheel or a drag pause), which used to land afterwards and undo
   the other change. The view now writes `state.zoom` and `state.center` as
   their own keys instead of replacing the whole `state` object, like the other
-  components do (#319).
+  components do; only when a binding left `state` itself null does it write
+  the whole object (#319).
 - Pan & Zoom View: a binding that writes null into `state`, `state.center` or
   a `config` group, because its source is missing or bad quality, made the
   props reader throw and log "Unexpected type while operating on path" on

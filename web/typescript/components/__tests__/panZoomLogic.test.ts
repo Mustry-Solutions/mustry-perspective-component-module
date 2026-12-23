@@ -3,8 +3,9 @@ import {
     edgeIndicator, fitZoom, flyStep, glideFrame, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
-    PzStateWriter, rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
+    PzStateWriter, rubberBandCenter, viewTransform, wheelZoomFactor, writePzState, zoomAt
 } from '../panzoom/panZoomLogic';
+import { propertyTreeStore } from './_stubReader';
 
 // content 2000x1200, viewport 800x600 throughout
 const CW = 2000, CH = 1200, VW = 800, VH = 600;
@@ -425,5 +426,33 @@ describe('PzStateWriter', () => {
         w.forget();
         w.write(at(1, 10, 10));
         expect(sent).toHaveLength(2);
+    });
+});
+
+describe('writePzState', () => {
+    const vp = { zoom: 1.5, center: { x: 2030.4, y: 989.6 } };
+
+    test('writes zoom and center as their own keys and leaves the rest of state alone', () => {
+        const store = propertyTreeStore({ state: { zoom: 0.5, center: { x: 1, y: 2 }, target: 'Pump 3' } });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: 'Pump 3' });
+    });
+
+    test('writes the whole state when a binding left state null', () => {
+        const store = propertyTreeStore({ state: null });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+
+    test('writes the whole state when there is none', () => {
+        const store = propertyTreeStore({ config: {} });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+
+    test('replaces a null center', () => {
+        const store = propertyTreeStore({ state: { zoom: 0, center: null, target: '' } });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
     });
 });
