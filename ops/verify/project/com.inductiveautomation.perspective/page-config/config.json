@@ -28,6 +28,10 @@
    "viewPath": "CalendarGapSeries",
    "viewParams": {}
   },
+  "/calendar-event-links": {
+   "viewPath": "CalendarEventLinks",
+   "viewParams": {}
+  },
   "/grid": {
    "viewPath": "GridDemo",
    "viewParams": {}
