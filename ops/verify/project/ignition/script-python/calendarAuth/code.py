@@ -68,6 +68,11 @@ def changeRefusal(component, event, findRow):
 				return _refuse('a create has no scope')
 			if findRow(evId) is not None:
 				return _refuse('event "%s" already exists' % evId)
+			# An override id of a stored series is that series' to write (scope 'occurrence'):
+			# created here, it would land on any calendar and lock the series' writers out.
+			override = _OVERRIDE.match(evId)
+			if override and findRow(override.group(1)) is not None:
+				return _refuse('event "%s" is an override id of series "%s"' % (evId, override.group(1)))
 		elif scope is None:
 			row = findRow(evId)
 			if row is None:
@@ -123,6 +128,8 @@ def refusal(component, calendarIds):
 
 
 _DATE = re.compile(r'\d{4}-\d{2}-\d{2}\Z')
+_OVERRIDE = re.compile(r'(.+)-x-(\d{4}-\d{2}-\d{2})\Z', re.DOTALL)
+
 
 
 def _text(value):

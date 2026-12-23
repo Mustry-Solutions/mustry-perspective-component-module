@@ -277,6 +277,8 @@ test('calendars: the reference script refuses crafted writes to read-only calend
         // The right override id, but that override is already stored on Holidays.
         ['refused move line-check-x-2026-06-21', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-21', event: { id: 'line-check-x-2026-06-21', title: 'Hijacked C', start: at('2026-06-21', 8), end: at('2026-06-21', 9), calendarId: 'maintenance' } }],
         ['refused delete line-check-x-2026-06-21', { action: 'delete', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: '2026-06-21', event: { id: 'line-check-x-2026-06-21' } }],
+        // A create may not take a stored series' override id, on any calendar.
+        ['refused create line-check-x-2026-06-30', { action: 'create', event: { id: 'line-check-x-2026-06-30', title: 'Junk', start: at('2026-06-30', 7), end: at('2026-06-30', 8), calendarId: 'production' } }],
         // Ids and dates of the wrong type or shape, even where they would match up as text.
         ['refused move line-check-x-x', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: 'x', event: { id: 'line-check-x-x', title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
         ['refused move line-check-x-20260616', { action: 'move', scope: 'occurrence', seriesId: 'line-check', occurrenceDate: 20260616, event: { id: 'line-check-x-20260616', title: 'Junk', start: at('2026-06-16', 8), end: at('2026-06-16', 9), calendarId: 'maintenance' } }],
