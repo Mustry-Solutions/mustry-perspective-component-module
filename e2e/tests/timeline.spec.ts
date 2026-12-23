@@ -448,6 +448,8 @@ test.describe('timeline: zoom changes keep the moment in view (issue #214)', () 
 
 test('timeline: the .ics button downloads a calendar file', async ({ page }) => {
     await openRoute(page, '/timeline', '.mustry-timeline');
+    // The demo data arrives after mount; exporting before it lands gives an empty file.
+    await expect(page.locator('.mustry-tml-bar').first()).toBeVisible();
     const button = page.locator('.mustry-tml-export-ics-btn');
     await expect(button.locator('svg')).toBeVisible();
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
