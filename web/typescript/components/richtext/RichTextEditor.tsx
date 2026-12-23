@@ -79,9 +79,10 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
             || p.charLimit !== q.charLimit || p.maxImageKb !== q.maxImageKb
             || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts);
         if (rebuild) {
-            const keep = this.state.dirty && this.ctrl ? this.ctrl.getHTML() : p.content;
-            this.disposeEditor();
-            this.createEditor(keep);
+            this.rebuildEditor((keep) => {
+                this.disposeEditor();
+                this.createEditor(keep);
+            });
         } else {
             if (p.enabled !== q.enabled && this.ctrl) {
                 this.ctrl.setEditable(this.isEditable());

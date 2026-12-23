@@ -125,6 +125,19 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
         }
     }
 
+    /** Rebuild the editor (props that shape it changed) around the document it
+     *  should keep showing: the draft while dirty, else the bound document.
+     *  Call reconcileBoundDoc after it, as on any update. */
+    protected rebuildEditor(recreate: (doc: string) => void): void {
+        if (!this.state.dirty) {
+            // The new editor re-parses the bound document, so it no longer
+            // holds the exact text a pending Save sent (TipTap drops a
+            // trailing space): match the write-back as bound content instead.
+            this.lastSaved = null;
+        }
+        recreate(this.state.dirty && this.hasEditor() ? this.getDraftDoc() : this.readBoundDoc(this.props.props));
+    }
+
     /** Save the draft: emit outputs, clear dirty, fire the event. */
     protected commitSave(eventName: string): void {
         if (!this.hasEditor()) {

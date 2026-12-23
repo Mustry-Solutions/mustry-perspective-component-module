@@ -208,3 +208,62 @@ describe('refreshOutputs', () => {
         expect(host.written['output.text']).toBe('saved!');
     });
 });
+
+// An editor that re-parses what it is given, as TipTap drops a trailing
+// space and collapses double spaces. Its own draft, once saved, is exact;
+// only a rebuild or bound content goes through the parser.
+class ParsingHost extends FakeEditorHost {
+    protected setEditorDoc(doc: string): void { this.editorDoc = ParsingHost.parse(doc); }
+    static parse(doc: string): string { return doc.replace(/ +/g, ' ').replace(/ $/, ''); }
+
+    /** Props that shape the editor change, with or without a new bound doc,
+     *  in one update (componentDidUpdate: rebuild, then reconcile). */
+    rebuildWith(doc?: string): void {
+        const prev = this.props.props;
+        if (doc !== undefined) {
+            (this.props as { props: DocProps }).props = { doc };
+        }
+        this.rebuildEditor((keep) => { this.editorDoc = ParsingHost.parse(keep); });
+        this.reconcileBoundDoc(prev);
+    }
+}
+
+describe('a rebuild around a Save and its write-back', () => {
+    const saved = 'Ask @Mia ';   // a picked mention leaves a space after the chip
+
+    it('the write-back arriving in the same update as the rebuild is clean', () => {
+        const host = new ParsingHost('a');
+        host.type(saved);
+        host.save();
+        host.rebuildWith(saved);
+        expect(host.state.dirty).toBe(false);
+        expect(host.written['output.isDirty']).toBe(false);
+        host.bind('next note');
+        expect(host.editorDoc).toBe('next note');
+    });
+
+    it('the write-back arriving after the rebuild is clean', () => {
+        const host = new ParsingHost('a');
+        host.type(saved);
+        host.save();
+        host.rebuildWith();
+        host.bind(saved);
+        expect(host.state.dirty).toBe(false);
+        expect(host.written['output.isDirty']).toBe(false);
+        host.bind('next note');
+        expect(host.editorDoc).toBe('next note');
+    });
+
+    it('a draft that is dirty when the rebuild happens stays, and stays dirty', () => {
+        const host = new ParsingHost('a');
+        host.type(saved);
+        host.save();
+        host.type('Ask @Mia  and Jan');
+        host.rebuildWith(saved);
+        expect(host.state.dirty).toBe(true);
+        expect(host.editorDoc).toBe('Ask @Mia and Jan');
+        host.bind('external');
+        expect(host.editorDoc).toBe('Ask @Mia and Jan');
+        expect(host.state.dirty).toBe(true);
+    });
+});
