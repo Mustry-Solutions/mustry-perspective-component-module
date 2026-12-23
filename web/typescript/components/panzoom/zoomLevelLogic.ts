@@ -119,14 +119,15 @@ export interface PzStepGate {
     viewStateFor: string;
 }
 
-/** True once the zoom step can be trusted: the viewport is measured and the
- *  content size is known (configured, reported by the embedded
+/** True once the zoom step can be trusted: the viewport has a size on both
+ *  axes and the content size is known (configured, reported by the embedded
  *  view, or the view has loaded without reporting one, so the viewport stands
- *  in). Before that the zoom is a guess: fit in an unmeasured viewport is 1. A size or state reported for another view path says nothing
+ *  in). Before that the zoom is a guess: fit in an unmeasured or collapsed
+ *  viewport is 1. A size or state reported for another view path says nothing
  *  about the view now being embedded; the View restarts with the params of the
  *  render that carries the new path, so that render must already hold back. */
 export function zoomStepReady(g: PzStepGate): boolean {
-    if (g.viewportW <= 0) {
+    if (g.viewportW <= 0 || g.viewportH <= 0) {
         return false;
     }
     const own = g.measuredFor === g.viewPath;

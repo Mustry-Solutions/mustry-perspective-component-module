@@ -125,6 +125,9 @@ describe('zoomStepReady', () => {
     it('holds back before the viewport is measured', () => {
         expect(zoomStepReady({ ...ready, viewportW: 0, viewportH: 0 })).toBe(false);
     });
+    it('holds back in a collapsed viewport: full width, no height', () => {
+        expect(zoomStepReady({ ...ready, viewportH: 0 })).toBe(false);
+    });
     it('holds back before an auto-sized view reports, then opens on its size', () => {
         expect(zoomStepReady({ ...ready, ...unloaded })).toBe(false);
         expect(zoomStepReady({ ...ready, ...unloaded, measuredW: 960, measuredH: 360, measuredFor: 'Plant' }))
