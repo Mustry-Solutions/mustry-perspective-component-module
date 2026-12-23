@@ -31,13 +31,14 @@
   "mentionOn": true,
   "lastSave": "",
   "lastClick": "",
-  "editEnabled": true
+  "editEnabled": true,
+  "saveMode": "normal"
  },
  "params": {},
  "props": {
   "defaultSize": {
    "width": 960,
-   "height": 730
+   "height": 770
   }
  },
  "root": {
@@ -127,7 +128,7 @@
         "type": "script",
         "scope": "G",
         "config": {
-         "script": "\t# Reference save script for @mentions (#283): persist the note, then notify\n\t# the people it mentions. event.mentions lists the distinct mentioned ids.\n\t# Treat them as user input: a pasted or bound mention can carry any id, so\n\t# only notify ids your user source knows.\n\tself.session.custom.rteMentionDoc = event.content\n\tknown = {}\n\tfor p in self.props.data.mentionables:\n\t\tknown[unicode(p['id'])] = unicode(p['label'])\n\tids = [unicode(i) for i in event.mentions]\n\tnotify = [i for i in ids if i in known]\n\tunknown = [i for i in ids if i not in known]\n\tlog = system.util.getLogger('RteMentions')\n\tfor i in notify:\n\t\t# A real project sends the notification here: system.net.sendEmail,\n\t\t# an alarm notification pipeline, a row in a notifications table.\n\t\tlog.info('Note saved: would notify %s (%s)' % (known[i], i))\n\tif unknown:\n\t\tlog.warn('Note saved: ignored unknown mention ids %s' % ', '.join(unknown))\n\tself.view.custom.lastSave = 'onSave mentions=' + ','.join(ids) + ' | notify=' + ','.join(notify) + ' | unknown=' + ','.join(unknown)"
+         "script": "\t# Reference save script for @mentions (#283): persist the note, then notify\n\t# the people it mentions. event.mentions lists the distinct mentioned ids.\n\t# Treat them as user input: a pasted or bound mention can carry any id, so\n\t# only notify ids your user source knows.\n\t# Test harness only (the e2e suite picks saveMode with the buttons on the\n\t# right): 'renameFirst' renames Mia as the save lands, 'noWriteBack' keeps\n\t# no copy, so the editor keeps the save as the last thing it sent.\n\tmode = self.view.custom.saveMode\n\tif mode == 'renameFirst':\n\t\tself.view.custom.people[1].label = 'Mia Vermeer-Smit'\n\tif mode != 'noWriteBack':\n\t\tself.session.custom.rteMentionDoc = event.content\n\tknown = {}\n\tfor p in self.props.data.mentionables:\n\t\tknown[unicode(p['id'])] = unicode(p['label'])\n\tids = [unicode(i) for i in event.mentions]\n\tnotify = [i for i in ids if i in known]\n\tunknown = [i for i in ids if i not in known]\n\tlog = system.util.getLogger('RteMentions')\n\tfor i in notify:\n\t\t# A real project sends the notification here: system.net.sendEmail,\n\t\t# an alarm notification pipeline, a row in a notifications table.\n\t\tlog.info('Note saved: would notify %s (%s)' % (known[i], i))\n\tif unknown:\n\t\tlog.warn('Note saved: ignored unknown mention ids %s' % ', '.join(unknown))\n\tself.view.custom.lastSave = 'onSave mentions=' + ','.join(ids) + ' | notify=' + ','.join(notify) + ' | unknown=' + ','.join(unknown)"
         }
        }
       ]
@@ -318,6 +319,114 @@
     }
    },
    {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Save: rename Mia first"
+    },
+    "meta": {
+     "name": "saveRenameFirst"
+    },
+    "position": {
+     "x": 790,
+     "y": 300,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# The next Save renames Mia in data.mentionables as it writes the note back.\n\tself.view.custom.saveMode = 'renameFirst'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Save: keep no copy"
+    },
+    "meta": {
+     "name": "saveNoWriteBack"
+    },
+    "position": {
+     "x": 790,
+     "y": 340,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# The next Save writes nothing back.\n\tself.view.custom.saveMode = 'noWriteBack'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Load next note"
+    },
+    "meta": {
+     "name": "loadNext"
+    },
+    "position": {
+     "x": 790,
+     "y": 380,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# Another note arrives through the binding.\n\tself.session.custom.rteMentionDoc = '<p>next note</p>'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Add a person"
+    },
+    "meta": {
+     "name": "addPerson"
+    },
+    "position": {
+     "x": 790,
+     "y": 420,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# Someone unrelated to the note joins data.mentionables.\n\tpeople = [{'id': p['id'], 'label': p['label'], 'email': p['email']} for p in self.view.custom.people]\n\tpeople.append({'id': 'newhire', 'label': 'New Hire', 'email': 'new@example.com'})\n\tself.view.custom.people = people"
+       }
+      }
+     }
+    }
+   },
+   {
     "type": "ia.display.label",
     "version": 0,
     "props": {
@@ -456,6 +565,43 @@
      "y": 600,
      "width": 760,
      "height": 110
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px",
+      "fontFamily": "monospace",
+      "overflow": "hidden"
+     }
+    },
+    "meta": {
+     "name": "plainTextOut"
+    },
+    "position": {
+     "x": 16,
+     "y": 716,
+     "width": 760,
+     "height": 40
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "../rteEdit.props.output.plainText"
+       },
+       "transforms": [
+        {
+         "type": "script",
+         "code": "\treturn 'output.plainText=' + ' / '.join(unicode(value or '').split('\\n'))"
+        }
+       ]
+      }
+     }
     }
    },
    {
