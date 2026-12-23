@@ -50,6 +50,18 @@ deliberate decision, never an accident.
   `config.workDays`, and `config.showWorkWeek` adds its button to the toolbar.
   Unlike `showWeekends` it leaves the other views alone and follows any work
   week. New label `workWeek` (#271).
+- Calendar: multiple calendars. `data.calendars` (`{id, name, color, visible,
+  editable}`) and `event.calendarId` give each event a calendar; the legend lists
+  them and writes a two-way `state.hiddenCalendars`. An event without its own
+  colour draws in its calendar's colour, which is never written back through
+  `onChange`. A read-only calendar's events can't be dragged, resized, edited or
+  deleted, and the editor's new Calendar field offers only writable calendars.
+  With calendars configured, an event on no calendar or an unlisted one is
+  view-only. `editable` is a UI hint, not access control: the docs and the
+  `calendarAuth` reference library show how the `onChange` script authorizes
+  each write. `onChange` and `onEventClick` carry `calendarId` when the event has
+  one. New labels `calendar`, `calendars`, `readOnly` and `calendarReadOnly`
+  (#272).
 
 ### Changed
 - The component reference moved out of the README into one page per component

@@ -15,7 +15,7 @@ interface MonthViewProps {
     categories: Category[];
     labels: CalLabels;
     weeksRef: React.RefObject<HTMLDivElement>;
-    editable: boolean;
+    canEdit: (ev: CalEvent) => boolean;   // config.editable and the event's calendar: whether its bar drags
     opensEditor: boolean;  // a day click opens the built-in editor (else it fires onDateClick)
     dragEventId: string;   // event id of an in-flight month drag ('' = none) — dims its bars
     dropDayIso: string;    // drop-target day cell of that drag ('' = none) — highlights the cell
@@ -31,7 +31,7 @@ interface MonthViewProps {
 
 export function MonthView(props: MonthViewProps): React.ReactElement {
     const {
-        grid, events, locale, monthCap, weekNumbers, categories, labels, weeksRef, editable, opensEditor, dragEventId, dropDayIso, dayStopIso,
+        grid, events, locale, monthCap, weekNumbers, categories, labels, weeksRef, canEdit, opensEditor, dragEventId, dropDayIso, dayStopIso,
         enterClass, hoverProps, onDayClick, onDayStop, openDayPop, onEventClick, onStartMove
     } = props;
     const wdFmt = intlFormat(locale, { weekday: 'short' });
@@ -87,7 +87,7 @@ export function MonthView(props: MonthViewProps): React.ReactElement {
                                         seg={seg} colOffset={1} categories={categories}
                                         draggingId={dragEventId}
                                         enterClass={enterClass} hoverProps={hoverProps} onEventClick={onEventClick}
-                                        onStartMove={editable ? onStartMove : undefined}
+                                        onStartMove={canEdit(seg.event) ? onStartMove : undefined}
                                     />
                                 ))}
                                 {overflow && more.map((n, col) => (n > 0 ? (

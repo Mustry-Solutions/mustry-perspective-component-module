@@ -3,10 +3,13 @@ import {
     weekDays, timeMinutes, isTimed, layoutDayEvents,
     snapMinutes, minuteFromOffset, isoDateTime, eventsToCsv, isOccurrence,
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
-    toggleHiddenCategory, filterHiddenCategories,
+    toggleHiddenId, filterHiddenCategories,
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
-    isoWeek, displayWeekNumber, filterEventsByText, searchHidEvents, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent
+    isoWeek, displayWeekNumber, filterEventsByText, searchHidEvents, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent,
+    CalendarDef, calendarAllowsEdit, writableCalendars, canCreateEvents, defaultCalendarId, listedCalendars,
+    filterHiddenCalendars, withCalendarColor, liveRowOf
 } from '../calendar/calendarLogic';
+import { resolveColor } from '../../shared/eventColor';
 import { expandEvents } from '../../shared/recurrence';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -622,22 +625,22 @@ describe('legend category filter (state.hiddenCategories, two-way)', () => {
     });
 
     it('the legend toggle round-trips through the prop array', () => {
-        const once = toggleHiddenCategory([], 'ops');
+        const once = toggleHiddenId([], 'ops');
         expect(once).toEqual(['ops']);
         expect(filterHiddenCategories(evs, once).map((e) => e.id)).toEqual(['2', '3']);
         // Toggling the same id again writes the category back visible.
-        const twice = toggleHiddenCategory(once, 'ops');
+        const twice = toggleHiddenId(once, 'ops');
         expect(twice).toEqual([]);
         expect(filterHiddenCategories(evs, twice).map((e) => e.id)).toEqual(['1', '2', '3']);
         // Other hidden ids survive a toggle (the array is the source of truth).
-        expect(toggleHiddenCategory(['maint'], 'ops')).toEqual(['maint', 'ops']);
-        expect(toggleHiddenCategory(['maint', 'ops'], 'maint')).toEqual(['ops']);
+        expect(toggleHiddenId(['maint'], 'ops')).toEqual(['maint', 'ops']);
+        expect(toggleHiddenId(['maint', 'ops'], 'maint')).toEqual(['ops']);
     });
 
     it('toggle does not mutate the input array (a fresh write every time)', () => {
         const hidden = ['ops'];
-        toggleHiddenCategory(hidden, 'maint');
-        toggleHiddenCategory(hidden, 'ops');
+        toggleHiddenId(hidden, 'maint');
+        toggleHiddenId(hidden, 'ops');
         expect(hidden).toEqual(['ops']);
     });
 });
@@ -1122,5 +1125,94 @@ describe('workdayStart / workdayEnd schema patterns (#271)', () => {
             expect([v, endRe.test(v)]).toEqual([v, v.trim() === '' || parseWorkHours('00:00', v) !== null]);
         }
         expect(endRe.test('00:00')).toBe(true);   // a valid time; only the pair 00:00 to 00:00 is empty
+    });
+});
+
+describe('calendars (data.calendars, #272)', () => {
+    const cal = (id: string, o: Partial<CalendarDef> = {}): CalendarDef =>
+        ({ id, name: id, color: '', visible: true, editable: true, ...o });
+    const prod = cal('prod', { color: '#2e86c1' });
+    const hol = cal('hol', { color: '#27ae60', editable: false });
+    const shifts = cal('shifts', { visible: false });
+    const cals = [prod, hol, shifts];
+    const ev = (id: string, calendarId?: string, o: Partial<CalEvent> = {}): CalEvent =>
+        ({ id, title: id, start: '2026-06-17T09:00:00', end: '2026-06-17T10:00:00', ...(calendarId ? { calendarId } : {}), ...o });
+
+    it('without calendars every event may be changed, with or without a calendarId', () => {
+        expect(calendarAllowsEdit([], ev('a'))).toBe(true);
+        expect(calendarAllowsEdit([], ev('a', 'anything'))).toBe(true);
+    });
+
+    it('with calendars only an event on a listed, editable calendar may be changed (fail closed)', () => {
+        expect(calendarAllowsEdit(cals, ev('a', 'prod'))).toBe(true);
+        expect(calendarAllowsEdit(cals, ev('a', 'hol'))).toBe(false);       // read-only
+        expect(calendarAllowsEdit(cals, ev('a', 'ghost'))).toBe(false);     // not listed
+        expect(calendarAllowsEdit(cals, ev('a'))).toBe(false);              // no calendar
+    });
+
+    it('liveRowOf finds the row as bound now: the series row for an occurrence, else its own', () => {
+        const rows = [ev('a', 'hol'), ev('s', 'hol', { rrule: { freq: 'daily' } })];
+        const lookup = (id: string) => rows.find((r) => r.id === id);
+        expect(liveRowOf(ev('a', 'prod'), lookup).calendarId).toBe('hol');
+        const occ = expandEvents([ev('s', 'prod', { rrule: { freq: 'daily' } })],
+            new Date('2026-06-17T00:00:00Z'), new Date('2026-06-18T00:00:00Z'), 'UTC')[0];
+        expect(liveRowOf(occ, lookup).calendarId).toBe('hol');
+        const gone = ev('gone', 'prod');
+        expect(liveRowOf(gone, lookup)).toBe(gone);
+    });
+
+    it('offers only visible, editable calendars, and creating stops when there are none', () => {
+        expect(writableCalendars(cals).map((c) => c.id)).toEqual(['prod']);
+        expect(canCreateEvents(cals)).toBe(true);
+        expect(canCreateEvents([hol, cal('x', { editable: false })])).toBe(false);
+        expect(canCreateEvents([shifts])).toBe(false);   // writable but not in this view
+        expect(canCreateEvents([])).toBe(true);
+    });
+
+    it('a new event goes to the first writable calendar the user has not hidden', () => {
+        const two = [hol, cal('a'), cal('b')];
+        expect(defaultCalendarId(two, [])).toBe('a');
+        expect(defaultCalendarId(two, ['a'])).toBe('b');
+        expect(defaultCalendarId(two, ['a', 'b'])).toBe('a');   // all hidden: still a writable one
+        expect(defaultCalendarId([hol], [])).toBe('');
+        expect(defaultCalendarId([], [])).toBe('');
+    });
+
+    it('the legend lists every calendar except visible: false', () => {
+        expect(listedCalendars(cals).map((c) => c.id)).toEqual(['prod', 'hol']);
+    });
+
+    it('hides the events of toggled-off and visible: false calendars, never those on no or an unlisted calendar', () => {
+        const evs = [ev('1', 'prod'), ev('2', 'hol'), ev('3', 'shifts'), ev('4', 'ghost'), ev('5')];
+        expect(filterHiddenCalendars(evs, cals, []).map((e) => e.id)).toEqual(['1', '2', '4', '5']);
+        expect(filterHiddenCalendars(evs, cals, ['hol']).map((e) => e.id)).toEqual(['1', '4', '5']);
+        expect(filterHiddenCalendars(evs, [], [])).toBe(evs);   // nothing hidden -> untouched
+        // Only listed calendars can be toggled: an unlisted id in hidden hides nothing.
+        expect(filterHiddenCalendars(evs, cals, ['ghost']).map((e) => e.id)).toEqual(['1', '2', '4', '5']);
+        expect(filterHiddenCalendars(evs, [], ['ghost'])).toBe(evs);
+        // A recurring series hides with its calendar, so none of its occurrences is drawn.
+        const series = ev('s', 'hol', { rrule: { freq: 'daily' } });
+        const shown = filterHiddenCalendars([series], cals, ['hol']);
+        expect(expandEvents(shown, new Date(2026, 5, 15), new Date(2026, 5, 22))).toEqual([]);
+    });
+
+    it('colour: the event\'s own colour, then its calendar\'s, then its category\'s', () => {
+        const categories = [{ id: 'maint', label: 'Maintenance', color: '#c0392b' }];
+        const drawn = (e: CalEvent) => resolveColor(categories, withCalendarColor(e, cals));
+        expect(drawn(ev('a', 'prod', { category: 'maint', color: '#000000' }))).toBe('#000000');
+        expect(drawn(ev('a', 'prod', { category: 'maint' }))).toBe('#2e86c1');
+        expect(drawn(ev('a', 'shifts', { category: 'maint' }))).toBe('#c0392b');   // calendar without a colour
+        expect(drawn(ev('a', 'ghost', { category: 'maint' }))).toBe('#c0392b');
+        expect(drawn(ev('a', 'prod'))).toBe('#2e86c1');
+    });
+
+    it('tags only the drawn copy, never the bound event', () => {
+        const bound = ev('a', 'prod');
+        const drawn = withCalendarColor(bound, cals);
+        expect(drawn.__calendarColor).toBe('#2e86c1');
+        expect(bound).not.toHaveProperty('__calendarColor');
+        expect(drawn.color).toBeUndefined();
+        const plain = ev('b', 'ghost');
+        expect(withCalendarColor(plain, cals)).toBe(plain);
     });
 });

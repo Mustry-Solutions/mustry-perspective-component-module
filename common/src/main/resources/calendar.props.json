@@ -506,6 +506,22 @@
             "delete": {
               "type": "string",
               "description": "Editor: delete button."
+            },
+            "calendar": {
+              "type": "string",
+              "description": "Editor: calendar field label; hover popover: the key before the event's calendar name (data.calendars)."
+            },
+            "calendars": {
+              "type": "string",
+              "description": "Accessible name of the calendar list in the legend (data.calendars)."
+            },
+            "readOnly": {
+              "type": "string",
+              "description": "Marks a read-only calendar (editable: false) in the legend and the hover popover."
+            },
+            "calendarReadOnly": {
+              "type": "string",
+              "description": "Editor: shown while Save is off because the event's calendar, or the one chosen, turned read-only while the editor was open."
             }
           }
         }
@@ -517,9 +533,40 @@
       "description": "The events to display. Bind 'events' to a query/dataset returning the events for the visible window (see output.visibleStart/visibleEnd).",
       "default": {
         "events": [],
-        "recurringEvents": []
+        "recurringEvents": [],
+        "calendars": []
       },
       "properties": {
+        "calendars": {
+          "type": "array",
+          "default": [],
+          "description": "Calendars the events belong to (event.calendarId). Each has a name and colour, appears in the legend as a show/hide toggle (state.hiddenCalendars) and can be read-only. An event with no colour of its own draws in its calendar's colour. Once this list is non-empty, only an event on a listed calendar with editable not false can be dragged, resized, edited or deleted: an event with no calendarId or an unlisted one is view-only. 'editable' is a UI hint, not access control: props reach the browser, so the onChange script must authorize every change against your own data (see the docs). Empty = no calendars: every event behaves as before.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "Calendar id: set an event's 'calendarId' to this. Entries without an id are ignored; a repeated id keeps its first entry."
+              },
+              "name": {
+                "type": "string",
+                "description": "Name shown in the legend, the editor and the hover popover (defaults to the id)."
+              },
+              "color": {
+                "type": "string",
+                "description": "Colour (any CSS colour) for this calendar's events that set no 'color' of their own. It beats the category colour. It is never written back through onChange."
+              },
+              "visible": {
+                "type": "boolean",
+                "description": "false = left out of this view: no legend item, its events are not drawn and it is not offered in the editor. Unset = true. A database 0 or 'false' also means false. Not access control: the events still reach the browser."
+              },
+              "editable": {
+                "type": "boolean",
+                "description": "false = read-only: its events can't be dragged, resized, edited or deleted, and it isn't offered when creating. Unset = true. A database 0 or 'false' also means false. A UI hint only: authorize every write in the onChange script."
+              }
+            }
+          }
+        },
         "events": {
           "type": "array",
           "default": [],
@@ -554,6 +601,10 @@
               "category": {
                 "type": "string",
                 "description": "Category id (see config.categories) — supplies the chip colour and the legend grouping unless 'color' is set."
+              },
+              "calendarId": {
+                "type": "string",
+                "description": "Calendar id (see data.calendars): supplies the colour when 'color' is unset, the show/hide toggle and whether the event can be changed. With calendars configured, an event without one or naming an unlisted calendar is view-only."
               },
               "status": {
                 "enum": [
@@ -652,6 +703,7 @@
         "view": "month",
         "followNow": false,
         "hiddenCategories": [],
+        "hiddenCalendars": [],
         "filter": ""
       },
       "properties": {
@@ -675,6 +727,14 @@
           "type": "array",
           "default": [],
           "description": "Category ids hidden by the legend filter (two-way): clicking a legend item writes the hidden set back, and pre-setting (or binding) ids here hides those categories from first render.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hiddenCalendars": {
+          "type": "array",
+          "default": [],
+          "description": "Calendar ids hidden by the calendar list in the legend (two-way): clicking a calendar writes the hidden set back, and pre-setting (or binding) ids here hides those calendars' events from first render. A hidden calendar's events are not drawn, so they can't be dragged or clicked.",
           "items": {
             "type": "string"
           }

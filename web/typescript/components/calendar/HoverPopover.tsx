@@ -3,7 +3,7 @@ import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { IconRenderer } from '@inductiveautomation/perspective-client';
 import { addDays, intlFormat, parseDate } from '../../shared/dateUtils';
-import { boxesOverlap, isTimed, hhmm, popoverPlacement, safeEventUrl, timeMinutes } from './calendarLogic';
+import { CalendarDef, boxesOverlap, isTimed, hhmm, popoverPlacement, safeEventUrl, timeMinutes } from './calendarLogic';
 import { Category, HoverInfo, DEFAULT_DUR_MIN } from './calendarTypes';
 import { resolveColor, eventIcon } from '../../shared/eventStyle';
 import { CalLabels } from '../../shared/labelPacks';
@@ -13,6 +13,7 @@ interface HoverPopoverProps {
     locale: string;
     categories: Category[];
     labels: CalLabels;
+    calendar: CalendarDef | undefined;   // the event's listed calendar, if any
     onEnter: () => void;   // the pointer reached the Join row: keep the popover open
     onLeave: () => void;
 }
@@ -71,7 +72,7 @@ export class HoverPopover extends React.Component<HoverPopoverProps, PopoverStat
 }
 
 function renderPopover(
-    { hover, locale, categories, labels, onEnter, onLeave }: HoverPopoverProps,
+    { hover, locale, categories, labels, calendar, onEnter, onLeave }: HoverPopoverProps,
     ref: React.RefObject<HTMLDivElement>, joinInert: boolean, style: React.CSSProperties
 ): React.ReactElement {
     const ev = hover.event;
@@ -117,6 +118,12 @@ function renderPopover(
                 {statusLabel ? <span className="mustry-cal-popover-status">{statusLabel}</span> : null}
             </div>
             <div className="mustry-cal-popover-time">{ev.busy === false ? `${timeStr} · ${labels.free}` : timeStr}</div>
+            {calendar ? (
+                <div className="mustry-cal-popover-calendar">
+                    <span className="mustry-cal-popover-key">{labels.calendar}</span> {calendar.name}
+                    {calendar.editable ? null : <span className="mustry-cal-popover-key"> · {labels.readOnly}</span>}
+                </div>
+            ) : null}
             {ev.location ? (
                 <div className="mustry-cal-popover-location">
                     <span className="mustry-cal-popover-key">{labels.location}</span> {ev.location}

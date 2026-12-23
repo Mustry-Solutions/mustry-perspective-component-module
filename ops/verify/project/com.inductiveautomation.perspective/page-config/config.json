@@ -40,6 +40,10 @@
    "viewPath": "CalendarShortWeek",
    "viewParams": {}
   },
+  "/calendar-calendars": {
+   "viewPath": "CalendarCalendars",
+   "viewParams": {}
+  },
   "/grid": {
    "viewPath": "GridDemo",
    "viewParams": {}
