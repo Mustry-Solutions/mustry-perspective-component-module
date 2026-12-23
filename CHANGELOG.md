@@ -41,7 +41,9 @@ deliberate decision, never an accident.
   a `config` group, because its source is missing or bad quality, made the
   props reader throw and log "Unexpected type while operating on path" on
   every change. Values below such a null now take their defaults, so a view
-  bound to a session property that does not exist yet opens at home (#319).
+  bound to a session property that does not exist yet opens at home. A null
+  `config.viewPath`, `config.locale` or `state.target` now reads as empty
+  instead of the text "null" (#319).
 - Data Grid: quick key presses on a column's resize handle could get lost, so
   the column ended narrower than asked, sometimes at the width of the first
   press. The first press adds the column to `state.columnLayout.widths`, and
