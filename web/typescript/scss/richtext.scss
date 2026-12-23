@@ -1,7 +1,7 @@
 // Rich Text Editor — themeable via CSS variables (defaults track the active
 // Perspective theme where a var exists). Override the --rte-* vars from a
 // style class / project stylesheet.
-.mustry-rte {
+@mixin rte-vars {
     --rte-accent: var(--callToAction, #0a66c2);
     --rte-accent-text: var(--callToActionContrast, #ffffff);
     --rte-text: var(--neutral-90, #1f2933);
@@ -9,6 +9,10 @@
     --rte-border: var(--neutral-30, #cbd2d9);
     --rte-bg: var(--neutral-10, #ffffff);
     --rte-toolbar-bg: var(--neutral-20, #f5f7fa);
+}
+
+.mustry-rte {
+    @include rte-vars;
     // Feed the shared CommitControls (scss/commit.scss).
     --commit-accent: var(--rte-accent);
     --commit-accent-text: var(--rte-accent-text);
@@ -136,6 +140,124 @@
     &:focus {
         outline: none;
         border-color: var(--rte-accent);
+    }
+}
+
+// --- symbols menu ----------------------------------------------------------
+.mustry-rte-symbols-pop {
+    // Portalled to document.body (SymbolMenu.tsx): defaults here, the editor's
+    // resolved theme inline on top. Same layer as the admin row menu: above
+    // Perspective's popups, under the Idle Guard (2147483000), which must
+    // cover an open menu too.
+    @include rte-vars;
+    z-index: 2147482000;
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    padding: 4px;
+    border: 1px solid var(--rte-border);
+    border-radius: 6px;
+    background: var(--rte-bg);
+    color: var(--rte-text);
+    font-size: 13px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+
+    button {
+        font-family: inherit;
+        color: var(--rte-text);
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid var(--rte-accent);
+            outline-offset: -2px;
+        }
+    }
+}
+
+.mustry-rte-symbols-groups {
+    display: flex;
+    flex-direction: column;
+    min-width: 160px;
+    max-height: calc(100vh - 26px);
+    overflow-y: auto;
+}
+
+.mustry-rte-symbols-group {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    // Touch-sized rows: the menu is meant for panels without a keyboard.
+    min-height: 32px;
+    padding: 0 8px 0 10px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+
+    // Groups open on click, so hover only hints at it.
+    &:hover {
+        background: color-mix(in srgb, var(--rte-accent) 7%, transparent);
+    }
+
+    &.is-active {
+        background: color-mix(in srgb, var(--rte-accent) 14%, transparent);
+    }
+}
+
+.mustry-rte-symbols-chevron {
+    color: var(--rte-muted);
+}
+
+.mustry-rte-symbols-grid {
+    display: grid;
+    // A long custom entry is clipped to its column (full text in its title)
+    // instead of stretching the popup past the window.
+    grid-template-columns: repeat(5, minmax(44px, 120px));
+    gap: 2px;
+    max-height: calc(100vh - 26px);
+    overflow-y: auto;
+    padding-left: 4px;
+    border-left: 1px solid var(--rte-border);
+}
+
+.mustry-rte-symbols-item {
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    font-size: 16px;
+    white-space: nowrap;
+
+    &:hover {
+        background: color-mix(in srgb, var(--rte-accent) 12%, transparent);
+        border-color: var(--rte-border);
+    }
+}
+
+// A phone-width viewport has no room for the two panes side by side.
+@media (max-width: 440px) {
+    .mustry-rte-symbols-pop {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .mustry-rte-symbols-groups {
+        max-height: 40vh;
+    }
+    .mustry-rte-symbols-grid {
+        padding-left: 0;
+        padding-top: 4px;
+        border-left: none;
+        border-top: 1px solid var(--rte-border);
     }
 }
 

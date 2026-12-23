@@ -15,6 +15,7 @@ export * from './labels/timeline';
 export * from './labels/grid';
 export * from './labels/panzoom';
 export * from './labels/richtext';
+export * from './labels/symbols';
 export * from './labels/code';
 export * from './labels/color';
 export * from './labels/keyboard';

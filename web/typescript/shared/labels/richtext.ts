@@ -34,6 +34,7 @@ export interface RteLabels extends CommitLabels {
     imagePlaceholder: string;         // the image popover's input placeholder
     font: string;                     // font picker tooltip
     fontDefault: string;              // font picker: theme-default entry
+    symbols: string;                  // symbols menu button tooltip / menu name
 }
 
 type RteOnly = Omit<RteLabels, keyof CommitLabels>;
@@ -46,7 +47,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         link: 'Link', linkPlaceholder: 'https://…', apply: 'Apply', removeLink: 'Remove link',
         table: 'Table', addRow: 'Add row', addColumn: 'Add column', deleteTable: 'Delete table',
         image: 'Image', imagePlaceholder: 'https://… (image URL)',
-        font: 'Font', fontDefault: 'Default'
+        font: 'Font', fontDefault: 'Default',
+        symbols: 'Symbols'
     },
     fr: {
         bold: 'Gras', italic: 'Italique', underline: 'Souligné', strike: 'Barré',
@@ -55,7 +57,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         link: 'Lien', linkPlaceholder: 'https://…', apply: 'Appliquer', removeLink: 'Supprimer le lien',
         table: 'Tableau', addRow: 'Ajouter une ligne', addColumn: 'Ajouter une colonne', deleteTable: 'Supprimer le tableau',
         image: 'Image', imagePlaceholder: "https://… (URL de l'image)",
-        font: 'Police', fontDefault: 'Par défaut'
+        font: 'Police', fontDefault: 'Par défaut',
+        symbols: 'Symboles'
     },
     de: {
         bold: 'Fett', italic: 'Kursiv', underline: 'Unterstrichen', strike: 'Durchgestrichen',
@@ -64,7 +67,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         link: 'Link', linkPlaceholder: 'https://…', apply: 'Übernehmen', removeLink: 'Link entfernen',
         table: 'Tabelle', addRow: 'Zeile hinzufügen', addColumn: 'Spalte hinzufügen', deleteTable: 'Tabelle löschen',
         image: 'Bild', imagePlaceholder: 'https://… (Bild-URL)',
-        font: 'Schriftart', fontDefault: 'Standard'
+        font: 'Schriftart', fontDefault: 'Standard',
+        symbols: 'Symbole'
     },
     es: {
         bold: 'Negrita', italic: 'Cursiva', underline: 'Subrayado', strike: 'Tachado',
@@ -73,7 +77,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         link: 'Enlace', linkPlaceholder: 'https://…', apply: 'Aplicar', removeLink: 'Quitar enlace',
         table: 'Tabla', addRow: 'Añadir fila', addColumn: 'Añadir columna', deleteTable: 'Eliminar tabla',
         image: 'Imagen', imagePlaceholder: 'https://… (URL de la imagen)',
-        font: 'Fuente', fontDefault: 'Predeterminada'
+        font: 'Fuente', fontDefault: 'Predeterminada',
+        symbols: 'Símbolos'
     },
     nl: {
         bold: 'Vet', italic: 'Cursief', underline: 'Onderstreept', strike: 'Doorgestreept',
@@ -82,7 +87,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         link: 'Link', linkPlaceholder: 'https://…', apply: 'Toepassen', removeLink: 'Link verwijderen',
         table: 'Tabel', addRow: 'Rij toevoegen', addColumn: 'Kolom toevoegen', deleteTable: 'Tabel verwijderen',
         image: 'Afbeelding', imagePlaceholder: 'https://… (afbeeldings-URL)',
-        font: 'Lettertype', fontDefault: 'Standaard'
+        font: 'Lettertype', fontDefault: 'Standaard',
+        symbols: 'Symbolen'
     },
     it: {
         bold: 'Grassetto', italic: 'Corsivo', underline: 'Sottolineato', strike: 'Barrato',
@@ -91,7 +97,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         link: 'Link', linkPlaceholder: 'https://…', apply: 'Applica', removeLink: 'Rimuovi link',
         table: 'Tabella', addRow: 'Aggiungi riga', addColumn: 'Aggiungi colonna', deleteTable: 'Elimina tabella',
         image: 'Immagine', imagePlaceholder: 'https://… (URL immagine)',
-        font: 'Carattere', fontDefault: 'Predefinito'
+        font: 'Carattere', fontDefault: 'Predefinito',
+        symbols: 'Simboli'
     },
     pt: {
         bold: 'Negrito', italic: 'Itálico', underline: 'Sublinhado', strike: 'Tachado',
@@ -100,7 +107,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         link: 'Link', linkPlaceholder: 'https://…', apply: 'Aplicar', removeLink: 'Remover link',
         table: 'Tabela', addRow: 'Adicionar linha', addColumn: 'Adicionar coluna', deleteTable: 'Excluir tabela',
         image: 'Imagem', imagePlaceholder: 'https://… (URL da imagem)',
-        font: 'Fonte', fontDefault: 'Padrão'
+        font: 'Fonte', fontDefault: 'Padrão',
+        symbols: 'Símbolos'
     }
 };
 

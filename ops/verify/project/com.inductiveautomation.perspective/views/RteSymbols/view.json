@@ -1,0 +1,405 @@
+{
+ "custom": {
+  "doc": "<p>Motor M-12: running at 98</p>",
+  "rootEvents": 0
+ },
+ "propConfig": {
+  "custom.doc": {
+   "persistent": true
+  },
+  "custom.rootEvents": {
+   "persistent": true
+  }
+ },
+ "params": {},
+ "props": {
+  "defaultSize": {
+   "width": 1100,
+   "height": 760
+  }
+ },
+ "root": {
+  "type": "ia.container.coord",
+  "version": 0,
+  "props": {},
+  "meta": {
+   "name": "root"
+  },
+  "children": [
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "Symbols menu (#285). Left: French panel editor, config.symbols replaces the groups; the banner below is a later sibling the menu paints over. Right: menu off (the button toggles it, keeping the draft), and a Dutch editor in a scrolling container.",
+     "style": {
+      "fontSize": "13px"
+     }
+    },
+    "meta": {
+     "name": "help"
+    },
+    "position": {
+     "x": 16,
+     "y": 10,
+     "width": 880,
+     "height": 40
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "locale": "fr",
+      "symbols": {
+       "mode": "replace",
+       "groups": [
+        {
+         "id": "resistance",
+         "symbols": [
+          "\u03a9",
+          "k\u03a9"
+         ]
+        },
+        {
+         "id": "line3",
+         "name": "Ligne 3",
+         "symbols": [
+          "L3-A",
+          "L3-B",
+          "\u2713",
+          "Joint d'\u00e9tanch\u00e9it\u00e9 remplac\u00e9 (r\u00e9f. 4471-B)"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    "custom": {},
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.doc"
+       }
+      }
+     }
+    },
+    "events": {
+     "component": {
+      "onSave": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# Persist the saved document; the binding round-trips it back.\n\tself.view.custom.doc = event.content"
+        }
+       }
+      ]
+     },
+     "dom": {
+      "onClick": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# An author's DOM handler on the editor's root: the symbols menu's\n\t# clicks and keys must not reach it (the popup is portalled).\n\tself.view.custom.rootEvents = self.view.custom.rootEvents + 1"
+       }
+      },
+      "onKeyDown": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# An author's DOM handler on the editor's root: the symbols menu's\n\t# clicks and keys must not reach it (the popup is portalled).\n\tself.view.custom.rootEvents = self.view.custom.rootEvents + 1"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "rtePanel"
+    },
+    "position": {
+     "x": 16,
+     "y": 56,
+     "width": 380,
+     "height": 240
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "Later sibling: the menu paints above this banner.",
+     "style": {
+      "fontSize": "12px",
+      "backgroundColor": "#f6d365",
+      "padding": "8px",
+      "alignItems": "flex-start"
+     }
+    },
+    "meta": {
+     "name": "banner"
+    },
+    "position": {
+     "x": 16,
+     "y": 300,
+     "width": 380,
+     "height": 200
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "style": {
+      "fontSize": "12px"
+     }
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "expr",
+       "config": {
+        "expression": "'root events: ' + {view.custom.rootEvents}"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "rootEventsLabel"
+    },
+    "position": {
+     "x": 16,
+     "y": 504,
+     "width": 380,
+     "height": 22
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "features": {
+       "symbols": false
+      }
+     }
+    },
+    "custom": {},
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.doc"
+       }
+      }
+     }
+    },
+    "events": {
+     "component": {
+      "onSave": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# Persist the saved document; the binding round-trips it back.\n\tself.view.custom.doc = event.content"
+        }
+       }
+      ]
+     }
+    },
+    "meta": {
+     "name": "rteNoSymbols"
+    },
+    "position": {
+     "x": 420,
+     "y": 56,
+     "width": 660,
+     "height": 240
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Toggle the symbols menu (right editor)"
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\trte = self.getSibling('rteNoSymbols')\n\trte.props.config.features.symbols = not rte.props.config.features.symbols"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "toggleSymbols"
+    },
+    "position": {
+     "x": 420,
+     "y": 304,
+     "width": 340,
+     "height": 32
+    }
+   },
+   {
+    "type": "ia.container.flex",
+    "version": 0,
+    "props": {
+     "direction": "column",
+     "style": {
+      "overflow": "auto",
+      "borderStyle": "solid",
+      "borderWidth": "1px",
+      "borderColor": "#cbd2d9"
+     }
+    },
+    "meta": {
+     "name": "scrollBox"
+    },
+    "position": {
+     "x": 420,
+     "y": 344,
+     "width": 660,
+     "height": 150
+    },
+    "children": [
+     {
+      "type": "ia.display.label",
+      "version": 0,
+      "props": {
+       "text": "Scrolling container: scroll down to move the editor's toolbar out of sight.",
+       "style": {
+        "fontSize": "12px"
+       }
+      },
+      "meta": {
+       "name": "scrollTop"
+      },
+      "position": {
+       "basis": "40px",
+       "shrink": 0
+      }
+     },
+     {
+      "type": "mustrysolutions.perspective.input.richtexteditor",
+      "version": 0,
+      "props": {
+       "config": {
+        "mode": "edit",
+        "locale": "nl"
+       }
+      },
+      "meta": {
+       "name": "rteScrolled"
+      },
+      "position": {
+       "basis": "160px",
+       "shrink": 0
+      }
+     },
+     {
+      "type": "ia.display.label",
+      "version": 0,
+      "props": {
+       "text": "(space below the editor, so the container can scroll it away)",
+       "style": {
+        "fontSize": "12px"
+       }
+      },
+      "meta": {
+       "name": "scrollSpacer"
+      },
+      "position": {
+       "basis": "400px",
+       "shrink": 0
+      }
+     }
+    ]
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "theme",
+     "style": {
+      "fontSize": "11px",
+      "color": "#8a8f98",
+      "textAlign": "right"
+     }
+    },
+    "meta": {
+     "name": "theme_caption"
+    },
+    "position": {
+     "x": 924,
+     "y": 18,
+     "width": 44,
+     "height": 16
+    }
+   },
+   {
+    "type": "ia.input.dropdown",
+    "version": 0,
+    "props": {
+     "options": [
+      {
+       "value": "light",
+       "label": "light"
+      },
+      {
+       "value": "light-warm",
+       "label": "light-warm"
+      },
+      {
+       "value": "light-cool",
+       "label": "light-cool"
+      },
+      {
+       "value": "dark",
+       "label": "dark"
+      },
+      {
+       "value": "dark-warm",
+       "label": "dark-warm"
+      },
+      {
+       "value": "dark-cool",
+       "label": "dark-cool"
+      }
+     ],
+     "allowClear": false
+    },
+    "propConfig": {
+     "props.value": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "session.props.theme"
+       }
+      },
+      "onChange": {
+       "enabled": true,
+       "script": "\tval = currentValue.value if currentValue else None\n\tif val and val != self.session.props.theme:\n\t\tself.session.props.theme = val\n"
+      }
+     }
+    },
+    "meta": {
+     "name": "theme_dropdown"
+    },
+    "position": {
+     "x": 972,
+     "y": 12,
+     "width": 104,
+     "height": 28
+    }
+   }
+  ]
+ }
+}

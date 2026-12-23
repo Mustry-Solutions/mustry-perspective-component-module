@@ -2,6 +2,8 @@
 // Kept separate (and PropertyTree-thin) so it stays testable with a fake reader.
 import { PropertyTree } from '@inductiveautomation/perspective-client';
 import { RteLabels, rteLabelBase } from '../../shared/labels/richtext';
+import { symbolGroupNames } from '../../shared/labels/symbols';
+import { NamedSymbolGroup, readSymbolConfig, resolveSymbolGroups } from '../../shared/symbols';
 import { ALL_FEATURES, RteFeatures } from './richTextLogic';
 
 export type RteMode = 'edit' | 'display';
@@ -19,6 +21,8 @@ export interface RichTextProps {
     fonts: string[];
     content: string;
     imageLibrary: Array<{ label: string; src: string }>;
+    /** The symbols menu's groups: config.symbols merged into the built-in table. */
+    symbolGroups: NamedSymbolGroup[];
 }
 
 export function mapRteProps(tree: PropertyTree): RichTextProps {
@@ -54,6 +58,10 @@ export function mapRteProps(tree: PropertyTree): RichTextProps {
                 const o = (e || {}) as { label?: unknown; src?: unknown };
                 return { label: String(o.label ?? ''), src: String(o.src ?? '') };
             })
-            .filter((e: { label: string; src: string }) => e.src.length > 0)
+            .filter((e: { label: string; src: string }) => e.src.length > 0),
+        symbolGroups: resolveSymbolGroups(readSymbolConfig({
+            mode: tree.readString('config.symbols.mode', 'extend'),
+            groups: tree.readArray('config.symbols.groups', [])
+        }), symbolGroupNames(locale))
     };
 }

@@ -1,6 +1,7 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { ConfirmButton } from './ConfirmButton';
+import { themeOf } from './portalTheme';
 
 interface RowMenuProps {
     /** Accessible name of the ⋯ button ("More actions <item>"). */
@@ -28,21 +29,6 @@ const CONFIRM_DELETE_MS = 4000;
 
 /** The admin theme variables the popup's styles read. */
 const THEME_VARS = ['--adm-accent-soft', '--adm-text', '--adm-border', '--adm-bg', '--adm-danger'];
-
-/** The manager's resolved theme at `el`: the portalled popup sits outside the
- *  manager's root, so an author's per-component --adm-* override (or the font)
- *  would otherwise fall back to the defaults. */
-function themeOf(el: HTMLElement): React.CSSProperties {
-    const cs = window.getComputedStyle(el);
-    const theme: { [k: string]: string } = { fontFamily: cs.fontFamily };
-    THEME_VARS.forEach((v) => {
-        const value = cs.getPropertyValue(v).trim();
-        if (value) {
-            theme[v] = value;
-        }
-    });
-    return theme as React.CSSProperties;
-}
 
 /**
  * The rail rows' ⋯ menu (Duplicate / two-step Delete). The button is
@@ -86,7 +72,7 @@ export class RowMenu extends React.Component<RowMenuProps, RowMenuState> {
         // document.body, out of the Tab order, so focus moves into it.
         const fromKeyboard = e.detail === 0;
         this.setState({
-            open: true, confirming: false, theme: themeOf(this.btnEl!),
+            open: true, confirming: false, theme: themeOf(this.btnEl!, THEME_VARS),
             top: rect.bottom + 2,
             left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8))
         }, () => {

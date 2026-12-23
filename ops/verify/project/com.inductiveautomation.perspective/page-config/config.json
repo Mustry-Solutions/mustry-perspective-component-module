@@ -120,6 +120,10 @@
    "viewPath": "RteDemo",
    "viewParams": {}
   },
+  "/rte-symbols": {
+   "viewPath": "RteSymbols",
+   "viewParams": {}
+  },
   "/code": {
    "viewPath": "CodeDemo",
    "viewParams": {}

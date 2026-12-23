@@ -51,7 +51,20 @@
       "fonts": [
        "Georgia",
        "Courier New"
-      ]
+      ],
+      "symbols": {
+       "groups": [
+        {
+         "id": "site",
+         "name": "Site",
+         "symbols": [
+          "P-101",
+          "P-102",
+          "\u2713"
+         ]
+        }
+       ]
+      }
      },
      "data": {
       "imageLibrary": [

@@ -90,6 +90,11 @@
               "type": "boolean",
               "default": true,
               "description": "Interactive checklists. In display mode checkboxes stay clickable and fire onTaskToggle — operators check off procedure steps."
+            },
+            "symbols": {
+              "type": "boolean",
+              "default": true,
+              "description": "Toolbar menu that inserts engineering symbols and units (°, Ω, µF, ±, ¼…) at the cursor as plain text. Groups come from config.symbols."
             }
           }
         },
@@ -201,6 +206,10 @@
             "fontDefault": {
               "type": "string",
               "description": "Font picker's theme-default entry."
+            },
+            "symbols": {
+              "type": "string",
+              "description": "Symbols menu button tooltip."
             }
           }
         },
@@ -223,6 +232,48 @@
             "type": "string"
           },
           "default": []
+        },
+        "symbols": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Groups of the symbols menu (config.features.symbols). Built-in group ids: degree, temperature, fraction, math, greekLower, greekUpper, resistance, capacitance, voltage, current, power, pressure, length, flow. Their names follow config.locale.",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "extend",
+                "replace"
+              ],
+              "default": "extend",
+              "description": "'extend' = the built-in groups plus 'groups': an entry with a built-in id updates that group in place, any other entry is added after them. 'replace' = only 'groups'."
+            },
+            "groups": {
+              "type": "array",
+              "default": [],
+              "description": "Custom groups, in menu order. An entry whose id is already in the menu (built in, or an earlier entry) updates that group: its name and symbols when given, the existing ones otherwise.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "A built-in id overrides that group; any other id (or none) adds a group."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Menu name. Optional for a built-in id, which then keeps its translated name. Without one, a custom group is named by its id, else its first symbols."
+                  },
+                  "symbols": {
+                    "type": "array",
+                    "description": "Entries to offer, each inserted as written: a symbol or a short unit such as 'kΩ'. Leave the key out to keep a built-in group's symbols (e.g. to rename it, or to pick it in 'replace' mode); an empty list hides the group.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },

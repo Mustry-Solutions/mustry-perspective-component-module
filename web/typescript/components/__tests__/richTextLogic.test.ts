@@ -1,4 +1,6 @@
-import { charCountOf, countChars, fillLabel, graphemeTailLength, plainTextOf, sanitizeUrl, wordCountOf } from '../richtext/richTextLogic';
+import {
+    ALL_FEATURES, charCountOf, countChars, fillLabel, graphemeTailLength, plainTextOf, sanitizeUrl, schemaFeaturesKey, wordCountOf
+} from '../richtext/richTextLogic';
 
 describe('sanitizeUrl', () => {
     it('allows http/https/mailto/tel', () => {
@@ -178,5 +180,16 @@ describe('imageSrcWithinPolicy (every image path: parse, render, toolbar, pasted
         expect(imageSrcWithinPolicy('javascript:alert(1)', 256)).toBeNull();
         expect(imageSrcWithinPolicy('data:text/html,<b>x</b>', 256)).toBeNull();
         expect(imageSrcWithinPolicy(null, 256)).toBeNull();
+    });
+});
+
+describe('schemaFeaturesKey: which feature changes rebuild the editor', () => {
+    it('toggling the symbols menu keeps the key, so the editor (undo, cursor) survives', () => {
+        expect(schemaFeaturesKey({ ...ALL_FEATURES, symbols: false })).toBe(schemaFeaturesKey(ALL_FEATURES));
+    });
+
+    it('toggling a feature that shapes the schema changes it', () => {
+        expect(schemaFeaturesKey({ ...ALL_FEATURES, bold: false })).not.toBe(schemaFeaturesKey(ALL_FEATURES));
+        expect(schemaFeaturesKey({ ...ALL_FEATURES, checklist: false })).not.toBe(schemaFeaturesKey(ALL_FEATURES));
     });
 });
