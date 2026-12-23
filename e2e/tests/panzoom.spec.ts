@@ -257,7 +257,7 @@ test('panzoom sync: a view can go back to a position it wrote before', async ({ 
 // --- sync group across sessions (/panzoom-tag-sync): one view per session,
 // state.zoom, state.center.x and state.center.y bound to memory tags.
 
-test('panzoom sync across sessions: a tag-backed pair follows each other', async ({ browser }) => {
+test('panzoom sync across sessions: a tag-backed group follows each other, and a late session joins it', async ({ browser }) => {
     const errors: string[] = [];
     const open = async () => {
         const ctx = await browser.newContext();
@@ -311,7 +311,17 @@ test('panzoom sync across sessions: a tag-backed pair follows each other', async
     await two.page.getByRole('button', { name: 'Tags: fly to Pump 3' }).click();
     await expect(one.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
     await expect(two.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
-    await synced();
+    const flown = await synced();
+
+    // a session that opens later joins at the group's position, and its
+    // startup does not send the running group home
+    const three = await open();
+    await expect(three.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await expect.poll(() => transform(three.page), { timeout: 10_000 }).toBe(flown);
+    await one.page.waitForTimeout(1000);
+    expect(await synced()).toBe(flown);
+    await expect(one.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await three.ctx.close();
 
     await one.page.getByRole('button', { name: 'Tags: home' }).click();
     expect(await synced()).toBe(home);
