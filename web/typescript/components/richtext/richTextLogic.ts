@@ -270,21 +270,35 @@ interface HtmlChip {
     label: string | null;
 }
 
+// Elements without an end tag: never wait for one inside a chip.
+const VOID_NAME = /^(?:area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/;
+
 /**
  * scanHtml, with each mention span folded into one chip piece. Whatever is
  * inside the span is skipped: the mention node is a leaf, so the editor
- * shows "@label" there, never the span's own content.
+ * shows "@label" there, never the span's own content. The chip ends at its
+ * own end tag, or, left unclosed, at the end tag of an element around it
+ * (a browser closes the span there), which then goes on as usual.
  */
 function scanChips(html: string, visit: (piece: HtmlPiece | HtmlChip) => void): void {
-    let chip: { from: number; id: string; label: string | null; depth: number } | null = null;
+    interface OpenChip { from: number; id: string; label: string | null; inside: Map<string, number> }
+    let chip: OpenChip | null = null;
+    const finish = (c: OpenChip, to: number): void => {
+        visit({ kind: 'chip', from: c.from, to, id: c.id, label: c.label });
+        chip = null;
+    };
     scanHtml(html, (p) => {
         if (chip) {
-            if (p.name === 'span' && p.kind !== 'text') {
-                chip.depth += p.kind === 'open' ? 1 : -1;
-                if (chip.depth === 0) {
-                    visit({ kind: 'chip', from: chip.from, to: p.to, id: chip.id, label: chip.label });
-                    chip = null;
-                }
+            const opened = chip.inside.get(p.name) || 0;
+            if (p.kind === 'open' && !VOID_NAME.test(p.name)) {
+                chip.inside.set(p.name, opened + 1);
+            } else if (p.kind === 'close' && opened > 0) {
+                chip.inside.set(p.name, opened - 1);
+            } else if (p.kind === 'close' && p.name === 'span') {
+                finish(chip, p.to);
+            } else if (p.kind === 'close') {
+                finish(chip, p.from);
+                visit(p);
             }
             return;
         }
@@ -292,15 +306,14 @@ function scanChips(html: string, visit: (piece: HtmlPiece | HtmlChip) => void): 
             const a = attrsOf(p.attrs);
             const id = a['data-type'] === 'mention' && a['data-id'] !== undefined ? a['data-id'].trim() : '';
             if (id) {
-                chip = { from: p.from, id, label: a['data-label'] !== undefined ? a['data-label'] : null, depth: 1 };
+                chip = { from: p.from, id, label: a['data-label'] !== undefined ? a['data-label'] : null, inside: new Map() };
                 return;
             }
         }
         visit(p);
     });
     if (chip) {
-        const c: { from: number; id: string; label: string | null } = chip;
-        visit({ kind: 'chip', from: c.from, to: html.length, id: c.id, label: c.label });
+        finish(chip, html.length);
     }
 }
 

@@ -260,6 +260,14 @@ describe('a mention in the text outputs', () => {
         expect(textOutputsOf(stale, false, labelFor).plainText).toBe('Ask @Mia Vermeer and @The Boss');
     });
 
+    it('ends an unclosed chip at the end tag of the block around it', () => {
+        const open = '<p>Hi <span data-type="mention" data-id="ceo" data-label="Ann">@Ann</p><p>more <b>text</b></p>';
+        expect(textOutputsOf(open, true, () => null)).toEqual({ plainText: 'Hi @Ann\nmore text', wordCount: 4, charCount: 'Hi @more text'.length });
+        // Markup opened inside the chip still belongs to it.
+        const inner = '<p><span data-type="mention" data-id="ceo" data-label="Ann"><b>x</b></span> ok</p>';
+        expect(textOutputsOf(inner, true, () => null).plainText).toBe('@Ann ok');
+    });
+
     it('reads a chip as the editor shows it, not by the span\'s own content', () => {
         // The mention node is a leaf: the editor shows "@" + data-label (or the
         // id), whatever text or markup the bound span holds.
