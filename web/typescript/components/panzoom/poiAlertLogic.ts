@@ -15,19 +15,23 @@ export interface PzPaint {
 /** Light fills get this ink, dark ones white. */
 const DARK_INK = 'var(--pz-prio-ink)';
 
-/** Tells whether a string is a valid CSS colour; the browser's answer comes
- *  from PoiOverlays.cssColor. */
-export type PzColorCheck = (value: string) => boolean;
+/** Resolves a POI's `color` to the colour that would actually be drawn, or
+ *  null when it would not show. The browser side is PoiColorProbe. */
+export type PzColorResolve = (value: string) => string | null;
 
-/** The colour rule. A valid `color` wins; otherwise a known priority picks its
+/** Below this alpha a POI colour counts as invisible. */
+export const PZ_MIN_ALPHA = 0.5;
+
+/** The colour rule. A usable `color` wins; otherwise a known priority picks its
  *  theme variable (--pz-prio-critical …, defaults in panzoom.scss); otherwise
  *  the flagged look from before priorities existed (--pz-alert on --pz-bg).
- *  An invalid `color` is ignored: set as --pz-poi it would make the ring, chip
- *  and dot transparent (var() fallbacks don't cover invalid values), hiding the
- *  alarm, and a url() would be fetched as a background image. */
-export function poiPaint(poi: Pick<PzPoi, 'priority' | 'color'>, isColor: PzColorCheck): PzPaint {
-    if (poi.color && isColor(poi.color)) {
-        return { fill: poi.color, ink: hexIsLight(poi.color) ? DARK_INK : '#ffffff' };
+ *  `resolve` hands back the colour as the browser computed it, so the paint
+ *  never carries a var(), a url() or anything else that could stop it showing. */
+export function poiPaint(poi: Pick<PzPoi, 'priority' | 'color'>, resolve: PzColorResolve): PzPaint {
+    const drawn = poi.color ? resolve(poi.color) : null;
+    if (drawn) {
+        const c = parseComputedColor(drawn);
+        return { fill: drawn, ink: c && c.rgb && isLight(c.rgb) ? DARK_INK : '#ffffff' };
     }
     if (poi.priority >= 0 && poi.priority < PRIORITIES.length) {
         // the whole ramp is light enough for dark text (see panzoom.scss)
@@ -36,19 +40,52 @@ export function poiPaint(poi: Pick<PzPoi, 'priority' | 'color'>, isColor: PzColo
     return { fill: 'var(--pz-alert)', ink: 'var(--pz-bg)' };
 }
 
-/** True for a light #rgb / #rrggbb colour. Anything else (names, rgb(), var())
- *  counts as dark, so it gets white text: the common case for an alarm colour. */
-function hexIsLight(color: string): boolean {
-    const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
-    if (!m) {
-        return false;
+/** Judge a POI colour by what the browser computed for it (`computed`: the
+ *  background-color of a probe that was given `value`). A value the browser
+ *  rejects, or that only resolves later to nothing (var() without a usable
+ *  fallback, a variable holding a length), computes to the probe's default,
+ *  transparent. Returns the computed colour when it shows, else null: too
+ *  transparent (below PZ_MIN_ALPHA), unparseable, or built on currentColor,
+ *  which follows the chip's own text colour and so can vanish into it. */
+export function usableColor(value: string, computed: string): string | null {
+    if (/currentcolor/i.test(value)) {
+        return null;
     }
-    const h = m[1].length === 3 ? m[1].replace(/./g, (c) => c + c) : m[1];
-    const lin = (i: number): number => {
-        const c = parseInt(h.slice(i, i + 2), 16) / 255;
+    const c = parseComputedColor(computed);
+    return c && c.a >= PZ_MIN_ALPHA ? computed.trim() : null;
+}
+
+/** A computed colour: rgb()/rgba() and color(srgb …) give the channels (0-255);
+ *  other spaces (oklch(), lab() …) only their alpha. Null when unparseable. */
+export function parseComputedColor(computed: string):
+    { rgb: [number, number, number] | null; a: number } | null {
+    const s = computed.trim().toLowerCase();
+    let m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(s);
+    if (m) {
+        return { rgb: [Number(m[1]), Number(m[2]), Number(m[3])], a: m[4] === undefined ? 1 : Number(m[4]) };
+    }
+    m = /^color\(srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+%?)\s*)?\)$/.exec(s);
+    if (m) {
+        return { rgb: [Number(m[1]) * 255, Number(m[2]) * 255, Number(m[3]) * 255], a: alpha(m[4]) };
+    }
+    m = /^(?:color|lab|lch|oklab|oklch|hsla?|hwb)\([^/()]*(?:\/\s*([\d.]+%?)\s*)?\)$/.exec(s);
+    return m ? { rgb: null, a: alpha(m[1]) } : null;
+}
+
+function alpha(text: string | undefined): number {
+    if (text === undefined) {
+        return 1;
+    }
+    return text.endsWith('%') ? Number(text.slice(0, -1)) / 100 : Number(text);
+}
+
+/** True when dark text reads better than white on this colour. */
+function isLight(rgb: [number, number, number]): boolean {
+    const lin = (v: number): number => {
+        const c = v / 255;
         return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     };
-    const lum = 0.2126 * lin(0) + 0.7152 * lin(2) + 0.0722 * lin(4);
+    const lum = 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
     // the luminance where black and white text have equal contrast
     return lum > 0.179;
 }
@@ -92,7 +129,7 @@ export const PZ_EDGE_INSET_Y = 18;
  *  would, points at it, takes its colour and flies to it, and no two
  *  indicators overlap. `toViewport` maps content to viewport px. */
 export function poiAlertMarks(pois: PzPoi[], toViewport: (pt: PzPoint) => PzPoint,
-                              viewportW: number, viewportH: number, isColor: PzColorCheck):
+                              viewportW: number, viewportH: number, resolve: PzColorResolve):
     { pulses: PzPulse[]; edges: PzEdgeMark[] } {
     const pulses: PzPulse[] = [];
     const off: { poi: PzPoi; index: number; x: number; y: number; angle: number }[] = [];
@@ -103,7 +140,7 @@ export function poiAlertMarks(pois: PzPoi[], toViewport: (pt: PzPoint) => PzPoin
         const pt = toViewport({ x: poi.x, y: poi.y });
         const ind = edgeIndicator(pt, viewportW, viewportH, PZ_EDGE_INSET_X, PZ_EDGE_INSET_Y);
         if (ind.onScreen) {
-            pulses.push({ poi, index, x: pt.x, y: pt.y, paint: poiPaint(poi, isColor) });
+            pulses.push({ poi, index, x: pt.x, y: pt.y, paint: poiPaint(poi, resolve) });
         } else {
             off.push({ poi, index, x: ind.x, y: ind.y, angle: ind.angle });
         }
@@ -115,7 +152,7 @@ export function poiAlertMarks(pois: PzPoi[], toViewport: (pt: PzPoint) => PzPoin
         if (near) {
             near.count++;
         } else {
-            edges.push({ poi: o.poi, index: o.index, count: 1, x: o.x, y: o.y, angle: o.angle, paint: poiPaint(o.poi, isColor) });
+            edges.push({ poi: o.poi, index: o.index, count: 1, x: o.x, y: o.y, angle: o.angle, paint: poiPaint(o.poi, resolve) });
         }
     }
     return { pulses, edges };

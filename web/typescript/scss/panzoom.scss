@@ -314,3 +314,9 @@
 .mustry-pz-mini-placeholder {
     background: var(--pz-canvas);
 }
+
+// Hidden element PoiColorProbe resolves POI colours on, inside the component so
+// theme variables resolve as they do for the marks.
+.mustry-pz-color-probe {
+    display: none;
+}

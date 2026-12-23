@@ -91,9 +91,10 @@ embeds `SynopticDemo` (2400×1500) with fly-to buttons.
       ring, edge chip and minimap dot of one POI always share a colour.
       Critical red, High orange, Medium yellow, Low blue, Diagnostic grey,
       all with dark text; no priority keeps the plain alert look. A valid
-      `color` wins; an invalid one (Valve 8 "redd", Valve 9 a `url()`)
-      shows the priority colour instead. "Silo 2: Low/Critical" recolours
-      live. Readable on the light and dark session themes.
+      `color` wins; one that would not show (Valve 8 "redd", Valve 9 a
+      `url()`, or `transparent`, `var(--nope)` or `currentColor` typed into
+      the field) shows the priority colour instead. "Silo 2: Low/Critical"
+      recolours live. Readable on the light and dark session themes.
 - [ ] **Grouped chips**: Pump 3/4/5 off screen east show ONE chip with a
       count badge "3", in Critical red, named for Pump 4; clicking it flies
       to Pump 4. "Toggle Pump 4 alarm" regroups to "2", led by Pump 3. While

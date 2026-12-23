@@ -18,7 +18,8 @@ import {
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
-import { PoiOverlays, cssColor } from './PoiOverlays';
+import { PoiOverlays } from './PoiOverlays';
+import { PoiColorProbe } from './poiColorProbe';
 import { poiAlertMarks } from './poiAlertLogic';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
@@ -63,7 +64,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private contentRef = React.createRef<HTMLDivElement>();
     // the minimap's content preview: an inert clone of the embedded view
     private snapshot = new MinimapSnapshot(() => this.contentRef.current);
-    private pendingTarget = '';   // state.target pre-set before the first measure
+    private pendingTarget = '';
+    // resolves POI colours as drawn here, so an invisible one is ignored
+    private colorProbe = new PoiColorProbe();   // state.target pre-set before the first measure
 
     // Pan/pinch/wheel/double-click live in the controller; it reads the live
     // viewport and hands releases back to the animation machinery here.
@@ -488,6 +491,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 contentH={c.h}
                 preview={p.minimap.preview}
                 pois={p.pois}
+                resolveColor={this.colorProbe.resolve}
                 onPointerDown={this.onMiniPointerDown}
                 onPoiClick={(poi) => this.flyToPoi(poi)}
             />
@@ -502,7 +506,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             return null;
         }
         const marks = poiAlertMarks(this.props.props.pois,
-            (pt) => contentToViewportPt(pt, vp, viewportW, viewportH), viewportW, viewportH, cssColor);
+            (pt) => contentToViewportPt(pt, vp, viewportW, viewportH), viewportW, viewportH, this.colorProbe.resolve);
         return <PoiOverlays {...marks} labels={this.labels()} onFly={(poi) => this.flyToPoi(poi)} />;
     }
 
@@ -566,6 +570,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const mountPath = `${store.view.mountPath}.pz${store.addressPath.join('_')}`;
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
+                <span className="mustry-pz-color-probe" ref={this.colorProbe.attach} aria-hidden="true" />
                 <div
                     className="mustry-pz-viewport"
                     ref={this.viewportRef}

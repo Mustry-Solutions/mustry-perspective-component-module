@@ -17,7 +17,7 @@ On a large drawing the operator should not miss an alarm because it is outside t
 
 - `flagged`: shows the POI's marks. Nothing shows without it, whatever the priority.
 - `priority`: `Diagnostic`, `Low`, `Medium`, `High` or `Critical` (any case), or `0` to `4`. Colours the marks and decides which POI leads a group.
-- `color`: any CSS colour. Overrides the priority colour. A value the browser does not accept as a colour (a typo, a `url()`) is ignored, so the priority colour still shows.
+- `color`: any CSS colour. Overrides the priority colour. The component checks the colour as the browser resolves it inside the component, so theme variables work. A value that would not show is ignored and the priority colour shows instead: anything the browser rejects (a typo, a `url()`), a `var()` that resolves to nothing or to a non-colour, `transparent` or less than 50% opaque, and anything built on `currentColor`. A colour that comes from a theme variable is re-checked at most once a second, on the next redraw.
 
 A flagged POI gets a pulse ring while it is on screen, a clickable chip at the viewport edge (arrow toward it) while it is off screen, and a coloured dot on the minimap. All three take the same colour: `color` if set, else the priority's colour, else `--pz-alert` (the look before priorities existed).
 
@@ -76,7 +76,7 @@ if saved:
 
 Override the `--pz-*` variables via a style class / project stylesheet: `--pz-accent`, `--pz-alert`, `--pz-text`, `--pz-muted`, `--pz-border`, `--pz-bg`, `--pz-canvas`.
 
-Alarm priority colours: `--pz-prio-critical` (`#ff4d4f`), `--pz-prio-high` (`#ff8a3d`), `--pz-prio-medium` (`#f2c94c`), `--pz-prio-low` (`#5ab0f0`) and `--pz-prio-diagnostic` (`#a0a8b5`), the same ramp as the Idle Guard's alarm banner. The text on a priority chip uses `--pz-prio-ink` (`#111827`), so keep the ramp light. A POI's own `color` gets dark or white text depending on how light it is (hex colours only; other forms get white).
+Alarm priority colours: `--pz-prio-critical` (`#ff4d4f`), `--pz-prio-high` (`#ff8a3d`), `--pz-prio-medium` (`#f2c94c`), `--pz-prio-low` (`#5ab0f0`) and `--pz-prio-diagnostic` (`#a0a8b5`), the same ramp as the Idle Guard's alarm banner. The text on a priority chip uses `--pz-prio-ink` (`#111827`), so keep the ramp light. A POI's own `color` gets dark or white text depending on how light it is; colours the browser keeps in a space like `oklch()` get white.
 
 > Manual test checklist: [`docs/panzoom-manual-test.md`](../panzoom-manual-test.md).
 >

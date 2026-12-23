@@ -464,3 +464,49 @@ test('panzoom alarms: an invalid color never hides an alarm', async ({ page }) =
     await page.waitForTimeout(500);
     expect(probed).toEqual([]);
 });
+
+test('panzoom alarms: a colour that would not show is ignored, whatever form it takes', async ({ page }) => {
+    const probed: string[] = [];
+    page.on('request', (r) => {
+        if (r.url().includes('pz-poi-probe')) probed.push(r.url());
+    });
+    await openRoute(page, '/panzoom-alarms', '.mustry-panzoom');
+    const ring = page.locator('.mustry-pz-pulse').nth(1);            // Valve 8, Critical
+    const dot = page.locator('.mustry-pz-mini-poi[title="Valve 8"]');
+    const chip = page.getByRole('button', { name: 'Valve 9, priority High' });
+    const field = page.locator('input[placeholder="Valve 8/9 color"]');
+    const NAVY = 'rgb(30, 58, 138)';
+    const setColor = async (value: string) => {
+        await field.fill(value);
+        await field.press('Enter');
+        await expect(page.getByText(`Valve 8/9 color: ${value}`, { exact: true })).toBeVisible();
+    };
+    const dotColor = () => dot.evaluate((e) => getComputedStyle(e, '::after').backgroundColor);
+    for (const value of [
+        'transparent', '#f000', '#ff000000', 'rgba(255,0,0,0)', 'rgb(255 0 0 / 0%)',
+        'color-mix(in srgb, red 0%, transparent)', 'rgba(255,0,0,0.02)',
+        'var(--nope, redd)', 'var(--nope, 5px)', 'var(--nope)', 'var(--borderRadius)', 'currentColor',
+        'var(--nope,) url(/pz-poi-probe.png)', 'var(--nope, url(/pz-poi-probe.png))'
+    ]) {
+        // a usable colour first, so every check below runs against the new value
+        await setColor('#1e3a8a');
+        await expect.poll(() => borderColor(ring)).toBe(NAVY);
+        await expect.poll(() => background(chip)).toBe(NAVY);
+        expect(await chip.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 255, 255)');
+        await setColor(value);
+        await expect.poll(() => borderColor(ring)).not.toBe(NAVY);
+        await expect.poll(() => background(chip)).not.toBe(NAVY);
+        expect.soft(await borderColor(ring), `ring with ${value}`).toBe(CRITICAL);
+        expect.soft(await dotColor(), `dot with ${value}`).toBe(CRITICAL);
+        expect.soft(await background(chip), `chip with ${value}`).toBe(HIGH);
+        expect.soft(await chip.evaluate((e) => getComputedStyle(e).color), `chip text with ${value}`)
+            .toBe('rgb(17, 24, 39)');
+        expect.soft(await chip.evaluate((e) => getComputedStyle(e).backgroundImage), `chip image with ${value}`)
+            .toBe('none');
+    }
+    // a theme variable that holds a colour still works
+    await setColor('var(--pz-prio-low)');
+    await expect.poll(() => background(chip)).toBe(LOW);
+    await page.waitForTimeout(500);
+    expect(probed).toEqual([]);
+});
