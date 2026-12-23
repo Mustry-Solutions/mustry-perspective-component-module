@@ -325,3 +325,87 @@ describe('PanZoomView state writes', () => {
         expect(backDisabled(h)).toBe(true);
     });
 });
+
+// The alarm edge indicators, clicked through the chip PoiOverlays renders.
+describe('PanZoomView alarm indicators', () => {
+    // From home (400, 400) the pumps are off to the right and share one chip led
+    // by Critical Pump 4; Silo 2 is off the bottom with a chip of its own.
+    const ALARMS = [
+        { name: 'Pump 3', x: 1900, y: 400, zoom: 1.5, flagged: true, priority: 'High' },
+        { name: 'Pump 4', x: 2000, y: 400, zoom: 1.5, flagged: true, priority: 'Critical' },
+        { name: 'Silo 2', x: 600, y: 1200, zoom: 1.5, flagged: true, priority: 'Low' }
+    ];
+
+    function alarms(config: Tree = {}): Harness {
+        const h = mount({}, { home: { x: 400, y: 400, zoom: 1 }, ...config });
+        update(h, (t) => ({ ...t, data: { pois: ALARMS } }));
+        return h;
+    }
+
+    /** The edge chips on screen, by accessible name, with their click. */
+    function chips(h: Harness): Map<string, () => void> {
+        const out = new Map<string, () => void>();
+        const visit = (node: React.ReactNode): void => {
+            React.Children.forEach(node, (el) => {
+                if (!React.isValidElement(el)) {
+                    return;
+                }
+                const p = el.props as { className?: string; 'aria-label'?: string; onClick?: () => void; children?: React.ReactNode };
+                if (typeof el.type === 'function' && el.type.name === 'PoiOverlays') {
+                    visit((el.type as (q: unknown) => React.ReactNode)(el.props));
+                } else if (p.className === 'mustry-pz-indicator' && p.onClick) {
+                    out.set(p['aria-label'] || '', p.onClick);
+                }
+                visit(p.children);
+            });
+        };
+        visit(h.c.render());
+        return out;
+    }
+
+    function click(h: Harness, name: string): void {
+        const chip = chips(h).get(name);
+        if (!chip) {
+            throw new Error(`no chip "${name}" among ${Array.from(chips(h).keys()).join(', ')}`);
+        }
+        chip();
+        advance(1000);
+    }
+
+    /** The content point in the middle of the viewport (1000 x 500), and the zoom. */
+    function centre(h: Harness): { x: number; y: number; zoom: number } {
+        const t = onScreen(h);
+        return { x: (500 - t.tx) / t.s, y: (250 - t.ty) / t.s, zoom: t.s };
+    }
+
+    const GROUP = '2 flagged, most urgent Pump 4, priority Critical';
+    const SILO = 'Silo 2, priority Low';
+
+    it('a grouped chip flies to its most urgent POI, and Back returns like any POI jump', () => {
+        const h = alarms();
+        const start = onScreen(h);
+        expect(Array.from(chips(h).keys()).sort()).toEqual([GROUP, SILO]);
+        click(h, GROUP);
+        expect(centre(h)).toEqual({ x: expect.closeTo(2000, 0), y: expect.closeTo(400, 0), zoom: 1.5 });
+        expect(backDisabled(h)).toBe(false);
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(true);
+    });
+
+    it('locked: a priority chip still flies to its POI, and nothing is recorded', () => {
+        const h = alarms({ locked: true });
+        click(h, SILO);
+        expect(centre(h)).toEqual({ x: expect.closeTo(600, 0), y: expect.closeTo(1200, 0), zoom: 1.5 });
+        update(h, (t) => ({ ...t, config: { ...(t.config as Tree), locked: false } }));
+        expect(backDisabled(h)).toBe(true);
+    });
+
+    it('locked: a grouped chip still flies to its most urgent POI, and nothing is recorded', () => {
+        const h = alarms({ locked: true });
+        click(h, GROUP);
+        expect(centre(h)).toEqual({ x: expect.closeTo(2000, 0), y: expect.closeTo(400, 0), zoom: 1.5 });
+        update(h, (t) => ({ ...t, config: { ...(t.config as Tree), locked: false } }));
+        expect(backDisabled(h)).toBe(true);
+    });
+});
