@@ -28,10 +28,13 @@ export interface RtePalettes {
  * toward the theme's text colour (`--neutral-90`): darker on a light theme,
  * lighter on a dark one, so they gain contrast in both. Highlights are a
  * colour mixed toward the page background (`--neutral-10`): a light tint on
- * a light theme, a dark one on a dark theme. The percentages are the
- * highest that keep every built-in text colour at 4.5:1 or more on the page
- * and on every built-in highlight, and the theme's text colour on every
- * highlight, in all six stock themes (richTextPaletteContrast.test.ts).
+ * a light theme, a dark one on a dark theme. Every built-in text colour
+ * reaches 4.5:1 or more on the page and on every built-in highlight, and the
+ * theme's text colour on every highlight, in all six stock themes
+ * (richTextPaletteContrast.test.ts). Each text percentage is the highest,
+ * in steps of 5, that keeps this. The highlights share one 20% tint: the
+ * highest step at which yellow and red still keep it (orange, green and
+ * blue would pass at 25%, but one strength reads as one kind of mark).
  * Yellow has no theme variable; mixed toward the background it works on both.
  *
  * NEVER CHANGE THESE STRINGS. Every note coloured from the built-in palette
