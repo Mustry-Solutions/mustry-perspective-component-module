@@ -35,7 +35,8 @@ def _tagName(text):
     name = _encode(text)
     if len(name) <= MAX_NAME:
         return name
-    return "_h" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+    # A byte str is hashed as is: encoding one with non-ASCII bytes fails in Jython.
+    return "_h" + hashlib.sha256(text.encode("utf-8") if isinstance(text, unicode) else text).hexdigest()
 
 
 def _path(user, screen):
