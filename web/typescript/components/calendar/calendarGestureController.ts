@@ -13,8 +13,7 @@ import { cellAt, CellBound, colAtX, commitDecision, CommitKind, GestureFlags, mo
 
 /** The prop values a gesture reads — fetched per event so mid-gesture prop edits are honoured. */
 export interface GestureEnv {
-    editable: boolean;
-    selectable: boolean;
+    selectable: boolean;   // drag-to-create (config.selectable, off when no calendar takes new events)
     dayStartHour: number;
     dayEndHour: number;
     slotMinutes: number;
@@ -22,7 +21,8 @@ export interface GestureEnv {
 
 export interface GestureHost {
     env(): GestureEnv;
-    flags(): GestureFlags;                              // commitDecision inputs
+    canEdit(ev: CalEvent): boolean;                     // config.editable AND the event's calendar allows it
+    flags(ev?: CalEvent): GestureFlags;                 // commitDecision inputs, for the gesture's event
     scrollEl(): HTMLElement | null;                     // the time-grid scroll container
     monthEl(): HTMLElement | null;                      // the month-view weeks container
     resolveColor(ev: CalEvent): string | undefined;     // preview ghost colour
@@ -54,14 +54,14 @@ export class CalendarGestureController extends DragGestureController<Gesture, Pr
             mode: 'move', ev, startClientX: e.clientX, startClientY: e.clientY,
             origStartMin: s, origEndMin: end, durationMin: end - s, origDayIso: day, moved: false
         });
-        if (this.host.env().editable) {
+        if (this.host.canEdit(ev)) {
             e.preventDefault();
             this.setPreview({ mode: 'move', eventId: ev.id, title: ev.title, color: this.host.resolveColor(ev), dayIso: day, startMin: s, endMin: end });
         }
     };
 
     startResize = (ev: CalEvent, edge: ResizeEdge, e: React.PointerEvent): void => {
-        if (!this.host.env().editable || !this.begin(e)) {
+        if (!this.host.canEdit(ev) || !this.begin(e)) {
             return;
         }
         e.preventDefault();
@@ -90,7 +90,7 @@ export class CalendarGestureController extends DragGestureController<Gesture, Pr
             mode: 'move', surface: 'month', ev, startClientX: e.clientX, startClientY: e.clientY,
             origStartMin: 0, origEndMin: 0, durationMin: 0, origDayIso: anchor, moved: false
         });
-        if (this.host.env().editable) {
+        if (this.host.canEdit(ev)) {
             e.preventDefault();
             this.setPreview({ mode: 'move', surface: 'month', eventId: ev.id, title: ev.title, dayIso: anchor, startMin: 0, endMin: 0 });
         }
@@ -116,7 +116,8 @@ export class CalendarGestureController extends DragGestureController<Gesture, Pr
     // --- lifecycle hooks (geometry) ------------------------------------------
 
     protected handleMove(e: PointerEvent, g: Gesture): void {
-        const { editable, selectable, dayStartHour, dayEndHour, slotMinutes } = this.host.env();
+        const { selectable, dayStartHour, dayEndHour, slotMinutes } = this.host.env();
+        const editable = !!g.ev && this.host.canEdit(g.ev);
         if (g.surface === 'month') {
             if (!editable) {
                 return;
@@ -151,7 +152,7 @@ export class CalendarGestureController extends DragGestureController<Gesture, Pr
     }
 
     protected decide(g: Gesture, preview: Preview | null): CommitKind | 'none' {
-        return commitDecision(g.mode, g.moved, !!preview, this.host.flags());
+        return commitDecision(g.mode, g.moved, !!preview, this.host.flags(g.ev));
     }
 
     // --- internals ----------------------------------------------------------

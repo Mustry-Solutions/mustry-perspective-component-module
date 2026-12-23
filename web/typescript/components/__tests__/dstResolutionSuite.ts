@@ -263,7 +263,7 @@ export function dstResolutionSuite(processZone: string): void {
                 ['Australia/Lord_Howe', '2026-10-04T02:15', '2026-10-04T02:30']
             ];
             const editor = (start: string, end: string) => ({
-                id: null, title: 'Job', start, end, allDay: false, category: '', description: '', ...editorDefaults()
+                id: null, title: 'Job', start, end, allDay: false, category: '', calendarId: '', description: '', location: '', url: '', ...editorDefaults()
             });
             const local = COLLAPSED.filter((c) => c[0] === processZone);
 

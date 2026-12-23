@@ -1,5 +1,6 @@
-import { DEFAULT_LABELS, mapCalendarProps } from '../calendar/calendarProps';
+import { DEFAULT_LABELS, mapCalendarProps, parseCalendars } from '../calendar/calendarProps';
 import { stubReader } from './_stubReader';
+import { moveResizeSpec } from '../calendar/calendarEditorLogic';
 
 describe('mapCalendarProps (calendar reducer)', () => {
     it('applies defaults when config/data/state are empty', () => {
@@ -9,6 +10,9 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.showMiniNav).toBe(true);
         expect(p.showExport).toBe(false);
         expect(p.showExportIcs).toBe(false);
+        expect(p.showSearch).toBe(false);
+        expect(p.showWorkWeek).toBe(false);
+        expect(p.filter).toBe('');
         expect(p.showLegend).toBe(true);
         expect(p.editable).toBe(false);
         expect(p.selectable).toBe(false);
@@ -17,6 +21,9 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.locale).toBe('');
         expect(p.timezone).toBe('');
         expect(p.showWeekends).toBe(true);
+        expect(p.showWeekNumbers).toBe(false);
+        expect(p.workHours).toBeNull();
+        expect(p.workDays).toEqual([1, 2, 3, 4, 5]);
         expect(p.dayStartHour).toBe(0);
         expect(p.dayEndHour).toBe(24);
         expect(p.scrollToHour).toBe(7);
@@ -42,6 +49,34 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.labels.more).toBe('+{n} autres');
         expect(p.labels.month).toBe('Month');       // untouched keys fall back
         expect(p.labels.editEvent).toBe('Edit event');
+    });
+
+    it('reads showWeekNumbers, and the week label follows the locale pack (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showWeekNumbers: true, locale: 'de-DE' } }));
+        expect(p.showWeekNumbers).toBe(true);
+        expect(p.labels.weekNumber).toBe('KW {n}');
+        expect(mapCalendarProps(stubReader({})).labels.weekNumber).toBe('Week {n}');
+    });
+
+    it('reads the search box toggle and the two-way filter (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showSearch: true }, state: { filter: 'pump' } }));
+        expect(p.showSearch).toBe(true);
+        expect(p.filter).toBe('pump');
+    });
+
+    it('reads the working hours and days (#271)', () => {
+        const p = mapCalendarProps(stubReader({
+            config: { workdayStart: '06:00', workdayEnd: '22:00', workDays: ['monday', 'tuesday', 'saturday'] }
+        }));
+        expect(p.workHours).toEqual({ startMin: 360, endMin: 1320 });
+        expect(p.workDays).toEqual([1, 2, 6]);
+    });
+
+    it('reads the work week toggle and view (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showWorkWeek: true, locale: 'nl' }, state: { view: 'workweek' } }));
+        expect(p.showWorkWeek).toBe(true);
+        expect(p.view).toBe('workweek');
+        expect(p.labels.workWeek).toBe('Werkweek');
     });
 
     it('reads followNow (live follow mode, two-way)', () => {
@@ -171,6 +206,25 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.events[1].status).toBe('done');
         expect(p.events[2].rrule).toBeUndefined();
     });
+
+    it('maps location, url and busy; only an explicit false (or a DB 0) marks an event free (#270)', () => {
+        const busyOf = (busy: unknown) => mapCalendarProps(stubReader({
+            data: { events: [{ id: '1', start: '2026-06-24', busy }] }
+        })).events[0].busy;
+        const p = mapCalendarProps(stubReader({
+            data: { events: [{ id: '1', start: '2026-06-24', location: 'Line 3', url: 'https://x.example/' }] }
+        }));
+        expect(p.events[0]).toMatchObject({ location: 'Line 3', url: 'https://x.example/', busy: undefined });
+        for (const v of [false, 0, '0', 'false', 'FALSE']) {
+            expect(busyOf(v)).toBe(false);
+        }
+        for (const v of [true, 1, 'true', 'yes']) {
+            expect(busyOf(v)).toBe(true);
+        }
+        for (const v of [undefined, null, '']) {
+            expect(busyOf(v)).toBeUndefined();
+        }
+    });
 });
 
 describe('emptyMessageText (empty-badge localization guard)', () => {
@@ -194,5 +248,55 @@ describe('mapCalendarProps config.timezone', () => {
     });
     it('reads an id the browser does not know (a Java-only gateway zone) as browser-local', () => {
         expect(mapCalendarProps(stubReader({ config: { timezone: 'GMT+01:00' } })).timezone).toBe('');
+    });
+});
+
+describe('calendars (#272)', () => {
+    it('no calendars by default, nothing hidden', () => {
+        const p = mapCalendarProps(stubReader({}));
+        expect(p.calendars).toEqual([]);
+        expect(p.hiddenCalendars).toEqual([]);
+    });
+
+    it('reads data.calendars, event.calendarId and state.hiddenCalendars', () => {
+        const p = mapCalendarProps(stubReader({
+            data: {
+                calendars: [{ id: 'prod', name: 'Production', color: '#2e86c1', editable: true }],
+                events: [{ id: 'a', title: 'A', start: '2026-06-17', calendarId: 'prod' }, { id: 'b', title: 'B', start: '2026-06-17' }]
+            },
+            state: { hiddenCalendars: ['prod', '', null] }
+        }));
+        expect(p.calendars).toEqual([{ id: 'prod', name: 'Production', color: '#2e86c1', visible: true, editable: true }]);
+        expect(p.events[0].calendarId).toBe('prod');
+        expect(p.events[1].calendarId).toBeUndefined();
+        expect(p.hiddenCalendars).toEqual(['prod']);
+    });
+
+    it('without calendars a row\'s calendarId column is dropped, so payloads stay as they were', () => {
+        const row = { id: 'a', title: 'A', start: '2026-06-17T09:00:00', end: '2026-06-17T10:00:00', calendarId: 'prod' };
+        const p = mapCalendarProps(stubReader({ data: { events: [row], recurringEvents: [{ ...row, id: 's', rrule: { freq: 'daily' } }] } }));
+        expect(p.events[0]).not.toHaveProperty('calendarId', 'prod');
+        expect(p.events[0].calendarId).toBeUndefined();
+        expect(p.recurringEvents[0].calendarId).toBeUndefined();
+        const spec = moveResizeSpec('move', p.events[0], { start: '2026-06-18T09:00:00', end: '2026-06-18T10:00:00' }, 'UTC');
+        expect(spec.event).not.toHaveProperty('calendarId');
+        expect(spec.previous).not.toHaveProperty('calendarId');
+    });
+
+    it('visible and editable read true unless explicitly off, also from a database', () => {
+        const flags = parseCalendars([
+            { id: 'a' },
+            { id: 'b', editable: false, visible: false },
+            { id: 'c', editable: 0, visible: '0' },
+            { id: 'd', editable: 'FALSE', visible: 'false' },
+            { id: 'e', editable: 1, visible: null }
+        ]).map((c) => [c.id, c.visible, c.editable]);
+        expect(flags).toEqual([['a', true, true], ['b', false, false], ['c', false, false], ['d', false, false], ['e', true, true]]);
+    });
+
+    it('drops entries without an id, keeps the first of a repeated id, names default to the id', () => {
+        const cals = parseCalendars([{ name: 'No id' }, null, { id: 'x', editable: false }, { id: 'x', name: 'Again', editable: true }]);
+        expect(cals).toEqual([{ id: 'x', name: 'x', color: '', visible: true, editable: false }]);
+        expect(parseCalendars([{ id: 'y', name: '' }, { id: 'z', name: null }]).map((c) => c.name)).toEqual(['y', 'z']);
     });
 });

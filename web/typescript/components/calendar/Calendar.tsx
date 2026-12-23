@@ -29,15 +29,31 @@ import {
     eventsToCsv,
     eventsToIcs,
     weekDays,
+    workWeekDays,
     isoDateTime,
     followTickMs,
     followDisarms,
     cursorAfterZoneChange,
     followCursorStale,
     followScrollStale,
-    toggleHiddenCategory,
+    toggleHiddenId,
     filterHiddenCategories,
+    filterHiddenCalendars,
+    withCalendarColor,
+    calendarAllowsEdit,
+    liveRowOf,
+    calendarOf,
+    canCreateEvents,
+    defaultCalendarId,
+    listedCalendars,
+    filterEventsByText,
+    searchHidEvents,
     visibleRangeMs,
+    isoWeek,
+    displayWeekNumber,
+    safeEventUrl,
+    intersectBox,
+    Box,
     CalendarNav,
     CalEvent,
     DayCol,
@@ -59,7 +75,7 @@ import { EnterTracker } from '../../shared/enterAnimation';
 import { emptyMessageText } from '../../shared/labelPacks';
 import {
     ChangeSpec, editorForCreate, editorForEvent, toggleAllDayPatch,
-    editorProblem, editorSaveSpec, editorDeleteSpec, gestureKeepsOrder, moveResizeSpec, resolvesForward
+    editorProblem, editorSaveSpec, editorDeleteSpec, editorCalendarsAllow, gestureKeepsOrder, moveResizeSpec, resolvesForward
 } from './calendarEditorLogic';
 import { Legend } from './Legend';
 import { HoverPopover } from './HoverPopover';
@@ -70,6 +86,21 @@ import { Toolbar } from './Toolbar';
 import { MonthView } from './MonthView';
 import { TimeGrid } from './TimeGrid';
 import { ListView } from './ListView';
+
+/** The part of an event element the user can see: its box cut down by every
+ *  scrolling or clipping ancestor (the time grid scrolls), so the popover is
+ *  placed against what is on screen, not rows scrolled out of view. */
+function visibleEventRect(el: HTMLElement): Box {
+    const box = (r: DOMRect): Box => ({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+    let rect = box(el.getBoundingClientRect());
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const cs = window.getComputedStyle(p);
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+            rect = intersectBox(rect, box(p.getBoundingClientRect()));
+        }
+    }
+    return rect;
+}
 
 // Must match Calendar.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.display.calendar';
@@ -88,6 +119,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     private refreshTimer = 0;   // periodic re-render so the now-indicator ticks live
     private followTimer = 0;    // follow-now (state.followNow): periodic re-anchor on today
     private outputTimer = 0;    // debounces visibleStart/End writes so rapid nav = one query
+    private filterTimer = 0;    // debounces the state.filter write while typing
 
     private enter = new EnterTracker();
 
@@ -95,16 +127,22 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         env: () => {
             const p = this.props.props;
             return {
-                editable: p.editable, selectable: p.selectable,
+                selectable: this.selectable(),
                 dayStartHour: p.dayStartHour, dayEndHour: p.dayEndHour, slotMinutes: p.slotMinutes
             };
         },
-        flags: () => ({
-            editable: this.props.props.editable,
-            selectable: this.props.props.selectable,
-            useEditor: this.useEditor(),
-            useEditorForEdit: this.useEditorForEdit()
-        }),
+        canEdit: (ev) => this.canEdit(ev),
+        // At release, ask about the event's row as bound now: a binding may have moved it
+        // to a read-only calendar since the press.
+        flags: (ev) => {
+            const live = ev && liveRowOf(ev, this.lookupBase);
+            return {
+                editable: !!live && this.canEdit(live),
+                selectable: this.selectable(),
+                useEditor: this.useEditor(),
+                useEditorForEdit: !!live && this.useEditorForEdit(live)
+            };
+        },
         scrollEl: () => this.scrollRef.current,
         monthEl: () => this.weeksRef.current,
         resolveColor: (ev) => styleResolveColor(this.props.props.categories, ev),
@@ -124,8 +162,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         super(props);
         this.state = {
             cursor: todayInZone(props.props.timezone), preview: null, hover: null, editor: null,
-            mini: null, dayPop: null, monthCap: 3, dayStopIso: ''
+            mini: null, dayPop: null, monthCap: 3, dayStopIso: '', filterDraft: null
         };
+    }
+
+    /** The search draft gives way once `state.filter` holds the same text (the
+     *  write echoed back): from then on the prop leads, so a script or binding
+     *  that changes the filter shows in the box. */
+    static getDerivedStateFromProps(props: ComponentProps<CalendarProps>, state: CalendarState): Partial<CalendarState> | null {
+        return state.filterDraft !== null && state.filterDraft === props.props.filter ? { filterDraft: null } : null;
     }
 
     componentDidMount(): void {
@@ -202,6 +247,9 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         }
         if (this.outputTimer) {
             window.clearTimeout(this.outputTimer);
+        }
+        if (this.filterTimer) {
+            window.clearTimeout(this.filterTimer);
         }
         if (this.resizeObs) {
             this.resizeObs.disconnect();
@@ -326,12 +374,17 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
      * Fires `onChange` for ANY data mutation (create / edit / delete / move / resize).
      * The spec's `event` is always the resulting event with its final start/end, so a
      * single handler can persist or trigger downstream logic without caring which
-     * gesture produced it. This is the one "the data should change" event; onEventClick /
+     * gesture produced it; `previous` (absent on create) is that event before the
+     * change, for audit trails and conflict checks. This is the one "the data should change" event; onEventClick /
      * onDateClick / onSelect are the "the user did something" intent events.
      */
     private fireSpec(spec: ChangeSpec): void {
         this.enter.edited();
-        this.fireEvent('onChange', { action: spec.action, event: spec.event, ...(spec.extra || {}) });
+        this.fireEvent('onChange', {
+            action: spec.action, event: spec.event,
+            ...(spec.previous ? { previous: spec.previous } : {}),
+            ...(spec.extra || {})
+        });
     }
 
     // --- hover detail popover ---------------------------------------------
@@ -353,14 +406,33 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (this.gestures.active) {
             return;   // no detail popovers while a drag is in flight
         }
-        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const rect = { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+        const rect = visibleEventRect(e.currentTarget as HTMLElement);
         this.clearHoverTimer();
         this.hoverTimer = window.setTimeout(() => this.setState({ hover: { event: ev, rect } }), 350);
     };
 
     private onEventLeave = (): void => {
+        const shown = this.state.hover;
+        if (shown && safeEventUrl(shown.event.url)) {
+            // The popover holds a link: give the pointer time to reach its Join
+            // row, which can sit below a wide event. Entering the row cancels
+            // this (keepHover).
+            this.clearHoverTimer();
+            this.hoverTimer = window.setTimeout(() => this.hideHover(), 500);
+            return;
+        }
         this.hideHover();
+    };
+
+    private keepHover = (): void => {
+        this.clearHoverTimer();
+    };
+
+    private leavePopover = (): void => {
+        // Short delay: back onto the event, its mouseenter cancels this instead
+        // of the popover closing and reopening (flicker).
+        this.clearHoverTimer();
+        this.hoverTimer = window.setTimeout(() => this.hideHover(), 150);
     };
 
     /** Common hover props for any event element (chip / block / list row). */
@@ -368,10 +440,24 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return { onMouseEnter: (e) => this.onEventHover(ev, e), onMouseLeave: this.onEventLeave };
     }
 
+    // --- calendars (data.calendars) ---------------------------------------
+    /** Whether the user may drag, resize, edit or delete this event: config.editable,
+     *  and its calendar must allow it (see calendarAllowsEdit). Every gate asks this,
+     *  so a read-only calendar's event can't be changed by pointer, touch or key. */
+    private canEdit(ev: CalEvent): boolean {
+        return this.props.props.editable && calendarAllowsEdit(this.props.props.calendars, ev);
+    }
+
+    /** config.selectable, unless calendars are configured and none of them is
+     *  writable: then there is nowhere to create an event, so creating is off. */
+    private selectable(): boolean {
+        return this.props.props.selectable && canCreateEvents(this.props.props.calendars);
+    }
+
     // --- built-in new-event editor ----------------------------------------
     /** Whether a create gesture should open the built-in editor (vs firing onSelect). */
     private useEditor(): boolean {
-        return this.props.props.builtInEditor && this.props.props.selectable;
+        return this.props.props.builtInEditor && this.selectable();
     }
 
     /** Default category for a new event: the first configured category, or none. */
@@ -382,12 +468,16 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
 
     private openEditor(startIso: string, endIso: string, allDay: boolean): void {
         this.hideHover();
-        this.setState({ editor: editorForCreate(startIso, endIso, allDay, this.defaultCategory()) });
+        const p = this.props.props;
+        this.setState({
+            editor: editorForCreate(startIso, endIso, allDay, this.defaultCategory(), defaultCalendarId(p.calendars, p.hiddenCalendars))
+        });
     }
 
-    /** Whether clicking an existing event opens the built-in editor (vs firing onEventClick). */
-    private useEditorForEdit(): boolean {
-        return this.props.props.builtInEditor && this.props.props.editable;
+    /** Whether clicking an existing event opens the built-in editor (vs firing onEventClick).
+     *  A read-only calendar's event fires onEventClick instead. */
+    private useEditorForEdit(ev: CalEvent): boolean {
+        return this.props.props.builtInEditor && this.canEdit(ev);
     }
 
     /** The raw (unexpanded) base event for a series id, looked up in the bound data. */
@@ -425,7 +515,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!ed) {
             return;
         }
-        if (editorProblem(ed, this.props.props.timezone, this.lookupBase)) {
+        if (editorProblem(ed, this.props.props.timezone, this.lookupBase, this.props.props.calendars)) {
             return;   // Save is disabled then; never write a range that ends before it starts
         }
         this.fireSpec(editorSaveSpec(ed, this.props.props.timezone, this.lookupBase));
@@ -434,7 +524,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
 
     private editorDelete = (): void => {
         const ed = this.state.editor;
-        const spec = ed ? editorDeleteSpec(ed) : null;
+        const spec = ed && editorCalendarsAllow(ed, this.props.props.calendars, false, this.lookupBase) ? editorDeleteSpec(ed, this.props.props.timezone, this.lookupBase) : null;
         if (!spec) {
             return;
         }
@@ -454,6 +544,9 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             const d = this.state.cursor;
             const dow = d.getDay();
             return [{ iso: fmtDate(d), date: d, isToday: fmtDate(d) === fmtDate(zToday), isWeekend: dow === 0 || dow === 6 }];
+        }
+        if (this.props.props.view === 'workweek') {
+            return workWeekDays(this.state.cursor, this.firstDay(), this.props.props.workDays, zToday);
         }
         return weekDays(this.state.cursor, this.firstDay(), showWeekends, zToday);
     }
@@ -538,7 +631,8 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             id: ev.id || '', title: ev.title || '',
             start: emitWall(ev.start || '', !!ev.allDay, tz),
             end: ev.end ? emitWall(ev.end, !!ev.allDay, tz) : '',
-            allDay: !!ev.allDay, category: ev.category || ''
+            allDay: !!ev.allDay, category: ev.category || '',
+            ...(ev.calendarId ? { calendarId: ev.calendarId } : {})
         };
     }
 
@@ -569,7 +663,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                     const delta = from && to ? daysBetween(from, to) : 0;
                     if (delta === 0) {
                         // Dropped back on its own day: a sloppy click, not a move.
-                        this.commitGesture(this.useEditorForEdit() ? 'editEvent' : 'eventClick', g, preview);
+                        this.commitGesture(this.useEditorForEdit(g.ev!) ? 'editEvent' : 'eventClick', g, preview);
                         break;
                     }
                     this.commitDrag('move', g.ev!, {
@@ -580,7 +674,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 }
                 if (preview!.dayIso === g.origDayIso && preview!.startMin === g.origStartMin) {
                     // Snapping pulled the bar back where it started: treat as a click.
-                    this.commitGesture(this.useEditorForEdit() ? 'editEvent' : 'eventClick', g, preview);
+                    this.commitGesture(this.useEditorForEdit(g.ev!) ? 'editEvent' : 'eventClick', g, preview);
                     break;
                 }
                 this.commitDrag('move', g.ev!, {
@@ -629,7 +723,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         const cursor = this.state.cursor;
         const next = view === 'month' ? addMonths(cursor, dir)
             : view === 'day' ? addDays(cursor, dir)
-                : addDays(cursor, dir * 7);   // week + list page by week
+                : addDays(cursor, dir * 7);   // week, work week and list page by week
         this.setState({ cursor: next });
     }
 
@@ -722,24 +816,52 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         this.onEventClick(ev, e);
     };
 
+    // --- search filter -----------------------------------------------------
+    /** The text the search box and the filter use: the draft while typing, else
+     *  `state.filter`, the two-way source of truth. */
+    private searchText(): string {
+        return this.state.filterDraft !== null ? this.state.filterDraft : this.props.props.filter;
+    }
+
+    /** Typing in the toolbar search box: filter at once on the draft, and write
+     *  `state.filter` back after a pause so a binding sees words, not keystrokes. */
+    private onSearch = (text: string): void => {
+        this.setState({ filterDraft: text });
+        if (this.filterTimer) {
+            window.clearTimeout(this.filterTimer);
+        }
+        this.filterTimer = window.setTimeout(() => {
+            this.filterTimer = 0;
+            this.props.store.props.write('state.filter', text);
+        }, 250);
+    };
+
     // --- category legend filter -------------------------------------------
     /** Toggle a category's visibility (legend click). `state.hiddenCategories` is
      *  two-way and the source of truth: the toggle writes the next array back and
      *  the re-render applies the filter (pre-set / bound ids hide from first render). */
     private toggleCategory(id: string): void {
         this.props.store.props.write('state.hiddenCategories',
-            toggleHiddenCategory(this.props.props.hiddenCategories || [], id));
+            toggleHiddenId(this.props.props.hiddenCategories || [], id));
+    }
+
+    /** Toggle a calendar's visibility (calendar list click): writes the next
+     *  `state.hiddenCalendars` back, the same two-way contract as the categories. */
+    private toggleCalendar(id: string): void {
+        this.props.store.props.write('state.hiddenCalendars',
+            toggleHiddenId(this.props.props.hiddenCalendars || [], id));
     }
 
     private onEventClick = (ev: CalEvent, e: React.MouseEvent): void => {
         e.stopPropagation();
-        if (this.useEditorForEdit()) {
+        if (this.useEditorForEdit(ev)) {
             this.openEditorForEvent(ev);
             return;
         }
         this.fireEvent('onEventClick', {
             id: ev.id || '', title: ev.title || '', start: ev.start || '',
-            end: ev.end || '', allDay: !!ev.allDay
+            end: ev.end || '', allDay: !!ev.allDay,
+            ...(ev.calendarId ? { calendarId: ev.calendarId } : {})
         });
     };
 
@@ -790,14 +912,37 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return `${dm.format(a)} – ${dmy.format(b)}`;
     }
 
+    /** The ISO week shown after the title in week/day view ('' = off or month/list). */
+    private weekLabel(): string {
+        const p = this.props.props;
+        if (!p.showWeekNumbers || p.view === 'month' || p.view === 'list') {
+            return '';
+        }
+        const n = p.view === 'day' ? isoWeek(this.state.cursor) : displayWeekNumber(this.state.cursor, this.firstDay());
+        return p.labels.weekNumber.replace('{n}', String(n));
+    }
+
+    /** The events for the list and the day popover. A background band is a row
+     *  with its title there, so the search matches it like any event. */
+    private rowEvents(): CalEvent[] {
+        return filterEventsByText(this.visibleEvents(), this.searchText(), false);
+    }
+
+    /** Whether the shown days had events that the search alone hid. Only then does
+     *  an empty list say "No events match the search"; with nothing to find, the
+     *  author's empty message (config.emptyMessage) stays. */
+    private searchHidAll(): boolean {
+        return searchHidEvents(this.searchText(), this.windowEvents().unsearched, this.days().map((c) => c.iso));
+    }
+
     private renderList(): React.ReactNode {
         return (
             <ListView
                 cols={this.days()}
-                events={this.visibleEvents()}
+                events={this.rowEvents()}
                 locale={this.props.props.locale}
                 categories={this.props.props.categories}
-                emptyMessage={this.emptyText()}
+                emptyMessage={this.searchHidAll() ? this.props.props.labels.noMatches : this.emptyText()}
                 labels={this.props.props.labels}
                 enterClass={(ev) => this.enterClass(ev)}
                 hoverProps={(ev) => this.hoverProps(ev)}
@@ -822,7 +967,9 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
      *  tailored to whether this calendar actually lets the user create events. */
     private emptyHint(): string {
         const p = this.props.props;
-        const canCreate = (p.editable && p.builtInEditor) || p.selectable;
+        // Without calendars this is the rule it always was; with them, no create
+        // hint once no calendar takes new events.
+        const canCreate = (p.editable && p.builtInEditor && canCreateEvents(p.calendars)) || this.selectable();
         return [p.labels.emptyHintIntro, canCreate ? p.labels.emptyHintCreate : p.labels.emptyHintBind].join('\n');
     }
 
@@ -830,11 +977,16 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return (
             <Toolbar
                 title={this.title()}
+                weekLabel={this.weekLabel()}
+                showWeekNumbers={this.props.props.showWeekNumbers}
                 view={this.props.props.view}
                 showMiniNav={this.props.props.showMiniNav}
                 miniOpen={!!this.state.mini}
                 showExport={this.props.props.showExport}
                 showExportIcs={this.props.props.showExportIcs}
+                showSearch={this.props.props.showSearch}
+                showWorkWeek={this.props.props.showWorkWeek}
+                search={this.searchText()}
                 emptyLabel={this.isConfiguredEmpty() ? this.emptyText() : ''}
                 emptyHint={this.emptyHint()}
                 followNow={this.props.props.followNow}
@@ -843,6 +995,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 onSetView={(v) => this.setView(v)}
                 onExport={this.exportCsv}
                 onExportIcs={this.exportIcs}
+                onSearch={this.onSearch}
                 onToggleFollow={this.toggleFollowNow}
                 onPrev={this.prev}
                 onToday={this.goToday}
@@ -855,16 +1008,19 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     private renderMonth(): React.ReactNode {
         const p = this.state.preview;
         const monthDrag = p && p.surface === 'month' ? p : null;
+        const grid = this.monthGrid();
         return (
             <MonthView
-                grid={this.monthGrid()}
+                grid={grid}
                 events={this.visibleEvents()}
                 locale={this.props.props.locale}
                 monthCap={this.state.monthCap}
+                weekNumbers={this.props.props.showWeekNumbers
+                    ? grid.weeks.map((week) => displayWeekNumber(week[0].date, this.firstDay())) : null}
                 categories={this.props.props.categories}
                 labels={this.props.props.labels}
                 weeksRef={this.weeksRef}
-                editable={this.props.props.editable}
+                canEdit={(ev) => this.canEdit(ev)}
                 opensEditor={this.useEditor()}
                 dragEventId={monthDrag ? monthDrag.eventId || '' : ''}
                 dropDayIso={monthDrag ? monthDrag.dayIso : ''}
@@ -884,7 +1040,14 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!this.state.hover) {
             return null;
         }
-        return <HoverPopover hover={this.state.hover} locale={this.props.props.locale} categories={this.props.props.categories} labels={this.props.props.labels} />;
+        return (
+            <HoverPopover
+                hover={this.state.hover} locale={this.props.props.locale}
+                categories={this.props.props.categories} labels={this.props.props.labels}
+                calendar={calendarOf(this.props.props.calendars, this.state.hover.event)}
+                onEnter={this.keepHover} onLeave={this.leavePopover}
+            />
+        );
     }
 
     /** The built-in new-event editor popover (centered modal, portaled to body). */
@@ -897,6 +1060,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             <EventEditor
                 editor={ed}
                 categories={this.props.props.categories || []}
+                calendars={this.props.props.calendars}
                 timezone={this.props.props.timezone}
                 baseEventById={this.lookupBase}
                 locale={this.props.props.locale}
@@ -910,22 +1074,31 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         );
     }
 
-    private visibleEventsMemo: { deps: unknown[]; events: CalEvent[] } | null = null;
+    private visibleEventsMemo: { deps: unknown[]; events: CalEvent[]; unsearched: CalEvent[] } | null = null;
 
     /** The events to render for the current window, with recurring series expanded.
      *  Recomputed only when an input changes, NOT on each hover/preview setState:
      *  a drag re-renders per pointer move, and zone-converting every event each
      *  move made drags stutter on large calendars. */
     private visibleEvents(): CalEvent[] {
+        return this.windowEvents().events;
+    }
+
+    /** `events` (what visibleEvents returns) plus `unsearched`, the same window
+     *  before the search, memoised together. */
+    private windowEvents(): { events: CalEvent[]; unsearched: CalEvent[] } {
         const p = this.props.props;
         const tz = p.timezone;
         const r = this.visibleRange();
         const s = parseDate(r.start) || todayInZone(tz);
         const e = parseDate(r.end) || todayInZone(tz);
-        const deps: unknown[] = [p.events, p.recurringEvents, p.hiddenCategories, tz, s.getTime(), e.getTime()];
+        const query = this.searchText();
+        const deps: unknown[] = [
+            p.events, p.recurringEvents, p.hiddenCategories, p.calendars, p.hiddenCalendars, query, tz, s.getTime(), e.getTime()
+        ];
         const m = this.visibleEventsMemo;
         if (m && m.deps.every((d, i) => d === deps[i])) {
-            return m.events;
+            return m;
         }
         // Merge the windowed `events` with the always-loaded `recurringEvents` so a windowed
         // query never drops a series (each binding stays trivially correct).
@@ -934,16 +1107,24 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         // display zone, so all downstream grid/layout logic runs in plant-local terms.
         // (All-day / date-only values pass through unchanged.) Colour stays raw and is
         // resolved at render time, so editing/moving never bakes a category colour on.
-        const zoned = merged.map((ev) => ({
+        // Calendars: a hidden calendar's events go before anything is laid out (so
+        // nothing of them can be dragged, clicked or counted), and the drawn copies
+        // carry their calendar's colour as a tag no payload reads.
+        const zoned = filterHiddenCalendars(merged, p.calendars, p.hiddenCalendars).map((ev) => withCalendarColor({
             ...ev,
             start: instantToZonedIso(ev.start, tz),
             end: ev.end != null ? instantToZonedIso(ev.end, tz) : undefined
-        }));
+        }, p.calendars));
         // Legend filter: state.hiddenCategories is the source of truth, so a pre-set
-        // (or bound) value hides those categories from the very first render.
-        const events = filterHiddenCategories(expandEvents(zoned, s, e, tz), p.hiddenCategories || []);
-        this.visibleEventsMemo = { deps, events };
-        return events;
+        // (or bound) value hides those categories from the very first render. The
+        // search applies on top (an event must pass both), after expansion so each
+        // occurrence matches on its series' text. Filtering here, before any layout,
+        // makes the month "+N more" count, the day popover and the list show
+        // matches only.
+        const unsearched = filterHiddenCategories(expandEvents(zoned, s, e, tz), p.hiddenCategories || []);
+        const events = filterEventsByText(unsearched, query);
+        this.visibleEventsMemo = { deps, events, unsearched };
+        return this.visibleEventsMemo;
     }
 
     private renderTimeGrid(): React.ReactNode {
@@ -953,11 +1134,13 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 events={this.visibleEvents()}
                 locale={this.props.props.locale}
                 view={this.props.props.view}
-                editable={this.props.props.editable}
+                canEdit={(ev) => this.canEdit(ev)}
                 dayStartHour={this.props.props.dayStartHour}
                 dayEndHour={this.props.props.dayEndHour}
                 slotMinutes={this.props.props.slotMinutes}
                 shifts={this.props.props.shifts}
+                workHours={this.props.props.workHours}
+                workDays={this.props.props.workDays}
                 nowMinutes={nowMinutesInZone(this.props.props.timezone)}
                 preview={this.state.preview}
                 categories={this.props.props.categories}
@@ -1006,9 +1189,13 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         }
         return (
             <Legend
+                calendars={listedCalendars(this.props.props.calendars)}
+                hiddenCals={new Set(this.props.props.hiddenCalendars || [])}
+                onToggleCalendar={(id) => this.toggleCalendar(id)}
                 categories={this.props.props.categories || []}
                 hiddenCats={new Set(this.props.props.hiddenCategories || [])}
                 onToggle={(id) => this.toggleCategory(id)}
+                labels={this.props.props.labels}
             />
         );
     }
@@ -1019,13 +1206,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!dp) {
             return null;
         }
+        const { labels } = this.props.props;
         return (
             <DayPopover
                 dayPop={dp}
-                events={groupEventsByDay(this.visibleEvents())[dp.iso] || []}
+                events={groupEventsByDay(this.rowEvents())[dp.iso] || []}
                 locale={this.props.props.locale}
                 categories={this.props.props.categories}
-                labels={this.props.props.labels}
+                labels={labels}
+                emptyText={searchHidEvents(this.searchText(), this.windowEvents().unsearched, [dp.iso]) ? labels.noMatches : labels.noEvents}
                 onActivate={(ev, e) => this.activateFromDayPop(ev, e)}
             />
         );

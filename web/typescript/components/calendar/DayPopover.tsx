@@ -2,7 +2,7 @@
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { intlFormat, parseDate, today } from '../../shared/dateUtils';
-import { CalEvent, isOccurrence, timeMinutes } from './calendarLogic';
+import { CalEvent, busyClass, isOccurrence, timeMinutes } from './calendarLogic';
 import { CalLabels, Category, DayPop } from './calendarTypes';
 import { EventIcon, resolveColor, statusClass } from '../../shared/eventStyle';
 
@@ -12,10 +12,11 @@ interface DayPopoverProps {
     locale: string;
     categories: Category[];
     labels: CalLabels;
+    emptyText: string;   // shown when the day lists nothing: "No events", or "no matches" when the search hid them
     onActivate: (ev: CalEvent, e: React.MouseEvent) => void;
 }
 
-export function DayPopover({ dayPop, events, locale, categories, labels, onActivate }: DayPopoverProps): React.ReactElement {
+export function DayPopover({ dayPop, events, locale, categories, labels, emptyText, onActivate }: DayPopoverProps): React.ReactElement {
     const d = parseDate(dayPop.iso) || today();
     const headFmt = intlFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' });
     const timeFmt = intlFormat(locale, { hour: '2-digit', minute: '2-digit', hour12: false });
@@ -27,12 +28,12 @@ export function DayPopover({ dayPop, events, locale, categories, labels, onActiv
             <div className="mustry-cal-daypop-head">{headFmt.format(d)}</div>
             <div className="mustry-cal-daypop-list">
                 {events.length === 0 ? (
-                    <div className="mustry-cal-daypop-empty">{labels.noEvents}</div>
+                    <div className="mustry-cal-daypop-empty">{emptyText}</div>
                 ) : events.map((ev, i) => {
                     const tm = timeMinutes(ev.start);
                     return (
                         <button
-                            type="button" key={ev.id || i} className={`mustry-cal-daypop-event${statusClass(ev)}`}
+                            type="button" key={ev.id || i} className={`mustry-cal-daypop-event${statusClass(ev)}${busyClass(ev)}`}
                             onClick={(e) => onActivate(ev, e)}
                             title={ev.title}
                         >

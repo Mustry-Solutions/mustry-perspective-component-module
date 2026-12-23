@@ -134,6 +134,10 @@ resize), including recurring-event **scope**. The payload is
 - `scope = "series"` → the whole series: upsert / delete by `seriesId` (the event carries the rule).
 - `scope = "occurrence"` → one instance: add `occurrenceDate` to the series' `rrule.exdate`, then upsert (edit) or drop (delete) a standalone **override** event.
 
+This recipe trusts the payload, which is fine for a test view. A client can send any
+payload, so a production script authorizes first, against the stored rows: see
+[`editable` is not access control](components/calendar-scheduler.md#editable-is-not-access-control).
+
 ```python
 ev = event.event
 action = event.action
@@ -153,15 +157,24 @@ def row_from(e):
            "allDay": e.allDay, "category": e.category,
            "description": e.description, "rrule": getattr(e, "rrule", None)}
     # the payload carries the styling fields too — keep them on write-back
-    for k in ("color", "status", "display"):
+    for k in ("color", "status", "display", "location", "url"):
         v = getattr(e, k, "")
         if v:
             row[k] = v
+    busy = getattr(e, "busy", None)   # False is a value here, not "unset"
+    if busy is not None:
+        row["busy"] = busy
+    # Without data.calendars the payload has no calendarId: upsert keeps the stored one.
+    if getattr(e, "calendarId", None) is not None:
+        row["calendarId"] = e.calendarId
     return row
 
 def upsert(row):
     i = idx_of(row.get("id"))
-    if i >= 0: events[i] = row
+    if i >= 0:
+        if "calendarId" not in row and events[i].get("calendarId"):
+            row["calendarId"] = events[i]["calendarId"]
+        events[i] = row
     else: events.append(row)
 
 def add_exdate(sid, d):
@@ -298,6 +311,7 @@ Gestures use Pointer Events + `touch-action`, so mouse and touch share one path.
 - [ ] **Month view: finger-drag a chip to another day** → it moves (`touch-action: none` on chips — the drag must not scroll the page); month cells still scroll normally when dragging empty space.
 - [ ] Mini-nav / day-popover / editor **close on an outside tap**.
 - [ ] No stuck gesture, no "scroll steals the drag," no accidental create while scrolling.
+- [ ] **Calendars** (`/calendar-calendars`): a finger-drag on a read-only calendar's event (Holidays) or a view-only one (Archived, No calendar) doesn't move it and shows no resize edges; a tap fires `onEventClick` (logged), never the editor.
 
 ## Built-in editor: edit & delete (set `config.editable = true` + `config.builtInEditor = true`)
 
@@ -319,6 +333,21 @@ Gestures use Pointer Events + `touch-action`, so mouse and touch share one path.
 - [ ] Define `config.categories` with `icon` (e.g. `material/build`) → events of that category show the icon (in the category colour) on every view, and the legend shows it.
 - [ ] An event with `status: "tentative"` renders striped/faded; `"done"` / `"cancelled"` render struck-through + dimmed; unset renders normal.
 - [ ] Icons + status appear consistently across month bars, week/day blocks, the all-day strip, the day-overflow popover, the list view, and the hover popover.
+
+## Location, link and free time
+
+- [ ] An event with `location` and an `https` `url` shows both in the hover popover; moving the pointer onto **Join** keeps the popover open and opens the link in a new tab. The popover never covers the event it describes, also with a narrow window and in the list view.
+- [ ] A `javascript:` (or any non-http(s)) `url` shows no link in the popover or the editor.
+- [ ] `busy: false` draws the event faded and the popover says "Free".
+- [ ] The popover appears on pointer hover only, so its **Join** can't be reached with the keyboard (or on a touch screen); the built-in editor's **Join** button covers that (Tab to an event, Enter, Tab to **Join**).
+
+## Calendars (`/calendar-calendars`)
+
+- [ ] The legend lists Production, Maintenance and Holidays (padlock), not Shifts; the category legend follows after a divider.
+- [ ] Clicking a calendar hides its events in every view (also a recurring series in month view) and the label above shows `state.hiddenCalendars`; clicking again shows them.
+- [ ] Holiday prep, Archived and No calendar can't be dragged or resized; clicking them logs a `click`, never opens the editor.
+- [ ] The editor's Calendar field lists only Production and Maintenance; a new event lands in the chosen calendar's colour.
+- [ ] The hover popover on Holiday prep says "Calendar Holidays · read-only".
 
 ## CSV export
 

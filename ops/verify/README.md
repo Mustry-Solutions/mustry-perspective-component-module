@@ -27,6 +27,7 @@ behave** in a browser, instead of only checking that the gateway served the bund
 | `/calendar-day-keys` | CalendarDayKeys | Month-view keyboard path: a read-only calendar that echoes every `onDateClick` date. |
 | `/calendar-gap-drag` | CalendarGapDrag | Drags on a DST gap day: New York, day view, 15-minute slots, selectable and editable without the editor; logs every `onSelect` and `onChange`. |
 | `/calendar-gap-series` | CalendarGapSeries | Series edits on a DST gap week: New York, week view from Sunday, built-in editor; logs every `onChange` with the rule's exdates. A series starting at 02:30 on the gap day, and a daily series to move by days. |
+| `/calendar-calendars` | CalendarCalendars | Multiple calendars (#272): an editable, a read-only and a `visible: false` calendar, plus an unlisted calendar and an event with none. The `onChange` script authorizes through the `calendarAuth` library before it writes (anonymous writes allowed here, demo only) and logs each verdict. Used by the e2e suite. |
 | `/timeline` | TimelineDemo | Evergreen editable Resource Timeline (seeded relative to today): groups, icons, state/background bands, shifts, export, Live toggle, and the full write-back script (drag/reassign/resize/create/editor, recurring detach + series scope). |
 | `/timeline-db` | TimelineDbDemo | Timeline windowed-fetch recipe (window-scoped transform on `output.visibleEnd`). |
 | `/timeline-empty` | TimelineEmpty | Empty-state badge/tooltip behaviour. |

@@ -5,7 +5,7 @@
 import { csvCell } from '../../shared/csv';
 import { buildIcs, IcsOptions } from '../../shared/ics';
 import {
-    addDays, fmtDate, parseDate, startOfWeek, sameDay, pad2, today, toEpochMs
+    addDays, fmtDate, parseDate, startOfWeek, sameDay, pad2, today, toEpochMs, WEEK_START_DAYS, WeekStart
 } from '../../shared/dateUtils';
 import { occurrenceOf, OccurrenceTag, RRule } from '../../shared/recurrence';
 import { DayCell, MonthGrid, buildMonthGrid } from '../../shared/monthGrid';
@@ -21,10 +21,87 @@ export interface CalEvent extends OccurrenceTag {
     allDay?: boolean;
     color?: string;
     category?: string;     // category id; supplies the colour unless `color` overrides it
+    calendarId?: string;   // data.calendars id: the calendar the event belongs to (colour, visibility, read-only)
     status?: string;       // 'tentative' | 'cancelled' | 'done' — anything else renders normal
     description?: string;  // shown in the hover detail popover
     display?: string;      // 'background' renders a translucent band behind events
+    location?: string;     // shown in the hover popover and the editor; LOCATION in .ics
+    url?: string;          // a link (e.g. a meeting join link); rendered only when http(s)
+    busy?: boolean;        // false = free time: drawn faded, TRANSP:TRANSPARENT in .ics; unset = busy
     rrule?: RRule;         // when set, the event recurs (expanded per visible window)
+    __calendarColor?: string;   // drawn copies only (withCalendarColor): never bound, never in a payload
+}
+
+/** The link an event may render: its `url` normalised, but only for http and
+ *  https. Any other scheme (javascript:, data:, file:, a relative path) gives
+ *  null, so bound data can never put a script or local file behind a click. */
+export function safeEventUrl(url: string | undefined): string | null {
+    if (!url) {
+        return null;
+    }
+    try {
+        const u = new URL(String(url).trim());
+        return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+    } catch (e) {
+        return null;   // not an absolute URL
+    }
+}
+
+export interface Box { top: number; bottom: number; left: number; right: number }
+
+/** The part of `a` inside `b`; an empty box (zero height or width) when they don't meet. */
+export function intersectBox(a: Box, b: Box): Box {
+    const top = Math.max(a.top, b.top);
+    const left = Math.max(a.left, b.left);
+    return { top, left, bottom: Math.max(top, Math.min(a.bottom, b.bottom)), right: Math.max(left, Math.min(a.right, b.right)) };
+}
+
+/** Whether two boxes share any area. */
+export function boxesOverlap(a: Box, b: Box): boolean {
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/**
+ * Where a hover popover of `size` goes for an event at `rect` (its visible part,
+ * see Calendar.visibleEventRect), inside a `viewport` (both in viewport pixels): beside the event (right, then left),
+ * else below, else above, each kept `margin` inside the viewport. The first
+ * spot that doesn't cover the event wins; when none is free (an event taller
+ * and wider than the room around it), the one that covers it least. A popover
+ * on its own event would hide the title it describes and, with a link in it,
+ * take the click meant for the event.
+ */
+export function popoverPlacement(
+    rect: Box, size: { width: number; height: number }, viewport: { width: number; height: number },
+    gap = 8, margin = 8
+): { top: number; left: number } {
+    const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+    const maxLeft = viewport.width - size.width - margin;
+    const maxTop = viewport.height - size.height - margin;
+    const sideTop = clamp(rect.top, margin, maxTop);
+    const spots = [
+        { left: clamp(rect.right + gap, margin, maxLeft), top: sideTop },
+        { left: clamp(rect.left - gap - size.width, margin, maxLeft), top: sideTop },
+        { left: clamp(rect.left, margin, maxLeft), top: clamp(rect.bottom + gap, margin, maxTop) },
+        { left: clamp(rect.left, margin, maxLeft), top: clamp(rect.top - gap - size.height, margin, maxTop) }
+    ];
+    const covered = (s: { top: number; left: number }): number =>
+        Math.max(0, Math.min(s.left + size.width, rect.right) - Math.max(s.left, rect.left))
+        * Math.max(0, Math.min(s.top + size.height, rect.bottom) - Math.max(s.top, rect.top));
+    let best = spots[0];
+    for (const spot of spots) {
+        if (covered(spot) === 0) {
+            return spot;
+        }
+        if (covered(spot) < covered(best)) {
+            best = spot;
+        }
+    }
+    return best;
+}
+
+/** Modifier class for an event marked free (busy: false); '' when busy or unset. */
+export function busyClass(ev: CalEvent): string {
+    return ev.busy === false ? ' mustry-cal-ev--free' : '';
 }
 
 /** The ISO day(s) an event occupies (all-day multi-day uses an exclusive end). */
@@ -119,7 +196,9 @@ export function eventsToIcs(
         status: ev.status,
         description: ev.description,
         category: ev.category ? labelOf.get(ev.category) || ev.category : undefined,
-        transparent: ev.display === 'background',
+        location: ev.location,
+        url: safeEventUrl(ev.url) || undefined,
+        transparent: ev.display === 'background' || ev.busy === false,
         rrule: ev.rrule
     }));
     return buildIcs(items, opts);
@@ -279,10 +358,10 @@ export function cursorAfterZoneChange(cursor: Date, todayOldZone: Date, todayNew
 
 // --- legend category filter (state.hiddenCategories, two-way) ------------------
 
-/** The next hidden-category array after a legend click. The `state.hiddenCategories`
- *  prop is the source of truth: the component writes this result back and the
- *  re-render applies the filter (no internal copy). */
-export function toggleHiddenCategory(hidden: ReadonlyArray<string>, id: string): string[] {
+/** The next hidden-id array after a legend click, for `state.hiddenCategories`
+ *  and `state.hiddenCalendars`. The prop is the source of truth: the component
+ *  writes this result back and the re-render applies the filter (no internal copy). */
+export function toggleHiddenId(hidden: ReadonlyArray<string>, id: string): string[] {
     return hidden.indexOf(id) >= 0 ? hidden.filter((c) => c !== id) : [...hidden, id];
 }
 
@@ -294,6 +373,125 @@ export function filterHiddenCategories(events: CalEvent[], hidden: ReadonlyArray
     }
     const h = new Set(hidden);
     return events.filter((ev) => !(ev.category && h.has(ev.category)));
+}
+
+// --- calendars (data.calendars, state.hiddenCalendars) ---------------------
+
+/** One entry of data.calendars, as the component reads it. */
+export interface CalendarDef {
+    id: string;
+    name: string;
+    color: string;      // '' = none: the event's category colour applies
+    visible: boolean;   // false = left out of the view: no list item, no events, not offered
+    editable: boolean;  // false = read-only: no drag, resize, edit, delete or create
+}
+
+/** The calendar an event names, or undefined when it names none or one not listed. */
+export function calendarOf(calendars: ReadonlyArray<CalendarDef>, ev: { calendarId?: string }): CalendarDef | undefined {
+    return ev.calendarId ? calendars.find((c) => c.id === ev.calendarId) : undefined;
+}
+
+/** Whether the calendars let the user change an event (config.editable still has
+ *  to allow it too). With no calendars configured, every event may be changed, as
+ *  before calendars existed. Otherwise only an event on a listed, editable calendar:
+ *  one naming an unlisted calendar, or none, is view-only (fail closed). */
+export function calendarAllowsEdit(calendars: ReadonlyArray<CalendarDef>, ev: { calendarId?: string }): boolean {
+    if (calendars.length === 0) {
+        return true;
+    }
+    const cal = calendarOf(calendars, ev);
+    return !!cal && cal.editable;
+}
+
+/** The bound row whose calendar decides for a drawn event, as it is bound now: the
+ *  series row for an occurrence, else the event's own row; the event itself when no
+ *  row has its id. A gesture or an open editor holds the event as it was when it
+ *  began, and a data.events binding can move the row to another calendar since. */
+export function liveRowOf<T extends OccurrenceTag & { id: string }>(ev: T, lookup: (id: string) => T | undefined): T {
+    const occ = occurrenceOf(ev);
+    return lookup(occ ? occ.seriesId : ev.id) || ev;
+}
+
+/** The calendars a new or edited event may go to: listed as visible and editable. */
+export function writableCalendars(calendars: ReadonlyArray<CalendarDef>): CalendarDef[] {
+    return calendars.filter((c) => c.visible && c.editable);
+}
+
+/** Whether creating is possible at all: always without calendars; with them, only
+ *  while at least one calendar is writable. */
+export function canCreateEvents(calendars: ReadonlyArray<CalendarDef>): boolean {
+    return calendars.length === 0 || writableCalendars(calendars).length > 0;
+}
+
+/** The calendar the editor picks for a new event: the first writable one the user
+ *  hasn't hidden, else the first writable one, else '' (no calendars). */
+export function defaultCalendarId(calendars: ReadonlyArray<CalendarDef>, hidden: ReadonlyArray<string>): string {
+    const writable = writableCalendars(calendars);
+    const shown = writable.find((c) => hidden.indexOf(c.id) < 0);
+    return shown ? shown.id : writable.length ? writable[0].id : '';
+}
+
+/** The calendars listed in the legend: all but those with visible: false. */
+export function listedCalendars(calendars: ReadonlyArray<CalendarDef>): CalendarDef[] {
+    return calendars.filter((c) => c.visible);
+}
+
+/** Drop the events of hidden calendars: listed ones that are in `hidden`
+ *  (state.hiddenCalendars, the list's toggles) or have visible: false. An event
+ *  with no calendar, or one that isn't listed, stays (it is drawn view-only):
+ *  the list can't toggle it, so an unlisted id in `hidden` hides nothing. */
+export function filterHiddenCalendars<T extends { calendarId?: string }>(
+    events: T[], calendars: ReadonlyArray<CalendarDef>, hidden: ReadonlyArray<string>
+): T[] {
+    const toggled = new Set(hidden || []);
+    const h = new Set<string>();
+    calendars.forEach((c) => {
+        if (!c.visible || toggled.has(c.id)) {
+            h.add(c.id);
+        }
+    });
+    if (h.size === 0) {
+        return events;
+    }
+    return events.filter((ev) => !(ev.calendarId && h.has(ev.calendarId)));
+}
+
+/** An event's drawn copy carries its calendar's colour as a tag the styling
+ *  helpers read under an event's own colour. Only the drawn copy: payloads build
+ *  their fields one by one, so the tag is never written back. */
+export function withCalendarColor<T extends CalEvent>(ev: T, calendars: ReadonlyArray<CalendarDef>): T {
+    const cal = calendarOf(calendars, ev);
+    return cal && cal.color ? { ...ev, __calendarColor: cal.color } : ev;
+}
+
+// --- search filter (state.filter, two-way) ------------------------------------
+
+/** Apply the search filter: keep the events whose title, description or location
+ *  contains the query, ignoring case and surrounding spaces. A blank query keeps
+ *  everything. With `keepBackground`, background bands (display: 'background')
+ *  stay whatever they say: in the time grid they show no text, so a match or a
+ *  miss would be invisible, and they are context for the matches (a downtime
+ *  window). Where a band is a titled row (the list, the day popover), pass false
+ *  and it is matched like any event. */
+export function filterEventsByText(events: CalEvent[], query: string, keepBackground = true): CalEvent[] {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) {
+        return events;
+    }
+    return events.filter((ev) => (keepBackground && ev.display === 'background')
+        || [ev.title, ev.description, ev.location].some((f) => !!f && f.toLowerCase().indexOf(q) >= 0));
+}
+
+/** Whether a search is set and, before it, the list had rows on the shown days:
+ *  only then is an empty list the search's doing. `unsearched` can hold events
+ *  outside those days (non-recurring events pass expandEvents unwindowed, and a
+ *  weekend is not shown with showWeekends off), so count by day as the list does. */
+export function searchHidEvents(query: string, unsearched: CalEvent[], days: string[]): boolean {
+    if (!(query || '').trim()) {
+        return false;
+    }
+    const byDay = groupEventsByDay(unsearched);
+    return days.some((iso) => !!byDay[iso]);
 }
 
 // --- epoch-ms window outputs --------------------------------------------------
@@ -334,6 +532,37 @@ export function weekDays(
         cols.push({ iso: fmtDate(date), date, isToday: sameDay(date, todayDate), isWeekend });
     }
     return cols;
+}
+
+// --- ISO 8601 week numbers (config.showWeekNumbers) ----------------------------
+
+/** ISO 8601 week number (1-53) of a calendar date: weeks run Monday to Sunday and
+ *  week 1 is the one holding the year's first Thursday. Counted on the date's
+ *  wall fields in UTC, so a DST change inside the year can't skew the day count. */
+export function isoWeek(date: Date): number {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dow = d.getUTCDay() || 7;            // Monday = 1 .. Sunday = 7
+    d.setUTCDate(d.getUTCDate() + 4 - dow);    // the Thursday of the same ISO week
+    const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
+    return Math.floor((d.getTime() - jan1) / 86400000 / 7) + 1;
+}
+
+/** The ISO week number shown for the displayed week that holds `day`, whatever
+ *  `firstDay` (config.weekStart) is. A week that doesn't start on Monday spans two
+ *  ISO weeks; it shows the one holding most of its days, which is always the ISO
+ *  week of its fourth day (for a Monday start, the Thursday: plain ISO). */
+export function displayWeekNumber(day: Date, firstDay: number): number {
+    return isoWeek(addDays(startOfWeek(day, firstDay), 3));
+}
+
+/** The work week view's columns: the days of the week containing `cursor` that
+ *  are in `workDays` (Date.getDay() indexes), in week order. config.showWeekends
+ *  doesn't apply: workDays alone decides, so a Sunday to Thursday or a six-day
+ *  week shows as configured. */
+export function workWeekDays(
+    cursor: Date, firstDay: number, workDays: ReadonlyArray<number>, todayDate: Date = today()
+): DayCol[] {
+    return weekDays(cursor, firstDay, true, todayDate).filter((c) => workDays.indexOf(c.date.getDay()) >= 0);
 }
 
 /** Format minutes-from-midnight as zero-padded "HH:mm". */
@@ -502,6 +731,60 @@ export function backgroundBandsForDay(events: CalEvent[], dayIso: string, winSta
         }
     }
     return out;
+}
+
+// --- working hours (config.workdayStart / workdayEnd / workDays) ---------------
+
+/** Monday to Friday, as Date.getDay() indexes: config.workDays when it names no valid day. */
+export const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5];
+
+/** config.workDays (weekday names, as config.weekStart spells them) as sorted
+ *  Date.getDay() indexes (0 = Sunday). Unknown names are dropped; when none is
+ *  left the work week is Monday to Friday, so a typo never empties it. */
+export function parseWorkDays(raw: ReadonlyArray<unknown> | null | undefined): number[] {
+    const days = (raw || [])
+        .map((v) => WEEK_START_DAYS.indexOf(String(v ?? '').toLowerCase() as WeekStart))
+        .filter((d, i, all) => d >= 0 && all.indexOf(d) === i)
+        .sort((a, b) => a - b);
+    return days.length ? days : DEFAULT_WORK_DAYS.slice();
+}
+
+/** The working day as wall minutes: config.workdayStart/End 'HH:mm' (the end may
+ *  be '24:00'), or null when either is unset, malformed or the end isn't after
+ *  the start. Null means no shading at all. */
+export function parseWorkHours(start: string, end: string): { startMin: number; endMin: number } | null {
+    const min = (v: string): number | null => {
+        const m = /^(\d{1,2}):(\d{2})$/.exec((v || '').trim());
+        if (!m) {
+            return null;
+        }
+        const t = Number(m[1]) * 60 + Number(m[2]);
+        return Number(m[2]) < 60 && t <= 24 * 60 ? t : null;
+    };
+    const s = min(start);
+    const e = min(end);
+    return s !== null && e !== null && s < e ? { startMin: s, endMin: e } : null;
+}
+
+/** The parts of one day's visible [winStart, winEnd) minute window that fall
+ *  outside working hours, to be dimmed: the whole window on a day not in
+ *  `workDays`, else the stretch before the start and after the end. None when
+ *  shading is off (`hours` null). */
+export function offHoursBands(
+    dow: number, hours: { startMin: number; endMin: number } | null, workDays: ReadonlyArray<number>,
+    winStart: number, winEnd: number
+): Array<{ startMin: number; endMin: number }> {
+    if (!hours || winEnd <= winStart) {
+        return [];
+    }
+    if (workDays.indexOf(dow) < 0) {
+        return [{ startMin: winStart, endMin: winEnd }];
+    }
+    const bands = [
+        { startMin: winStart, endMin: Math.min(hours.startMin, winEnd) },
+        { startMin: Math.max(hours.endMin, winStart), endMin: winEnd }
+    ];
+    return bands.filter((b) => b.endMin > b.startMin);
 }
 
 // --- month-view keyboard create buttons (one Tab stop, arrows move it) --------
