@@ -1,7 +1,7 @@
 // Agenda list of the visible window's events, grouped by day.
 import * as React from 'react';
 import { intlFormat } from '../../shared/dateUtils';
-import { CalEvent, DayCol, groupEventsByDay, isOccurrence, timeMinutes } from './calendarLogic';
+import { CalEvent, DayCol, busyClass, groupEventsByDay, isOccurrence, timeMinutes } from './calendarLogic';
 import { CalLabels, Category } from './calendarTypes';
 import { EventIcon, resolveColor, statusClass } from '../../shared/eventStyle';
 
@@ -34,7 +34,7 @@ export function ListView({ cols, events, locale, categories, emptyMessage, label
                         const tm = timeMinutes(ev.start);
                         return (
                             <button
-                                type="button" className={`mustry-cal-list-event${statusClass(ev)}${enterClass(ev)}`} key={ev.id || i}
+                                type="button" className={`mustry-cal-list-event${statusClass(ev)}${busyClass(ev)}${enterClass(ev)}`} key={ev.id || i}
                                 onClick={(e) => onEventClick(ev, e)}
                                 {...hoverProps(ev)}
                             >
