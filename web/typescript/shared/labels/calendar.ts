@@ -52,7 +52,7 @@ export interface CalLabels {
     free: string;                 // hover-popover note on an event with busy: false
     weekNumber: string;           // ISO week number in the week/day title and the month gutter tooltip, '{n}' = the number
     search: string;               // toolbar search box placeholder / accessible label (config.showSearch)
-    noMatches: string;            // list view text when state.filter leaves no events in the window
+    noMatches: string;            // list / day-popover text when state.filter hid every event on their days
     save: string; create: string; cancel: string; delete: string;
 }
 
