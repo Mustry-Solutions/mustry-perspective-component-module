@@ -127,7 +127,6 @@ test('working hours: the time outside them is dimmed per day, days off whole (#2
     await expect.poll(() => bands('2026-06-17')).toEqual([[0, 7 * HOUR_PX], [17 * HOUR_PX, 7 * HOUR_PX]]);
     expect(await bands('2026-06-20')).toEqual([[0, 24 * HOUR_PX]]);
     expect(await bands('2026-06-21')).toEqual([[0, 24 * HOUR_PX]]);
-
 });
 
 test('working hours: a click on dimmed time still opens the editor (#271)', async ({ page }) => {
