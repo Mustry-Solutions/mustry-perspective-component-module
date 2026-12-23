@@ -64,9 +64,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private contentRef = React.createRef<HTMLDivElement>();
     // the minimap's content preview: an inert clone of the embedded view
     private snapshot = new MinimapSnapshot(() => this.contentRef.current);
-    private pendingTarget = '';
-    // resolves POI colours as drawn here, so an invisible one is ignored
-    private colorProbe = new PoiColorProbe();   // state.target pre-set before the first measure
+    private pendingTarget = '';   // state.target pre-set before the first measure
+    // checks POI colours as drawn here, so an invisible one is ignored
+    private colorProbe = new PoiColorProbe();
 
     // Pan/pinch/wheel/double-click live in the controller; it reads the live
     // viewport and hands releases back to the animation machinery here.
@@ -570,7 +570,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const mountPath = `${store.view.mountPath}.pz${store.addressPath.join('_')}`;
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
-                <span className="mustry-pz-color-probe" ref={this.colorProbe.attach} aria-hidden="true" />
+                <span className="mustry-pz-color-probe" ref={this.colorProbe.attach} aria-hidden="true"><span /></span>
                 <div
                     className="mustry-pz-viewport"
                     ref={this.viewportRef}

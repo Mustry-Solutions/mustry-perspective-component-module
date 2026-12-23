@@ -12,7 +12,8 @@ const poi = (name: string, x: number, y: number, extra: Partial<PzPoi> = {}): Pz
 // identity mapping: content px == viewport px, viewport 800×600
 const id = (pt: PzPoint): PzPoint => pt;
 // Stands in for PoiColorProbe: what Chrome computes as a probe's background-color
-// for each value (anything it rejects, or that resolves to nothing, stays transparent).
+// for each value on black surroundings (anything it rejects, or that resolves to
+// nothing, stays transparent), and on white where that differs.
 const COMPUTED: Record<string, string> = {
     '#1e3a8a': 'rgb(30, 58, 138)',
     '#ff0': 'rgb(255, 255, 0)',
@@ -25,10 +26,19 @@ const COMPUTED: Record<string, string> = {
     'color-mix(in srgb, yellow 100%, white)': 'color(srgb 1 1 0)',
     'oklch(0.6 0.2 30 / 0.1)': 'oklch(0.6 0.2 30 / 0.1)',
     'oklch(0.6 0.2 30)': 'oklch(0.6 0.2 30)',
+    'currentColor': 'rgb(0, 0, 0)',
+    'inherit': 'rgb(0, 0, 0)',
+    'color-mix(in srgb, currentcolor 50%, red)': 'color(srgb 0.5 0 0)'
+};
+const ON_WHITE: Record<string, string> = {
     'currentColor': 'rgb(255, 255, 255)',
+    'inherit': 'rgb(255, 255, 255)',
     'color-mix(in srgb, currentcolor 50%, red)': 'color(srgb 1 0.5 0.5)'
 };
-const resolve = (v: string): string | null => usableColor(v, COMPUTED[v] ?? 'rgba(0, 0, 0, 0)');
+const resolve = (v: string): string | null => {
+    const black = COMPUTED[v] ?? 'rgba(0, 0, 0, 0)';
+    return usableColor(black, ON_WHITE[v] ?? black);
+};
 const marks = (pois: PzPoi[]) => poiAlertMarks(pois, id, 800, 600, resolve);
 const paint = (poi: Pick<PzPoi, 'priority' | 'color'>) => poiPaint(poi, resolve);
 
@@ -53,7 +63,7 @@ describe('poiPaint: one colour rule for ring, chip and minimap dot', () => {
         const critical = paint({ priority: 4, color: '' });
         for (const color of ['redd', 'url(https://host/x.png)', 'transparent', '#ff000000', 'rgba(255,0,0,0.02)',
             'color-mix(in srgb, red 0%, transparent)', 'oklch(0.6 0.2 30 / 0.1)', 'var(--nope, redd)',
-            'currentColor', 'color-mix(in srgb, currentcolor 50%, red)']) {
+            'currentColor', 'inherit', 'color-mix(in srgb, currentcolor 50%, red)']) {
             expect([color, paint({ priority: 4, color })]).toEqual([color, critical]);
         }
         expect(paint({ priority: -1, color: 'notacolor' })).toEqual({ fill: 'var(--pz-alert)', ink: 'var(--pz-bg)' });
@@ -66,15 +76,16 @@ describe('poiPaint: one colour rule for ring, chip and minimap dot', () => {
 
 describe('usableColor / parseComputedColor', () => {
     it('keeps a colour at or above the alpha floor, drops one below it', () => {
-        expect(usableColor('x', 'rgba(255, 0, 0, 0.6)')).toBe('rgba(255, 0, 0, 0.6)');
-        expect(usableColor('x', `rgba(255, 0, 0, ${PZ_MIN_ALPHA})`)).not.toBeNull();
-        expect(usableColor('x', 'rgba(255, 0, 0, 0.49)')).toBeNull();
-        expect(usableColor('x', 'color(srgb 1 0 0 / 40%)')).toBeNull();
+        const same = (c: string) => usableColor(c, c);
+        expect(same('rgba(255, 0, 0, 0.6)')).toBe('rgba(255, 0, 0, 0.6)');
+        expect(same(`rgba(255, 0, 0, ${PZ_MIN_ALPHA})`)).not.toBeNull();
+        expect(same('rgba(255, 0, 0, 0.49)')).toBeNull();
+        expect(same('color(srgb 1 0 0 / 40%)')).toBeNull();
     });
-    it('drops anything built on currentColor and anything unparseable', () => {
-        expect(usableColor('CurrentColor', 'rgb(255, 0, 0)')).toBeNull();
-        expect(usableColor('x', '')).toBeNull();
-        expect(usableColor('x', 'url(x)')).toBeNull();
+    it('drops a colour that follows its surroundings, and anything unparseable', () => {
+        expect(usableColor('rgb(0, 0, 0)', 'rgb(255, 255, 255)')).toBeNull();
+        expect(usableColor('', '')).toBeNull();
+        expect(usableColor('url(x)', 'url(x)')).toBeNull();
     });
     it('reads channels from rgb() and color(srgb), alpha from other spaces', () => {
         expect(parseComputedColor('rgb(1, 2, 3)')).toEqual({ rgb: [1, 2, 3], a: 1 });

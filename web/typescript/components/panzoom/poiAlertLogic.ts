@@ -40,19 +40,17 @@ export function poiPaint(poi: Pick<PzPoi, 'priority' | 'color'>, resolve: PzColo
     return { fill: 'var(--pz-alert)', ink: 'var(--pz-bg)' };
 }
 
-/** Judge a POI colour by what the browser computed for it (`computed`: the
- *  background-color of a probe that was given `value`). A value the browser
- *  rejects, or that only resolves later to nothing (var() without a usable
- *  fallback, a variable holding a length), computes to the probe's default,
- *  transparent. Returns the computed colour when it shows, else null: too
- *  transparent (below PZ_MIN_ALPHA), unparseable, or built on currentColor,
- *  which follows the chip's own text colour and so can vanish into it. */
-export function usableColor(value: string, computed: string): string | null {
-    if (/currentcolor/i.test(value)) {
-        return null;
-    }
+/** Judge a POI colour by what the browser computed for it: the background-color
+ *  of a probe given the value, read once on black surroundings (text and
+ *  background) and once on white (`computed`, `onWhite`). A value the browser
+ *  rejects, or that resolves to nothing (var() without a usable fallback, a
+ *  variable holding a length), reads as transparent. Returns the computed colour
+ *  when it shows, else null: unparseable, below PZ_MIN_ALPHA, or different on
+ *  white, because it follows its surroundings (currentColor, inherit) and would
+ *  take the chip's own text or background colour. */
+export function usableColor(computed: string, onWhite: string): string | null {
     const c = parseComputedColor(computed);
-    return c && c.a >= PZ_MIN_ALPHA ? computed.trim() : null;
+    return c && c.a >= PZ_MIN_ALPHA && computed.trim() === onWhite.trim() ? computed.trim() : null;
 }
 
 /** A computed colour: rgb()/rgba() and color(srgb …) give the channels (0-255);

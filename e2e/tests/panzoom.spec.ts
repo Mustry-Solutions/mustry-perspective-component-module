@@ -482,11 +482,14 @@ test('panzoom alarms: a colour that would not show is ignored, whatever form it 
         await expect(page.getByText(`Valve 8/9 color: ${value}`, { exact: true })).toBeVisible();
     };
     const dotColor = () => dot.evaluate((e) => getComputedStyle(e, '::after').backgroundColor);
+    // a theme variable that holds currentColor, as a project stylesheet could define it
+    await page.evaluate(() => document.documentElement.style.setProperty('--pz-test-cc', 'currentColor'));
     for (const value of [
         'transparent', '#f000', '#ff000000', 'rgba(255,0,0,0)', 'rgb(255 0 0 / 0%)',
         'color-mix(in srgb, red 0%, transparent)', 'rgba(255,0,0,0.02)',
         'var(--nope, redd)', 'var(--nope, 5px)', 'var(--nope)', 'var(--borderRadius)', 'currentColor',
-        'var(--nope,) url(/pz-poi-probe.png)', 'var(--nope, url(/pz-poi-probe.png))'
+        'var(--nope,) url(/pz-poi-probe.png)', 'var(--nope, url(/pz-poi-probe.png))',
+        'inherit', 'var(--nope, inherit)', 'var(--pz-test-cc)'
     ]) {
         // a usable colour first, so every check below runs against the new value
         await setColor('#1e3a8a');
