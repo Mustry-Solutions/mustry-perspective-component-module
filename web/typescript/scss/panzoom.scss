@@ -195,8 +195,9 @@
     }
 
     // --pz-poi / --pz-poi-ink: set inline per flagged POI (poiAlertLogic.poiPaint)
+    // background-color, not background: a colour can never load an image
     &--flagged::after {
-        background: var(--pz-poi, var(--pz-alert));
+        background-color: var(--pz-poi, var(--pz-alert));
     }
 }
 
@@ -206,7 +207,10 @@
     width: 26px;
     height: 26px;
     margin: -13px 0 0 -13px;
-    border: 3px solid var(--pz-poi, var(--pz-alert));
+    // colour apart from the shorthand: an unusable value then only drops the
+    // colour (to currentColor), never the solid border itself
+    border: 3px solid;
+    border-color: var(--pz-poi, var(--pz-alert));
     border-radius: 50%;
     pointer-events: none;   // never blocks clicks into the embedded view
     z-index: 4;
@@ -256,7 +260,7 @@
     font-size: 11px;
     font-weight: 600;
     color: var(--pz-poi-ink, var(--pz-bg));
-    background: var(--pz-poi, var(--pz-alert));
+    background-color: var(--pz-poi, var(--pz-alert));
     border: none;
     border-radius: 12px;
     cursor: pointer;
@@ -289,7 +293,7 @@
         line-height: 14px;
         text-align: center;
         color: var(--pz-poi, var(--pz-alert));
-        background: var(--pz-poi-ink, var(--pz-bg));
+        background-color: var(--pz-poi-ink, var(--pz-bg));
     }
 }
 
