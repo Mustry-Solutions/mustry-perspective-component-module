@@ -13,8 +13,12 @@ guide covers how to build, test, and submit changes.
 
 ## Prerequisites
 
-- **JDK 17** (Temurin), **Node 18+**, **Docker** (for the local dev gateway).
-  **JDK 25** as well to build for the Ignition 2027 beta (`ops/README.md`).
+- **JDK 17** (Temurin), **Node 22.18 or newer**, **Docker** (for the local dev
+  gateway). **JDK 25** as well to build for the Ignition 2027 beta
+  (`ops/README.md`).
+- Gradle downloads its own Node, pinned in `web/build.gradle.kts`, and the CI
+  lint job pins the same version. Your local Node runs everything outside
+  Gradle (lint, `npm test`, `npx tsc`, the Playwright suite).
 - The module builds with Gradle (`io.ia.sdk.modl`); the web components are
   React/TypeScript under `web/`.
 
@@ -81,7 +85,7 @@ skill). See [`ops/verify/README.md`](ops/verify/README.md).
 1. Branch off `main` (`feature/…`, `fix/…`, `docs/…`).
 2. Make your change **with tests** (jest for pure logic, Playwright for
    rendered behavior) and a `CHANGELOG.md` entry under `## [Unreleased]`.
-3. Open a PR. The two required checks, **Build & test** and
+3. Open a PR. The three required checks, **Lint**, **Build & test** and
    **E2E smoke (Playwright)**, must pass.
 4. A maintainer squash-merges. `main` is always releasable.
 

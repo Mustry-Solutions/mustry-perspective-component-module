@@ -2,15 +2,15 @@
 # Gate for a beta build (.github/workflows/release.yml). The release notes say the
 # browser suite ran on this Ignition beta, so that has to be true of this commit:
 #   1. the tag's SDK is the one ops/ignition-2027.env (and so CI) tests,
-#   2. the commit is on main (the notes say a beta build ships what main holds),
-#   3. the advisory CI job passed on the commit. It isn't a required check and tags
+#   2. the advisory CI job passed on the commit. It isn't a required check and tags
 #      don't trigger ci.yml, so nothing else stops a red commit from being tagged,
-#   4. the version is higher than every published beta build's: a beta build is
+#   3. the version is higher than every published beta build's: a beta build is
 #      stamped plain X.Y.Z (RELEASING.md), so a gateway moving to this one has to
 #      see a higher number, whichever Ignition beta each was built for.
+# That the commit is on main, the workflow checks for every release before this.
 #
 # Usage: ops/check-beta-release.sh <sdk> <commit sha> <publish: true|false> <x.y.z>
-# A dry run only warns about (2), (3) and (4), so signing can be checked on a branch
+# A dry run only warns about (2) and (3), so signing can be checked on a branch
 # or before CI finishes.
 # Needs GH_TOKEN and GITHUB_REPOSITORY.
 set -euo pipefail
@@ -46,11 +46,6 @@ if [[ -n "${highest}" ]]; then
         || "$(printf '%s\n%s\n' "${version}" "${highest}" | sort -V | tail -n 1)" != "${version}" ]]; then
     fail "Version ${version} is not higher than the latest published beta build (${highest}). Use a higher X.Y.Z: main's fallback version in build.gradle.kts, bumped after each beta build (RELEASING.md)."
   fi
-fi
-
-on_main="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq '.status')"
-if [[ "${on_main}" != "identical" && "${on_main}" != "behind" ]]; then
-  fail "${sha} is not on main (${on_main}). Tag a commit on main."
 fi
 
 # Only github-actions (app 15368) runs, so no other app can post a passing check
