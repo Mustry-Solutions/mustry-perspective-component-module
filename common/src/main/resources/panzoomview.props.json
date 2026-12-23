@@ -12,7 +12,8 @@
         "viewParams": [],
         "contentWidth": 0,
         "contentHeight": 0,
-        "zoom": { "min": 0.1, "max": 8, "step": 1.25, "wheel": true, "doubleClick": true },
+        "zoom": { "min": 0.1, "max": 8, "step": 1.25, "wheel": true, "doubleClick": true, "box": true },
+        "locked": false,
         "showControls": true,
         "locale": "",
         "flyToMs": 350,
@@ -51,14 +52,20 @@
           "type": "object",
           "additionalProperties": false,
           "description": "How far and by which gestures the viewport zooms. (The current zoom itself is state.zoom.)",
-          "default": { "min": 0.1, "max": 8, "step": 1.25, "wheel": true, "doubleClick": true },
+          "default": { "min": 0.1, "max": 8, "step": 1.25, "wheel": true, "doubleClick": true, "box": true },
           "properties": {
             "min": { "type": "number", "description": "Smallest zoom factor (1 = natural size).", "default": 0.1 },
             "max": { "type": "number", "description": "Largest zoom factor.", "default": 8 },
             "step": { "type": "number", "description": "Zoom multiplier per wheel tick / button press (1.05–3).", "default": 1.25 },
             "wheel": { "type": "boolean", "description": "Zoom with the mouse wheel, toward the cursor.", "default": true },
-            "doubleClick": { "type": "boolean", "description": "Double-click zooms two steps toward the click point.", "default": true }
+            "doubleClick": { "type": "boolean", "description": "Double-click zooms two steps toward the click point.", "default": true },
+            "box": { "type": "boolean", "description": "Shift + mouse drag draws a rectangle; on release the viewport flies to fit it. Escape cancels. Mouse only.", "default": true }
           }
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "View-only mode for wall displays: no user gesture moves the viewport (drag, pinch, wheel, double-click, box zoom, the controls, minimap dragging), and the controls are hidden. Scripts and bindings still move it through state.zoom/center/target; clicks inside the embedded view, POI edge indicators, minimap POI dots and the 'Go to…' list keep working (hide the dots with minimap.show false, the list with showPoiList false).",
+          "default": false
         },
         "showControls": { "type": "boolean", "description": "Show the zoom / reset / fit buttons.", "default": true },
         "locale": {

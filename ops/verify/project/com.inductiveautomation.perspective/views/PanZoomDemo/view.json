@@ -123,6 +123,9 @@
               "x": -1,
               "y": -1,
               "zoom": 0
+            },
+            "zoom": {
+              "box": true
             }
           },
           "data": {
@@ -261,6 +264,63 @@
               }
             ]
           }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Toggle box zoom"
+        },
+        "meta": {
+          "name": "boxBtn"
+        },
+        "position": {
+          "x": 530,
+          "y": 600,
+          "width": 150,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tpz = self.getSibling(\"pz\")\n\tpz.props.config.zoom.box = not pz.props.config.zoom.box\n"
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "style": {
+            "fontSize": "13px"
+          }
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "if({../pz.props.config.zoom.box}, 'box zoom on', 'box zoom off') + ' | zoom ' + numberFormat({../pz.props.state.zoom}, '0.00')"
+              }
+            }
+          }
+        },
+        "meta": {
+          "name": "boxState"
+        },
+        "position": {
+          "x": 694,
+          "y": 600,
+          "width": 300,
+          "height": 32
         }
       }
     ]
