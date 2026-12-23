@@ -3,7 +3,8 @@
 // onSave payload. Plain node, as in richTextExtensions.test.ts: parse rules
 // get a stand-in element (all they read is getAttribute), render goes through
 // the node's toDOM.
-import { getSchema } from '@tiptap/core';
+import { AnyExtension, getExtensionField, getSchema, resolveExtensions } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
 import { DOMOutputSpec, Node as PMNode, Schema, TagParseRule } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
 import { MENTION_LABEL_KEY, RteSchemaOpts, mentionLabelPlugin, rteExtensions } from '../richtext/richTextExtensions';
@@ -282,5 +283,40 @@ describe('a listed id shows its current label, whatever the content says', () =>
         expect(labels(next.doc)).toEqual([['mvermeer', 'Mia Vermeer']]);
         // A selection change alone does not walk the document.
         expect(labels(state.apply(state.tr.setMeta('x', 1)).doc)).toEqual([['mvermeer', 'Mia V.']]);
+    });
+
+    /** The editor's own autolink plugin, as rteExtensions configures Link. */
+    function autolinkPlugin(): Plugin {
+        const link = resolveExtensions(rteExtensions(schemaOpts(), () => false)).find((e) => e.name === 'link') as AnyExtension;
+        const add = getExtensionField<() => Plugin[]>(link, 'addProseMirrorPlugins', {
+            name: 'link', options: link.options, storage: {}, editor: {}, type: schema.marks.link
+        });
+        const plugin = add().find((pl) => (pl.spec.key as unknown as { key: string }).key.startsWith('autolink'));
+        expect(plugin).toBeDefined();
+        return plugin!;
+    }
+    const linked = (d: PMNode): string[] => {
+        const out: string[] = [];
+        d.descendants((n) => {
+            if (n.isText && n.marks.some((m) => m.type.name === 'link')) {
+                out.push(n.text!);
+            }
+        });
+        return out;
+    };
+
+    it('a relabel leaves the text around the chip alone: no autolink of the word before it', () => {
+        const d = doc(p(schema.text('See example.com '), mention('jpeeters', 'Jan'), schema.text(' now')));
+        const state = EditorState.create({ schema, doc: d, plugins: [autolinkPlugin(), mentionLabelPlugin(labelFor)] });
+        const next = state.apply(state.tr.setMeta(MENTION_LABEL_KEY, true));
+        expect(labels(next.doc)).toEqual([['jpeeters', 'Jan Peeters']]);
+        expect(linked(next.doc)).toEqual([]);
+    });
+
+    it('still autolinks what the operator types next to a chip', () => {
+        const d = doc(p(schema.text('See example.com'), mention('jpeeters', 'Jan Peeters')));
+        const state = EditorState.create({ schema, doc: d, plugins: [autolinkPlugin(), mentionLabelPlugin(labelFor)] });
+        const next = state.apply(state.tr.insertText(' ', 16));
+        expect(linked(next.doc)).toEqual(['example.com']);
     });
 });
