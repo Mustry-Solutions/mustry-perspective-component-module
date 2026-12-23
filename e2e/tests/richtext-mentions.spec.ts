@@ -72,7 +72,7 @@ test('richtext mentions: the seeded note renders chips, stored labels and nothin
 
 test('richtext mentions: a renamed entry in data.mentionables shows on its chips at once', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Rename Mia' }).click();
+    await page.getByRole('button', { name: 'Rename Mia', exact: true }).click();
     for (const root of [editor(page), display(page)]) {
         await expect(chips(root).first()).toHaveText('@Mia Vermeer-Smit');
     }
@@ -85,7 +85,7 @@ test('richtext mentions: output.plainText reads each chip as it shows, also afte
     await open(page);
     // The crafted span reads as its chip (@Jan Peeters), not its own text.
     await expect(plain(page)).toHaveText(SEED_TEXT);
-    await page.getByRole('button', { name: 'Rename Mia' }).click();
+    await page.getByRole('button', { name: 'Rename Mia', exact: true }).click();
     await expect(plain(page)).toHaveText(SEED_TEXT.replace('@Mia Vermeer', '@Mia Vermeer-Smit'));
 });
 
