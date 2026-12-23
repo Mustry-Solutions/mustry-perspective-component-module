@@ -29,6 +29,7 @@ import {
     eventsToCsv,
     eventsToIcs,
     weekDays,
+    workWeekDays,
     isoDateTime,
     followTickMs,
     followDisarms,
@@ -37,7 +38,11 @@ import {
     followScrollStale,
     toggleHiddenCategory,
     filterHiddenCategories,
+    filterEventsByText,
+    searchHidEvents,
     visibleRangeMs,
+    isoWeek,
+    displayWeekNumber,
     safeEventUrl,
     intersectBox,
     Box,
@@ -106,6 +111,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     private refreshTimer = 0;   // periodic re-render so the now-indicator ticks live
     private followTimer = 0;    // follow-now (state.followNow): periodic re-anchor on today
     private outputTimer = 0;    // debounces visibleStart/End writes so rapid nav = one query
+    private filterTimer = 0;    // debounces the state.filter write while typing
 
     private enter = new EnterTracker();
 
@@ -142,8 +148,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         super(props);
         this.state = {
             cursor: todayInZone(props.props.timezone), preview: null, hover: null, editor: null,
-            mini: null, dayPop: null, monthCap: 3, dayStopIso: ''
+            mini: null, dayPop: null, monthCap: 3, dayStopIso: '', filterDraft: null
         };
+    }
+
+    /** The search draft gives way once `state.filter` holds the same text (the
+     *  write echoed back): from then on the prop leads, so a script or binding
+     *  that changes the filter shows in the box. */
+    static getDerivedStateFromProps(props: ComponentProps<CalendarProps>, state: CalendarState): Partial<CalendarState> | null {
+        return state.filterDraft !== null && state.filterDraft === props.props.filter ? { filterDraft: null } : null;
     }
 
     componentDidMount(): void {
@@ -220,6 +233,9 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         }
         if (this.outputTimer) {
             window.clearTimeout(this.outputTimer);
+        }
+        if (this.filterTimer) {
+            window.clearTimeout(this.filterTimer);
         }
         if (this.resizeObs) {
             this.resizeObs.disconnect();
@@ -497,6 +513,9 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             const dow = d.getDay();
             return [{ iso: fmtDate(d), date: d, isToday: fmtDate(d) === fmtDate(zToday), isWeekend: dow === 0 || dow === 6 }];
         }
+        if (this.props.props.view === 'workweek') {
+            return workWeekDays(this.state.cursor, this.firstDay(), this.props.props.workDays, zToday);
+        }
         return weekDays(this.state.cursor, this.firstDay(), showWeekends, zToday);
     }
 
@@ -671,7 +690,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         const cursor = this.state.cursor;
         const next = view === 'month' ? addMonths(cursor, dir)
             : view === 'day' ? addDays(cursor, dir)
-                : addDays(cursor, dir * 7);   // week + list page by week
+                : addDays(cursor, dir * 7);   // week, work week and list page by week
         this.setState({ cursor: next });
     }
 
@@ -764,6 +783,26 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         this.onEventClick(ev, e);
     };
 
+    // --- search filter -----------------------------------------------------
+    /** The text the search box and the filter use: the draft while typing, else
+     *  `state.filter`, the two-way source of truth. */
+    private searchText(): string {
+        return this.state.filterDraft !== null ? this.state.filterDraft : this.props.props.filter;
+    }
+
+    /** Typing in the toolbar search box: filter at once on the draft, and write
+     *  `state.filter` back after a pause so a binding sees words, not keystrokes. */
+    private onSearch = (text: string): void => {
+        this.setState({ filterDraft: text });
+        if (this.filterTimer) {
+            window.clearTimeout(this.filterTimer);
+        }
+        this.filterTimer = window.setTimeout(() => {
+            this.filterTimer = 0;
+            this.props.store.props.write('state.filter', text);
+        }, 250);
+    };
+
     // --- category legend filter -------------------------------------------
     /** Toggle a category's visibility (legend click). `state.hiddenCategories` is
      *  two-way and the source of truth: the toggle writes the next array back and
@@ -832,14 +871,37 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return `${dm.format(a)} – ${dmy.format(b)}`;
     }
 
+    /** The ISO week shown after the title in week/day view ('' = off or month/list). */
+    private weekLabel(): string {
+        const p = this.props.props;
+        if (!p.showWeekNumbers || p.view === 'month' || p.view === 'list') {
+            return '';
+        }
+        const n = p.view === 'day' ? isoWeek(this.state.cursor) : displayWeekNumber(this.state.cursor, this.firstDay());
+        return p.labels.weekNumber.replace('{n}', String(n));
+    }
+
+    /** The events for the list and the day popover. A background band is a row
+     *  with its title there, so the search matches it like any event. */
+    private rowEvents(): CalEvent[] {
+        return filterEventsByText(this.visibleEvents(), this.searchText(), false);
+    }
+
+    /** Whether the shown days had events that the search alone hid. Only then does
+     *  an empty list say "No events match the search"; with nothing to find, the
+     *  author's empty message (config.emptyMessage) stays. */
+    private searchHidAll(): boolean {
+        return searchHidEvents(this.searchText(), this.windowEvents().unsearched, this.days().map((c) => c.iso));
+    }
+
     private renderList(): React.ReactNode {
         return (
             <ListView
                 cols={this.days()}
-                events={this.visibleEvents()}
+                events={this.rowEvents()}
                 locale={this.props.props.locale}
                 categories={this.props.props.categories}
-                emptyMessage={this.emptyText()}
+                emptyMessage={this.searchHidAll() ? this.props.props.labels.noMatches : this.emptyText()}
                 labels={this.props.props.labels}
                 enterClass={(ev) => this.enterClass(ev)}
                 hoverProps={(ev) => this.hoverProps(ev)}
@@ -872,11 +934,16 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         return (
             <Toolbar
                 title={this.title()}
+                weekLabel={this.weekLabel()}
+                showWeekNumbers={this.props.props.showWeekNumbers}
                 view={this.props.props.view}
                 showMiniNav={this.props.props.showMiniNav}
                 miniOpen={!!this.state.mini}
                 showExport={this.props.props.showExport}
                 showExportIcs={this.props.props.showExportIcs}
+                showSearch={this.props.props.showSearch}
+                showWorkWeek={this.props.props.showWorkWeek}
+                search={this.searchText()}
                 emptyLabel={this.isConfiguredEmpty() ? this.emptyText() : ''}
                 emptyHint={this.emptyHint()}
                 followNow={this.props.props.followNow}
@@ -885,6 +952,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 onSetView={(v) => this.setView(v)}
                 onExport={this.exportCsv}
                 onExportIcs={this.exportIcs}
+                onSearch={this.onSearch}
                 onToggleFollow={this.toggleFollowNow}
                 onPrev={this.prev}
                 onToday={this.goToday}
@@ -897,12 +965,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     private renderMonth(): React.ReactNode {
         const p = this.state.preview;
         const monthDrag = p && p.surface === 'month' ? p : null;
+        const grid = this.monthGrid();
         return (
             <MonthView
-                grid={this.monthGrid()}
+                grid={grid}
                 events={this.visibleEvents()}
                 locale={this.props.props.locale}
                 monthCap={this.state.monthCap}
+                weekNumbers={this.props.props.showWeekNumbers
+                    ? grid.weeks.map((week) => displayWeekNumber(week[0].date, this.firstDay())) : null}
                 categories={this.props.props.categories}
                 labels={this.props.props.labels}
                 weeksRef={this.weeksRef}
@@ -958,22 +1029,29 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         );
     }
 
-    private visibleEventsMemo: { deps: unknown[]; events: CalEvent[] } | null = null;
+    private visibleEventsMemo: { deps: unknown[]; events: CalEvent[]; unsearched: CalEvent[] } | null = null;
 
     /** The events to render for the current window, with recurring series expanded.
      *  Recomputed only when an input changes, NOT on each hover/preview setState:
      *  a drag re-renders per pointer move, and zone-converting every event each
      *  move made drags stutter on large calendars. */
     private visibleEvents(): CalEvent[] {
+        return this.windowEvents().events;
+    }
+
+    /** `events` (what visibleEvents returns) plus `unsearched`, the same window
+     *  before the search, memoised together. */
+    private windowEvents(): { events: CalEvent[]; unsearched: CalEvent[] } {
         const p = this.props.props;
         const tz = p.timezone;
         const r = this.visibleRange();
         const s = parseDate(r.start) || todayInZone(tz);
         const e = parseDate(r.end) || todayInZone(tz);
-        const deps: unknown[] = [p.events, p.recurringEvents, p.hiddenCategories, tz, s.getTime(), e.getTime()];
+        const query = this.searchText();
+        const deps: unknown[] = [p.events, p.recurringEvents, p.hiddenCategories, query, tz, s.getTime(), e.getTime()];
         const m = this.visibleEventsMemo;
         if (m && m.deps.every((d, i) => d === deps[i])) {
-            return m.events;
+            return m;
         }
         // Merge the windowed `events` with the always-loaded `recurringEvents` so a windowed
         // query never drops a series (each binding stays trivially correct).
@@ -988,10 +1066,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
             end: ev.end != null ? instantToZonedIso(ev.end, tz) : undefined
         }));
         // Legend filter: state.hiddenCategories is the source of truth, so a pre-set
-        // (or bound) value hides those categories from the very first render.
-        const events = filterHiddenCategories(expandEvents(zoned, s, e, tz), p.hiddenCategories || []);
-        this.visibleEventsMemo = { deps, events };
-        return events;
+        // (or bound) value hides those categories from the very first render. The
+        // search applies on top (an event must pass both), after expansion so each
+        // occurrence matches on its series' text. Filtering here, before any layout,
+        // makes the month "+N more" count, the day popover and the list show
+        // matches only.
+        const unsearched = filterHiddenCategories(expandEvents(zoned, s, e, tz), p.hiddenCategories || []);
+        const events = filterEventsByText(unsearched, query);
+        this.visibleEventsMemo = { deps, events, unsearched };
+        return this.visibleEventsMemo;
     }
 
     private renderTimeGrid(): React.ReactNode {
@@ -1006,6 +1089,8 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 dayEndHour={this.props.props.dayEndHour}
                 slotMinutes={this.props.props.slotMinutes}
                 shifts={this.props.props.shifts}
+                workHours={this.props.props.workHours}
+                workDays={this.props.props.workDays}
                 nowMinutes={nowMinutesInZone(this.props.props.timezone)}
                 preview={this.state.preview}
                 categories={this.props.props.categories}
@@ -1067,13 +1152,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!dp) {
             return null;
         }
+        const { labels } = this.props.props;
         return (
             <DayPopover
                 dayPop={dp}
-                events={groupEventsByDay(this.visibleEvents())[dp.iso] || []}
+                events={groupEventsByDay(this.rowEvents())[dp.iso] || []}
                 locale={this.props.props.locale}
                 categories={this.props.props.categories}
-                labels={this.props.props.labels}
+                labels={labels}
+                emptyText={searchHidEvents(this.searchText(), this.windowEvents().unsearched, [dp.iso]) ? labels.noMatches : labels.noEvents}
                 onActivate={(ev, e) => this.activateFromDayPop(ev, e)}
             />
         );

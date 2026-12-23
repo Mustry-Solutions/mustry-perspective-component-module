@@ -9,6 +9,9 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.showMiniNav).toBe(true);
         expect(p.showExport).toBe(false);
         expect(p.showExportIcs).toBe(false);
+        expect(p.showSearch).toBe(false);
+        expect(p.showWorkWeek).toBe(false);
+        expect(p.filter).toBe('');
         expect(p.showLegend).toBe(true);
         expect(p.editable).toBe(false);
         expect(p.selectable).toBe(false);
@@ -17,6 +20,9 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.locale).toBe('');
         expect(p.timezone).toBe('');
         expect(p.showWeekends).toBe(true);
+        expect(p.showWeekNumbers).toBe(false);
+        expect(p.workHours).toBeNull();
+        expect(p.workDays).toEqual([1, 2, 3, 4, 5]);
         expect(p.dayStartHour).toBe(0);
         expect(p.dayEndHour).toBe(24);
         expect(p.scrollToHour).toBe(7);
@@ -42,6 +48,34 @@ describe('mapCalendarProps (calendar reducer)', () => {
         expect(p.labels.more).toBe('+{n} autres');
         expect(p.labels.month).toBe('Month');       // untouched keys fall back
         expect(p.labels.editEvent).toBe('Edit event');
+    });
+
+    it('reads showWeekNumbers, and the week label follows the locale pack (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showWeekNumbers: true, locale: 'de-DE' } }));
+        expect(p.showWeekNumbers).toBe(true);
+        expect(p.labels.weekNumber).toBe('KW {n}');
+        expect(mapCalendarProps(stubReader({})).labels.weekNumber).toBe('Week {n}');
+    });
+
+    it('reads the search box toggle and the two-way filter (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showSearch: true }, state: { filter: 'pump' } }));
+        expect(p.showSearch).toBe(true);
+        expect(p.filter).toBe('pump');
+    });
+
+    it('reads the working hours and days (#271)', () => {
+        const p = mapCalendarProps(stubReader({
+            config: { workdayStart: '06:00', workdayEnd: '22:00', workDays: ['monday', 'tuesday', 'saturday'] }
+        }));
+        expect(p.workHours).toEqual({ startMin: 360, endMin: 1320 });
+        expect(p.workDays).toEqual([1, 2, 6]);
+    });
+
+    it('reads the work week toggle and view (#271)', () => {
+        const p = mapCalendarProps(stubReader({ config: { showWorkWeek: true, locale: 'nl' }, state: { view: 'workweek' } }));
+        expect(p.showWorkWeek).toBe(true);
+        expect(p.view).toBe('workweek');
+        expect(p.labels.workWeek).toBe('Werkweek');
     });
 
     it('reads followNow (live follow mode, two-way)', () => {

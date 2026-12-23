@@ -12,7 +12,7 @@ export type { Category, CalLabels };
 
 import type { WeekStart } from '../../shared/dateUtils';
 export type { WeekStart };
-export type CalView = 'month' | 'week' | 'day' | 'list';
+export type CalView = 'month' | 'week' | 'workweek' | 'day' | 'list';
 export type GestureMode = 'move' | 'resize' | 'create';
 
 // --- layout constants ---
@@ -34,6 +34,8 @@ export interface CalendarProps {
     showMiniNav: boolean;
     showExport: boolean;
     showExportIcs: boolean;
+    showSearch: boolean;   // toolbar search box writing state.filter
+    showWorkWeek: boolean; // toolbar view switcher offers the work week view
     categories: Category[];
     showLegend: boolean;
     emptyMessage: string;   // shown in the header (and list) when no events are configured; '' = hidden
@@ -46,14 +48,18 @@ export interface CalendarProps {
     locale: string;
     timezone: string;   // IANA zone for display (empty = browser/session local)
     showWeekends: boolean;
+    showWeekNumbers: boolean;   // ISO 8601 week numbers in the week/day title and down the left of the month view
     dayStartHour: number;
     dayEndHour: number;
     slotMinutes: number;   // week/day grid resolution + snapping (a divisor of 60: 60/30/15/10/5)
     shifts: ShiftDef[];    // week/day: labelled boundary lines at each shift's start time
+    workHours: { startMin: number; endMin: number } | null;   // week/day: working day as wall minutes (null = no shading)
+    workDays: number[];    // working days as Date.getDay() indexes (shading; never empty)
     scrollToHour: number;
     scrollToNow: boolean;
     refreshSeconds: number;
     followNow: boolean;    // live follow mode (two-way: the toolbar's Live toggle writes it back)
+    filter: string;        // search filter (two-way: the toolbar search box writes it back)
     hiddenCategories: string[];   // legend filter (two-way: the prop is the source of truth; legend clicks write it back)
     labels: CalLabels;
     events: CalEvent[];
@@ -148,4 +154,5 @@ export interface CalendarState {
     dayPop: DayPop | null;     // month-view "all events for a day" popover
     monthCap: number;          // how many chips fit a month cell (auto-fit; measured at runtime)
     dayStopIso: string;        // day of the last-focused month create button ('' = none yet)
+    filterDraft: string | null;   // search box text not yet written to state.filter (null = the prop leads)
 }

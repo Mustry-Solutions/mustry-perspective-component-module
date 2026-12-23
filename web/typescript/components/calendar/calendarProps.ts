@@ -3,7 +3,7 @@
 import { PropReader } from '../../shared/propReader';
 import { knownTimeZone, toWeekStart } from '../../shared/dateUtils';
 import { CalendarProps, CalLabels, CalView, Category } from './calendarTypes';
-import { CalEvent } from './calendarLogic';
+import { CalEvent, parseWorkDays, parseWorkHours } from './calendarLogic';
 import { calendarLabelBase, EN_CALENDAR_LABELS } from '../../shared/labelPacks';
 import { parseShifts } from '../../shared/shifts';
 
@@ -62,6 +62,8 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         showMiniNav: tree.readBoolean('config.showMiniNav', true),
         showExport: tree.readBoolean('config.showExport', false),
         showExportIcs: tree.readBoolean('config.showExportIcs', false),
+        showSearch: tree.readBoolean('config.showSearch', false),
+        showWorkWeek: tree.readBoolean('config.showWorkWeek', false),
         showLegend: tree.readBoolean('config.showLegend', true),
         categories: (tree.readArray('config.categories', []) || [])
             .map((c: any) => ({
@@ -83,14 +85,18 @@ export function mapCalendarProps(tree: PropReader): CalendarProps {
         // every zone call would otherwise throw, and week/day view would not render.
         timezone: knownTimeZone(tree.readString('config.timezone', '')),
         showWeekends: tree.readBoolean('config.showWeekends', true),
+        showWeekNumbers: tree.readBoolean('config.showWeekNumbers', false),
         dayStartHour: tree.readNumber('config.dayStartHour', 0),
         dayEndHour: tree.readNumber('config.dayEndHour', 24),
         slotMinutes: ((v) => (Number.isFinite(v) && v >= 5 && v <= 60 && 60 % v === 0 ? v : 60))(tree.readNumber('config.slotMinutes', 60)),
         shifts: parseShifts(tree.readArray('config.shifts', [])),
+        workHours: parseWorkHours(tree.readString('config.workdayStart', ''), tree.readString('config.workdayEnd', '')),
+        workDays: parseWorkDays(tree.readArray('config.workDays', [])),
         scrollToHour: tree.readNumber('config.scrollToHour', 7),
         scrollToNow: tree.readBoolean('config.scrollToNow', false),
         refreshSeconds: tree.readNumber('config.refreshSeconds', 0),
         followNow: tree.readBoolean('state.followNow', false),
+        filter: tree.readString('state.filter', ''),
         hiddenCategories: (tree.readArray('state.hiddenCategories', []) || [])
             .map((id: any) => String(id ?? ''))
             .filter((id: string) => id),

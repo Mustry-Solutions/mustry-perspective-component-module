@@ -33,6 +33,23 @@ deliberate decision, never an accident.
   pans and zooms and `state.zoom` / `state.center` writes are not recorded.
   Keeps the last 50 views. When locked, the buttons are hidden with the
   other controls and nothing is recorded (#317).
+- Calendar: `config.showWeekNumbers` shows ISO 8601 week numbers after the week
+  and day view title and down the left of the month view. A week that starts on
+  another day than Monday shows the ISO week holding most of its days. New label
+  `weekNumber` (#271).
+- Calendar: a two-way `state.filter` shows only the events whose title,
+  description or location contains the text, and `config.showSearch` adds a
+  toolbar search box that writes it. It combines with the legend filter, and the
+  month "+N more", the day popover and the list view count matches only. New
+  labels `search` and `noMatches` (#271).
+- Calendar: `config.workdayStart`, `workdayEnd` and `workDays` dim the time
+  outside working hours, and every day off, in week and day view. The shading is
+  a hatched tint under background bands, shift lines and events, themable with
+  `--cal-offhours-bg` and `--cal-offhours-line` (#271).
+- Calendar: a work week view (`state.view = "workweek"`) shows only the days in
+  `config.workDays`, and `config.showWorkWeek` adds its button to the toolbar.
+  Unlike `showWeekends` it leaves the other views alone and follows any work
+  week. New label `workWeek` (#271).
 
 ### Changed
 - The component reference moved out of the README into one page per component

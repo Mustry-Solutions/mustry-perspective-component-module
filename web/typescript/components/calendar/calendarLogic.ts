@@ -5,7 +5,7 @@
 import { csvCell } from '../../shared/csv';
 import { buildIcs, IcsOptions } from '../../shared/ics';
 import {
-    addDays, fmtDate, parseDate, startOfWeek, sameDay, pad2, today, toEpochMs
+    addDays, fmtDate, parseDate, startOfWeek, sameDay, pad2, today, toEpochMs, WEEK_START_DAYS, WeekStart
 } from '../../shared/dateUtils';
 import { occurrenceOf, OccurrenceTag, RRule } from '../../shared/recurrence';
 import { DayCell, MonthGrid, buildMonthGrid } from '../../shared/monthGrid';
@@ -373,6 +373,36 @@ export function filterHiddenCategories(events: CalEvent[], hidden: ReadonlyArray
     return events.filter((ev) => !(ev.category && h.has(ev.category)));
 }
 
+// --- search filter (state.filter, two-way) ------------------------------------
+
+/** Apply the search filter: keep the events whose title, description or location
+ *  contains the query, ignoring case and surrounding spaces. A blank query keeps
+ *  everything. With `keepBackground`, background bands (display: 'background')
+ *  stay whatever they say: in the time grid they show no text, so a match or a
+ *  miss would be invisible, and they are context for the matches (a downtime
+ *  window). Where a band is a titled row (the list, the day popover), pass false
+ *  and it is matched like any event. */
+export function filterEventsByText(events: CalEvent[], query: string, keepBackground = true): CalEvent[] {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) {
+        return events;
+    }
+    return events.filter((ev) => (keepBackground && ev.display === 'background')
+        || [ev.title, ev.description, ev.location].some((f) => !!f && f.toLowerCase().indexOf(q) >= 0));
+}
+
+/** Whether a search is set and, before it, the list had rows on the shown days:
+ *  only then is an empty list the search's doing. `unsearched` can hold events
+ *  outside those days (non-recurring events pass expandEvents unwindowed, and a
+ *  weekend is not shown with showWeekends off), so count by day as the list does. */
+export function searchHidEvents(query: string, unsearched: CalEvent[], days: string[]): boolean {
+    if (!(query || '').trim()) {
+        return false;
+    }
+    const byDay = groupEventsByDay(unsearched);
+    return days.some((iso) => !!byDay[iso]);
+}
+
 // --- epoch-ms window outputs --------------------------------------------------
 
 /** The visible ISO date window as UTC epoch-ms instants of the zone-local
@@ -411,6 +441,37 @@ export function weekDays(
         cols.push({ iso: fmtDate(date), date, isToday: sameDay(date, todayDate), isWeekend });
     }
     return cols;
+}
+
+// --- ISO 8601 week numbers (config.showWeekNumbers) ----------------------------
+
+/** ISO 8601 week number (1-53) of a calendar date: weeks run Monday to Sunday and
+ *  week 1 is the one holding the year's first Thursday. Counted on the date's
+ *  wall fields in UTC, so a DST change inside the year can't skew the day count. */
+export function isoWeek(date: Date): number {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dow = d.getUTCDay() || 7;            // Monday = 1 .. Sunday = 7
+    d.setUTCDate(d.getUTCDate() + 4 - dow);    // the Thursday of the same ISO week
+    const jan1 = Date.UTC(d.getUTCFullYear(), 0, 1);
+    return Math.floor((d.getTime() - jan1) / 86400000 / 7) + 1;
+}
+
+/** The ISO week number shown for the displayed week that holds `day`, whatever
+ *  `firstDay` (config.weekStart) is. A week that doesn't start on Monday spans two
+ *  ISO weeks; it shows the one holding most of its days, which is always the ISO
+ *  week of its fourth day (for a Monday start, the Thursday: plain ISO). */
+export function displayWeekNumber(day: Date, firstDay: number): number {
+    return isoWeek(addDays(startOfWeek(day, firstDay), 3));
+}
+
+/** The work week view's columns: the days of the week containing `cursor` that
+ *  are in `workDays` (Date.getDay() indexes), in week order. config.showWeekends
+ *  doesn't apply: workDays alone decides, so a Sunday to Thursday or a six-day
+ *  week shows as configured. */
+export function workWeekDays(
+    cursor: Date, firstDay: number, workDays: ReadonlyArray<number>, todayDate: Date = today()
+): DayCol[] {
+    return weekDays(cursor, firstDay, true, todayDate).filter((c) => workDays.indexOf(c.date.getDay()) >= 0);
 }
 
 /** Format minutes-from-midnight as zero-padded "HH:mm". */
@@ -579,6 +640,60 @@ export function backgroundBandsForDay(events: CalEvent[], dayIso: string, winSta
         }
     }
     return out;
+}
+
+// --- working hours (config.workdayStart / workdayEnd / workDays) ---------------
+
+/** Monday to Friday, as Date.getDay() indexes: config.workDays when it names no valid day. */
+export const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5];
+
+/** config.workDays (weekday names, as config.weekStart spells them) as sorted
+ *  Date.getDay() indexes (0 = Sunday). Unknown names are dropped; when none is
+ *  left the work week is Monday to Friday, so a typo never empties it. */
+export function parseWorkDays(raw: ReadonlyArray<unknown> | null | undefined): number[] {
+    const days = (raw || [])
+        .map((v) => WEEK_START_DAYS.indexOf(String(v ?? '').toLowerCase() as WeekStart))
+        .filter((d, i, all) => d >= 0 && all.indexOf(d) === i)
+        .sort((a, b) => a - b);
+    return days.length ? days : DEFAULT_WORK_DAYS.slice();
+}
+
+/** The working day as wall minutes: config.workdayStart/End 'HH:mm' (the end may
+ *  be '24:00'), or null when either is unset, malformed or the end isn't after
+ *  the start. Null means no shading at all. */
+export function parseWorkHours(start: string, end: string): { startMin: number; endMin: number } | null {
+    const min = (v: string): number | null => {
+        const m = /^(\d{1,2}):(\d{2})$/.exec((v || '').trim());
+        if (!m) {
+            return null;
+        }
+        const t = Number(m[1]) * 60 + Number(m[2]);
+        return Number(m[2]) < 60 && t <= 24 * 60 ? t : null;
+    };
+    const s = min(start);
+    const e = min(end);
+    return s !== null && e !== null && s < e ? { startMin: s, endMin: e } : null;
+}
+
+/** The parts of one day's visible [winStart, winEnd) minute window that fall
+ *  outside working hours, to be dimmed: the whole window on a day not in
+ *  `workDays`, else the stretch before the start and after the end. None when
+ *  shading is off (`hours` null). */
+export function offHoursBands(
+    dow: number, hours: { startMin: number; endMin: number } | null, workDays: ReadonlyArray<number>,
+    winStart: number, winEnd: number
+): Array<{ startMin: number; endMin: number }> {
+    if (!hours || winEnd <= winStart) {
+        return [];
+    }
+    if (workDays.indexOf(dow) < 0) {
+        return [{ startMin: winStart, endMin: winEnd }];
+    }
+    const bands = [
+        { startMin: winStart, endMin: Math.min(hours.startMin, winEnd) },
+        { startMin: Math.max(hours.endMin, winStart), endMin: winEnd }
+    ];
+    return bands.filter((b) => b.endMin > b.startMin);
 }
 
 // --- month-view keyboard create buttons (one Tab stop, arrows move it) --------
