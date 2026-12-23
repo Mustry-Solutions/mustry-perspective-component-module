@@ -104,3 +104,34 @@ export class PzZoomLevel {
         return params;
     }
 }
+
+/** What zoomStepReady needs to know about the component and its embedded view. */
+export interface PzStepGate {
+    viewportW: number;
+    viewportH: number;
+    contentW: number;       // config.contentWidth/Height; 0 = auto
+    contentH: number;
+    viewPath: string;       // the view being embedded now
+    measuredW: number;      // the size the embedded view reported, and for which path
+    measuredH: number;
+    measuredFor: string;
+    viewState: string;      // its load state, and for which path
+    viewStateFor: string;
+}
+
+/** True once the zoom step can be trusted: the viewport is measured and the
+ *  content size is known (configured, reported by the embedded
+ *  view, or the view has loaded without reporting one, so the viewport stands
+ *  in). Before that the zoom is a guess: fit in an unmeasured viewport is 1. A size or state reported for another view path says nothing
+ *  about the view now being embedded; the View restarts with the params of the
+ *  render that carries the new path, so that render must already hold back. */
+export function zoomStepReady(g: PzStepGate): boolean {
+    if (g.viewportW <= 0) {
+        return false;
+    }
+    const own = g.measuredFor === g.viewPath;
+    const sized = (g.contentW > 0 || (own && g.measuredW > 0))
+        && (g.contentH > 0 || (own && g.measuredH > 0));
+    const loaded = g.viewStateFor === g.viewPath && g.viewState !== '' && g.viewState !== 'loading';
+    return sized || loaded;
+}

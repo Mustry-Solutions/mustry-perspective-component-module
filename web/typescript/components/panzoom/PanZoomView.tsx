@@ -22,7 +22,7 @@ import { PoiOverlays, cssColor } from './PoiOverlays';
 import { poiAlertMarks } from './poiAlertLogic';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
-import { PzZoomLevel } from './zoomLevelLogic';
+import { PzZoomLevel, zoomStepReady } from './zoomLevelLogic';
 
 // Must match PanZoomView.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.display.panzoomview';
@@ -38,6 +38,10 @@ interface PanZoomState {
     // the embedded view's reported size, used when config.contentWidth/Height is 0 (auto)
     measuredW: number;
     measuredH: number;
+    // the config.viewPath the reported size and load state belong to: after a
+    // swap they describe the previous view until the new one reports
+    measuredFor: string;
+    viewStateFor: string;
 }
 
 /**
@@ -91,7 +95,10 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     constructor(props: ComponentProps<PanZoomProps>) {
         super(props);
-        this.state = { viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0 };
+        this.state = {
+            viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0,
+            measuredFor: '', viewStateFor: ''
+        };
     }
 
     componentDidMount(): void {
@@ -210,14 +217,18 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             && (p.contentHeight > 0 || this.state.measuredH > 0);
     }
 
-    /** The zoom step goes out only once the viewport and the content size are
-     *  known. Before that the zoom is a guess (fit in an unmeasured viewport is
-     *  1), and a wrong first step shows every label of a zoomed-out view until
-     *  the next one arrives. A view that never reports a size counts once it
-     *  has loaded: the viewport stands in for its size from then on. */
+    /** The zoom step goes out only once the sizes are known (see zoomStepReady):
+     *  a wrong first step shows every label of a zoomed-out view until the
+     *  next one arrives. */
     private zoomStepReady(): boolean {
-        const vs = this.state.viewState;
-        return this.state.viewportW > 0 && (this.measured() || (vs !== '' && vs !== 'loading'));
+        const p = this.props.props;
+        const s = this.state;
+        return zoomStepReady({
+            viewportW: s.viewportW, viewportH: s.viewportH,
+            contentW: p.contentWidth, contentH: p.contentHeight, viewPath: p.viewPath,
+            measuredW: s.measuredW, measuredH: s.measuredH, measuredFor: s.measuredFor,
+            viewState: s.viewState, viewStateFor: s.viewStateFor
+        });
     }
 
     /** The effective content size: the configured one, or — when configured 0
@@ -639,14 +650,20 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                                 useDefaultHeight={auto}
                                 onViewSizeChange={(size: Size2d) => {
                                     // config 0 = auto: adopt the embedded view's own size
+                                    const path = this.props.props.viewPath;
                                     if (auto && size && size.width > 0 && size.height > 0
-                                        && (size.width !== this.state.measuredW || size.height !== this.state.measuredH)) {
-                                        this.setState({ measuredW: size.width, measuredH: size.height });
+                                        && (size.width !== this.state.measuredW || size.height !== this.state.measuredH
+                                            || path !== this.state.measuredFor)) {
+                                        this.setState({ measuredW: size.width, measuredH: size.height, measuredFor: path });
                                     }
                                 }}
                                 onViewStateChange={(vs: ViewStateType) => {
-                                    if (vs !== this.state.viewState) {
-                                        this.setState({ viewState: vs });
+                                    const path = this.props.props.viewPath;
+                                    const changed = vs !== this.state.viewState;
+                                    if (changed || path !== this.state.viewStateFor) {
+                                        this.setState({ viewState: vs, viewStateFor: path });
+                                    }
+                                    if (changed) {
                                         this.props.store.props.write('output.viewState', vs);
                                     }
                                 }}

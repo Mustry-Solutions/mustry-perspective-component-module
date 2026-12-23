@@ -600,6 +600,22 @@ test('panzoom levels: at startup with fit and an auto size, only the final step 
     await expect(page.getByText('output.zoomLevel = 0', { exact: true })).toBeVisible();
 });
 
+test('panzoom levels: a swapped-in view starts without a step and gets only its own', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels-fit', '.psc-pz-fit');
+    const pz = page.locator('.psc-pz-fit');
+    const content = pz.locator('.mustry-pz-content');
+    await expect(content.getByText('zoomLevel = 0', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Swap to the wide view' }).click();
+    await expect(content.getByText('WIDE VIEW', { exact: false })).toBeVisible({ timeout: 10_000 });
+    // the wide view fits at about 40%: step 1 with zoomLevels [0.35, 1]
+    await expect(content.getByText('zoomLevel = 1', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(2_000);
+    // created with its own default, not the old view's step 0, and then only 1
+    await expect(content.getByText('started with = -1', { exact: true })).toBeVisible();
+    expect(await seenLog(pz)).toEqual(['1']);
+    expect(await outLog(page)).toEqual(['1']);
+});
+
 test('panzoom levels: without zoomLevels the embedded view gets no param', async ({ page }) => {
     await openRoute(page, '/panzoom-levels', '.psc-pz-nolevels');
     const off = page.locator('.psc-pz-nolevels');

@@ -26,7 +26,7 @@
         "type": "ia.display.label",
         "version": 0,
         "props": {
-          "text": "Pan & Zoom zoom levels at startup: home.zoom 0 (fit) and auto-sized content. The fit is about 32%, so the embedded view must only ever get zoomLevel 0, and output.zoomLevel (default 0) is never written.",
+          "text": "Pan & Zoom zoom levels at startup: home.zoom 0 (fit), auto-sized content, zoomLevels [0.35, 1]. The fit is about 32%, so the embedded view must only ever get zoomLevel 0, and output.zoomLevel (default 0) is never written. The button swaps in a 960 x 360 view that fits at about 40%: it must start without a step and then get only 1.",
           "style": {
             "fontSize": "12px"
           }
@@ -55,9 +55,8 @@
               "zoom": 0
             },
             "zoomLevels": [
-              0.5,
-              1,
-              2
+              0.35,
+              1
             ]
           },
           "data": {
@@ -148,6 +147,35 @@
                 "expression": "'output log = ' + {view.custom.outLog}"
               }
             }
+          }
+        }
+      },
+      {
+        "type": "ia.input.button",
+        "version": 0,
+        "props": {
+          "text": "Swap to the wide view"
+        },
+        "meta": {
+          "name": "swap"
+        },
+        "position": {
+          "x": 436,
+          "y": 116,
+          "width": 200,
+          "height": 32
+        },
+        "events": {
+          "component": {
+            "onActionPerformed": [
+              {
+                "type": "script",
+                "scope": "G",
+                "config": {
+                  "script": "\tself.getSibling('pz').props.config.viewPath = 'PanZoomLevelsContentWide'\n"
+                }
+              }
+            ]
           }
         }
       }

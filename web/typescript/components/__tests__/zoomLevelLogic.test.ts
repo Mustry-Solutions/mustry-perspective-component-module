@@ -1,5 +1,5 @@
 import {
-    PZ_ZOOM_LEVEL_BAND, PzZoomLevel, normalizeZoomLevels, stickyZoomLevel, zoomLevelAt
+    PZ_ZOOM_LEVEL_BAND, PzStepGate, PzZoomLevel, normalizeZoomLevels, stickyZoomLevel, zoomLevelAt, zoomStepReady
 } from '../panzoom/zoomLevelLogic';
 
 describe('normalizeZoomLevels', () => {
@@ -109,5 +109,40 @@ describe('PzZoomLevel', () => {
     it("the author's own param of the same name wins", () => {
         const z = new PzZoomLevel();
         expect(z.params({ zoomLevel: 9 }, levels, 'zoomLevel', 0.2, false)).toEqual({ zoomLevel: 9 });
+    });
+});
+
+describe('zoomStepReady', () => {
+    const ready: PzStepGate = {
+        viewportW: 400, viewportH: 300, contentW: 0, contentH: 0, viewPath: 'Plant',
+        measuredW: 1200, measuredH: 800, measuredFor: 'Plant', viewState: 'valid', viewStateFor: 'Plant'
+    };
+    const unloaded = { measuredW: 0, measuredH: 0, measuredFor: '', viewState: '', viewStateFor: '' };
+    it('opens once the viewport and the reported content size are known', () => {
+        expect(zoomStepReady(ready)).toBe(true);
+        expect(zoomStepReady({ ...ready, viewState: 'loading' })).toBe(true);
+    });
+    it('holds back before the viewport is measured', () => {
+        expect(zoomStepReady({ ...ready, viewportW: 0, viewportH: 0 })).toBe(false);
+    });
+    it('holds back before an auto-sized view reports, then opens on its size', () => {
+        expect(zoomStepReady({ ...ready, ...unloaded })).toBe(false);
+        expect(zoomStepReady({ ...ready, ...unloaded, measuredW: 960, measuredH: 360, measuredFor: 'Plant' }))
+            .toBe(true);
+    });
+    it('a configured size needs no report', () => {
+        expect(zoomStepReady({ ...ready, ...unloaded, contentW: 2400, contentH: 1500 })).toBe(true);
+    });
+    it('a view that loads without reporting a size counts once loaded', () => {
+        expect(zoomStepReady({ ...ready, ...unloaded, viewState: 'loading', viewStateFor: 'Plant' })).toBe(false);
+        expect(zoomStepReady({ ...ready, ...unloaded, viewState: 'valid', viewStateFor: 'Plant' })).toBe(true);
+    });
+    it("a swapped-in view does not inherit the old view's size or state", () => {
+        // config.viewPath changed; the size and state still belong to the old view
+        expect(zoomStepReady({ ...ready, viewPath: 'Wide' })).toBe(false);
+        expect(zoomStepReady({ ...ready, viewPath: 'Wide', viewStateFor: 'Wide', viewState: 'loading' }))
+            .toBe(false);
+        expect(zoomStepReady({ ...ready, viewPath: 'Wide', measuredW: 960, measuredH: 360, measuredFor: 'Wide' }))
+            .toBe(true);
     });
 });

@@ -40,7 +40,7 @@ Reference: the `/panzoom-alarms` route of the verify project (`PanZoomAlarms`). 
 Zoomed out, a P&ID is too busy to read. With `config.zoomLevels` the embedded view knows how far the operator zoomed in, and shows the detail only then.
 
 1. Set `config.zoomLevels` to the zoom factors where detail appears, for example `[0.5, 1, 2]`.
-2. In the embedded view, add an input param `zoomLevel` with default `0`. The view keeps that default until the component has measured itself and the content; the first step it sends is already the right one.
+2. In the embedded view, add an input param `zoomLevel` with default `0`. The view keeps that default until the component has measured itself and the content, also when `config.viewPath` swaps in another view; the first step it sends is already the right one.
 3. Bind what should appear later to it, for example `meta.visible` of a value label to the expression `coalesce({view.params.zoomLevel}, 0) >= 2`. The `coalesce` is for the one case where the param is null: if `config.zoomLevels` is emptied or the param renamed while the view is open, the component sets the old param to null once, and the layer then counts as step 0 (hidden) instead of keeping the last step.
 
 The param is a step, not the zoom: 0 below the first threshold, then one more from each threshold on. With `[0.5, 1, 2]`:

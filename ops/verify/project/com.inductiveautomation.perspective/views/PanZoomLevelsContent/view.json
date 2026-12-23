@@ -1,7 +1,8 @@
 {
   "custom": {
     "changes": 0,
-    "seen": ""
+    "seen": "",
+    "started": ""
   },
   "params": {
     "zoomLevel": -1
@@ -11,6 +12,9 @@
       "persistent": true
     },
     "custom.seen": {
+      "persistent": true
+    },
+    "custom.started": {
       "persistent": true
     },
     "params.zoomLevel": {
@@ -142,6 +146,35 @@
               "type": "expr",
               "config": {
                 "expression": "'seen = ' + {view.custom.seen}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "",
+          "style": {
+            "fontSize": "20px"
+          }
+        },
+        "meta": {
+          "name": "started"
+        },
+        "position": {
+          "x": 760,
+          "y": 140,
+          "width": 420,
+          "height": 30
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "expr",
+              "config": {
+                "expression": "'started with = ' + {view.custom.started}"
               }
             }
           }
@@ -486,6 +519,17 @@
           }
         }
       }
-    ]
+    ],
+    "events": {
+      "system": {
+        "onStartup": {
+          "type": "script",
+          "scope": "G",
+          "config": {
+            "script": "\t# The zoomLevel this view was created with, before any change arrives.\n\tself.view.custom.started = str(self.view.params.zoomLevel)\n"
+          }
+        }
+      }
+    }
   }
 }
