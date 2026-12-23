@@ -270,6 +270,107 @@
     }
 }
 
+// --- text colour / highlight ------------------------------------------------
+// The toolbar button: a letter over a bar in the selection's colour.
+.mustry-rte-palette-btn {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+}
+
+.mustry-rte-palette-glyph {
+    font-weight: 600;
+    line-height: 1;
+}
+
+.mustry-rte-palette-btn--highlight .mustry-rte-palette-glyph {
+    padding: 0 2px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--rte-text) 14%, transparent);
+}
+
+.mustry-rte-palette-bar {
+    width: 14px;
+    height: 3px;
+    border-radius: 1px;
+    // No colour on the selection: an outline, so the bar never reads as a colour.
+    box-shadow: inset 0 0 0 1px var(--rte-border);
+}
+
+.mustry-rte-palette-pop {
+    // Portalled to document.body (PaletteMenu.tsx), on the symbols menu's layer.
+    @include rte-vars;
+    z-index: 2147482000;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: calc(100vw - 16px);
+    padding: 6px;
+    border: 1px solid var(--rte-border);
+    border-radius: 6px;
+    background: var(--rte-bg);
+    color: var(--rte-text);
+    font-size: 13px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+
+    button {
+        font-family: inherit;
+        cursor: pointer;
+
+        &:focus-visible {
+            outline: 2px solid var(--rte-accent);
+            outline-offset: 1px;
+        }
+    }
+}
+
+.mustry-rte-palette-grid {
+    display: grid;
+    // PALETTE_COLS in paletteLogic.ts; the arrow keys move by the same count.
+    grid-template-columns: repeat(6, 34px);
+    gap: 4px;
+}
+
+// A swatch previews the colour on the theme's background: the letter in the
+// text colour, or the text on the highlight. Touch-sized for panels.
+.mustry-rte-palette-swatch {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 1px solid var(--rte-border);
+    border-radius: 4px;
+    background: var(--rte-bg);
+    color: var(--rte-text);
+    font-size: 17px;
+    font-weight: 600;
+
+    &:hover {
+        border-color: var(--rte-accent);
+    }
+
+    &.is-current {
+        box-shadow: 0 0 0 2px var(--rte-accent);
+    }
+}
+
+.mustry-rte-palette-remove {
+    min-height: 32px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--rte-text);
+    font-size: 13px;
+    text-align: left;
+
+    &:hover {
+        background: color-mix(in srgb, var(--rte-accent) 10%, transparent);
+    }
+}
+
 // --- @mention popup --------------------------------------------------------
 .mustry-rte-mention-pop {
     // Portalled to document.body (MentionMenu.tsx), on the symbols menu's layer.

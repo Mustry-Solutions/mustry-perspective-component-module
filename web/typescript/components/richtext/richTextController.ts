@@ -226,6 +226,40 @@ export class RichTextController {
         }
     }
 
+    /** The selection's text colour, '' for the theme's own. */
+    currentColor(): string {
+        return (this.editor.getAttributes('textStyle').color as string) || '';
+    }
+
+    /** Colour the selection with a palette value; '' removes the colour.
+     *  The value is a palette entry, which paletteColor renders as is. */
+    setColor(value: string): void {
+        // Focus now, not through the chain's focus(): see focus().
+        this.focus();
+        const c = this.editor.chain();
+        if (value) {
+            c.setColor(value).run();
+        } else {
+            c.unsetColor().run();
+        }
+    }
+
+    /** The selection's highlight colour, '' when not highlighted. */
+    currentHighlight(): string {
+        return (this.editor.getAttributes('highlight').color as string) || '';
+    }
+
+    /** Highlight the selection with a palette value; '' removes it. */
+    setHighlight(value: string): void {
+        this.focus();
+        const c = this.editor.chain();
+        if (value) {
+            c.setHighlight({ color: value }).run();
+        } else {
+            c.unsetHighlight().run();
+        }
+    }
+
     /** Insert an image by (sanitized) URL: http(s), relative, or data:image/*
      *  within config.maxImageKb. */
     setImage(src: string): void {

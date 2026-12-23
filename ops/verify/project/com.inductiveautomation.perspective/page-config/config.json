@@ -128,6 +128,10 @@
    "viewPath": "RteMentions",
    "viewParams": {}
   },
+  "/rte-colour": {
+   "viewPath": "RteColour",
+   "viewParams": {}
+  },
   "/code": {
    "viewPath": "CodeDemo",
    "viewParams": {}

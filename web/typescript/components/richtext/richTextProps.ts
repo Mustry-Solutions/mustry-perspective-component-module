@@ -1,10 +1,11 @@
 // Reads the Perspective PropertyTree into the typed props the component uses.
 // Kept separate (and PropertyTree-thin) so it stays testable with a fake reader.
 import { PropertyTree } from '@inductiveautomation/perspective-client';
-import { RteLabels, rteLabelBase } from '../../shared/labels/richtext';
+import { RteLabels, rteLabelBase, rtePaletteNames } from '../../shared/labels/richtext';
 import { symbolGroupNames } from '../../shared/labels/symbols';
 import { NamedSymbolGroup, readSymbolConfig, resolveSymbolGroups } from '../../shared/symbols';
 import { ALL_FEATURES, Mentionable, RteFeatures, readMentionables } from './richTextLogic';
+import { RtePalettes, resolvePalette } from './paletteLogic';
 
 export type RteMode = 'edit' | 'display';
 
@@ -25,6 +26,9 @@ export interface RichTextProps {
     symbolGroups: NamedSymbolGroup[];
     /** Who the `@` popup offers (data.mentionables). */
     mentionables: Mentionable[];
+    /** The text colour and highlight swatches: config.palette, or the
+     *  built-in palettes when a list is empty. */
+    palette: RtePalettes;
 }
 
 export function mapRteProps(tree: PropertyTree): RichTextProps {
@@ -65,6 +69,10 @@ export function mapRteProps(tree: PropertyTree): RichTextProps {
             mode: tree.readString('config.symbols.mode', 'extend'),
             groups: tree.readArray('config.symbols.groups', [])
         }), symbolGroupNames(locale)),
-        mentionables: readMentionables(tree.readArray('data.mentionables', []))
+        mentionables: readMentionables(tree.readArray('data.mentionables', [])),
+        palette: {
+            color: resolvePalette('color', tree.readArray('config.palette.color', []), rtePaletteNames(locale)),
+            highlight: resolvePalette('highlight', tree.readArray('config.palette.highlight', []), rtePaletteNames(locale))
+        }
     };
 }

@@ -14,6 +14,7 @@ True WYSIWYG editing (and safe read-only display) of rich text: operator instruc
 - **Font allowlist** (`config.fonts`, default off): list the families operators may apply (e.g. a monospace for part numbers); display mode always renders saved fonts.
 - **Engineering symbols menu** (`config.features.symbols`, on by default): the Ω toolbar button opens the symbol groups (Degree, Temperature, Fractions, Math, Greek lower and upper case, Resistance, Capacitance, Voltage, Current, Power, Pressure, Length, Flow); a click or tap on a group opens its symbols beside it (hovering does not, so the pointer can cross other groups on its way), and a pick inserts the symbol as plain text at the cursor. Works by touch, mouse and keyboard (see below). `config.symbols` changes the groups.
 - **@mentions** (`config.features.mention`, on by default): typing `@` lists the people bound to `data.mentionables`, filtered as you type; a pick inserts a chip. `output.mentions` and the `onSave` payload list who is mentioned, so the save script can notify them. In display mode a chip fires `onMentionClick`. See below.
+- **Text colour and highlight** (`config.features.color`, `config.features.highlight`, on by default): two toolbar buttons open a palette of swatches, each with an entry that removes the colour. Only palette colours enter the document, so notes stay readable in light and dark themes. See below.
 - `config.charLimit` (0 = unlimited) enforced while typing; `config.placeholder`; localization (same 7 languages + `config.labels` overrides); print stylesheet (toolbar and chrome drop out).
 - **Outputs**: `output.isDirty`, `output.plainText` (for DB search/indexing), `output.wordCount`, `output.charCount` (same measure as `charLimit`: user-perceived characters, block line breaks not counted, a mention counts as 1), updated on save/rebind, not per keystroke. `output.mentions` is the exception: it follows the draft.
 
@@ -69,6 +70,48 @@ for i in [unicode(i) for i in event.mentions if unicode(i) in known]:
     system.util.getLogger('RteMentions').info('Note saved: would notify %s (%s)' % (known[i], i))
 ```
 
+## Text colour and highlight
+
+The colours come from a fixed palette, not a free picker. `config.palette` has two lists, `color` (text) and `highlight` (background), each of `{value, name}`. An empty list (the default) means the built-in palette:
+
+Text colours are `color-mix(in srgb, <colour> <p>%, var(--neutral-90, #323232))`, highlights `color-mix(in srgb, <colour> 20%, var(--neutral-10, #fafafa))`:
+
+| Name | Text colour: colour, p | Highlight: colour |
+|---|---|---|
+| Yellow | | `#ffd400` |
+| Red | `var(--error, #de1b1b)`, 60% | `var(--error, #de1b1b)` |
+| Orange | `var(--warning, #ad5f00)`, 65% | `var(--warning, #ad5f00)` |
+| Green | `var(--success, #038537)`, 65% | `var(--success, #038537)` |
+| Blue | `var(--info, #3272d9)`, 65% | `var(--info, #3272d9)` |
+| Purple | `var(--qual-1, #7d3cbd)`, 50% | |
+| Grey | `var(--neutral-60, #767676)`, 60% | |
+
+A text colour is a theme colour mixed toward the theme's text colour, so it is darker on a light theme and lighter on a dark one. A highlight is a colour mixed toward the page background: a light tint on a light theme, a dark one on a dark theme. In all six stock themes (light, dark and their -warm and -cool variants) every built-in text colour reaches 4.5:1 on the page and on every built-in highlight, and the theme's text colour reaches 4.5:1 on every highlight. So "**leak**" in red on yellow stays readable in both. The stock theme colours on their own do not: `--info` is 4.4:1 on the light page and `--qual-1` 4.0:1 on the dark one. A custom theme keeps this only if its colours sit about as far from its background as the stock ones do. Text and highlight have separate palettes because a colour that reads well as text hides text as a background, and the other way round.
+
+What `data.content` holds is the browser's spelling of the palette value. Every built-in value contains a theme variable and is stored as written: `<span style="color: color-mix(in srgb, var(--error, #de1b1b) 60%, var(--neutral-90, #323232));">leak</span>`. A literal colour is stored the way browsers write it (`#C00000` becomes `rgb(192, 0, 0)`) and still matches the palette when the note is loaded again. A highlight also keeps the palette value as written in `data-color`: `<mark data-color="…" style="background-color: …; color: inherit;">check</mark>`. A theme variable resolves in the session's theme, so a note saved in the light theme shows the dark theme's colours in the dark theme. The colour after the comma in each `var()` is the stock light theme's value, used by a theme without that variable and wherever the HTML is shown outside Perspective.
+
+The built-in values are stored in your notes, so they never change in a module update. If one has to change, the module keeps reading the old value as the new one, and notes saved before keep their colour.
+
+Your own palette replaces the built-in one:
+
+```json
+"palette": {
+  "color": [
+    { "value": "var(--error, #de1b1b)", "name": "Fault" },
+    { "value": "#c00000", "name": "Alarm" }
+  ],
+  "highlight": [
+    { "value": "rgb(255 230 0 / 40%)", "name": "Marker" }
+  ]
+}
+```
+
+`name` is the swatch's tooltip and accessible name; left out, a built-in value gets its built-in name in `config.locale`, any other value shows itself. Prefer theme variables or translucent colours: a fixed colour reads on one theme only. A value may hold letters, digits, spaces and `# % . , - _ / + ( )`; anything else (a `;`, quotes, `url(...)`) drops the entry.
+
+Any other colour is dropped when content is bound or pasted, in edit and display mode: a pasted `<span style="color: red">` keeps its text and loses the colour, and only the colour of a style attribute is read, so a crafted style cannot add other declarations. Colours are compared in the browser's spelling, ignoring case and spacing. Removing a colour from the palette, or switching a feature off, drops it from every note loaded after that; the next Save stores the note without it.
+
+Keyboard: with a colour button focused, Enter or Space opens the popup on the selection's colour (or the first). The arrow keys move (Up and Down by row, down to the remove entry), Enter or Space applies, Escape or Tab closes. Focus then returns to the editor with the selection. Opened by mouse or touch, focus stays in the editor.
+
 ## Theming
 
-Override the `--rte-*` variables via a style class / project stylesheet: `--rte-accent`, `--rte-accent-text`, `--rte-text`, `--rte-muted`, `--rte-border`, `--rte-bg`, `--rte-toolbar-bg`. The symbols menu and the `@` popup open outside the editor's element (so nothing in the view can cover them) and take these values from the editor when they open. A chip is styled by `span[data-type='mention']`, so the saved document carries no class names.
+Override the `--rte-*` variables via a style class / project stylesheet: `--rte-accent`, `--rte-accent-text`, `--rte-text`, `--rte-muted`, `--rte-border`, `--rte-bg`, `--rte-toolbar-bg`. The symbols menu, the colour popups and the `@` popup open outside the editor's element (so nothing in the view can cover them) and take these values from the editor when they open. A chip is styled by `span[data-type='mention']`, so the saved document carries no class names.
