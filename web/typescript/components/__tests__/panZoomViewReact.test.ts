@@ -165,18 +165,28 @@ function pointer(type: string, target: EventTarget, init: { id: number; kind: st
     target.dispatchEvent(e);
 }
 
-function pinchOpen(): void {
+/** Two fingers 100 px apart about the middle spread to `to` px apart. */
+function pinchTo(to: number): void {
     const el = viewport();
     pointer('pointerdown', el, { id: 1, kind: 'touch', x: 450, y: 250 });
     pointer('pointerdown', el, { id: 2, kind: 'touch', x: 550, y: 250 });
     for (let i = 1; i <= 10; i++) {
-        pointer('pointermove', el, { id: 1, kind: 'touch', x: 450 - 30 * i, y: 250 });
-        pointer('pointermove', el, { id: 2, kind: 'touch', x: 550 + 30 * i, y: 250 });
+        const half = (50 + (to / 2 - 50) * i / 10);
+        pointer('pointermove', el, { id: 1, kind: 'touch', x: 500 - half, y: 250 });
+        pointer('pointermove', el, { id: 2, kind: 'touch', x: 500 + half, y: 250 });
         advance(16);
     }
-    pointer('pointerup', window, { id: 1, kind: 'touch', x: 150, y: 250 });
-    pointer('pointerup', window, { id: 2, kind: 'touch', x: 850, y: 250 });
+}
+
+function lift(): void {
+    pointer('pointerup', window, { id: 1, kind: 'touch', x: 0, y: 250 });
+    pointer('pointerup', window, { id: 2, kind: 'touch', x: 0, y: 250 });
     advance(1000);
+}
+
+function pinchOpen(): void {
+    pinchTo(700);
+    lift();
 }
 
 /** Mouse wheel ticks over the middle of the viewport, each one zoomStep in. */
@@ -323,6 +333,14 @@ describe('PanZoomView on React: zoom steps on the way', () => {
         expect(stepsDuring(pinchOpen)).toEqual([0]);
         expect(transform()).toBe(before);
         expect(writes.filter(([k]) => k.startsWith('state'))).toEqual([]);
+    });
+
+    it('a pinch resting just past a threshold keeps the step until the fingers lift', () => {
+        mount({}, { state: { zoom: 1, center: { x: 1200, y: 750 }, target: '' } });
+        expect(steps()).toEqual([undefined, 0]);
+        // 1.111: 1% past the 1.1 threshold, inside the 3% band
+        expect(stepsDuring(() => pinchTo(111.1))).toEqual([0]);
+        expect(stepsDuring(lift)).toEqual([0, 1]);
     });
 });
 
