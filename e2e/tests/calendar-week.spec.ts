@@ -110,6 +110,17 @@ test('search: the month "+N more", the day popover and the list count matches on
     await page.keyboard.press('Escape');
     await page.mouse.click(5, 5);
 
+    // A day whose only event the search hid says so; a day with no events at all doesn't.
+    await root.locator('.mustry-cal-day[data-day="2026-06-16"] .mustry-cal-daynum').click();   // only "Line review"
+    await expect(page.locator('.mustry-cal-daypop-empty')).toHaveText('No events match the search');
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+    await expect(page.locator('.mustry-cal-daypop')).toHaveCount(0);
+    await root.locator('.mustry-cal-day[data-day="2026-06-23"] .mustry-cal-daynum').click();
+    await expect(page.locator('.mustry-cal-daypop-empty')).toHaveText('No events');
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+
     // In the list a background band is a titled row, so it is matched like any event.
     await viewButton(page, 'List').click();
     await expect(root.locator('.mustry-cal-list-title')).toHaveCount(0);
