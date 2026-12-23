@@ -26,6 +26,15 @@ function mapLabels(tree: PropReader, locale: string): CalLabels {
     return out as unknown as CalLabels;
 }
 
+/** `busy` from bound data: only an explicit false (or a DB's 0 / 'false') marks
+ *  an event free; anything else set reads busy, and unset stays unset. */
+function readBusy(v: unknown): boolean | undefined {
+    if (v === undefined || v === null || v === '') {
+        return undefined;
+    }
+    return !(v === false || v === 0 || v === '0' || String(v).toLowerCase() === 'false');
+}
+
 function mapEvent(e: any): CalEvent {
     return {
         id: String((e && e.id) || ''),
@@ -38,6 +47,9 @@ function mapEvent(e: any): CalEvent {
         status: e && e.status ? String(e.status) : undefined,
         description: e && e.description ? String(e.description) : undefined,
         display: e && e.display ? String(e.display) : undefined,
+        location: e && e.location ? String(e.location) : undefined,
+        url: e && e.url ? String(e.url) : undefined,
+        busy: readBusy(e && e.busy),
         rrule: e && e.rrule && e.rrule.freq ? e.rrule : undefined
     };
 }
