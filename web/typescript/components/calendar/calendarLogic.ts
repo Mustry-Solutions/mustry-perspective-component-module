@@ -391,6 +391,18 @@ export function filterEventsByText(events: CalEvent[], query: string, keepBackgr
         || [ev.title, ev.description, ev.location].some((f) => !!f && f.toLowerCase().indexOf(q) >= 0));
 }
 
+/** Whether a search is set and, before it, the list had rows on the shown days:
+ *  only then is an empty list the search's doing. `unsearched` can hold events
+ *  outside those days (non-recurring events pass expandEvents unwindowed, and a
+ *  weekend is not shown with showWeekends off), so count by day as the list does. */
+export function searchHidEvents(query: string, unsearched: CalEvent[], days: string[]): boolean {
+    if (!(query || '').trim()) {
+        return false;
+    }
+    const byDay = groupEventsByDay(unsearched);
+    return days.some((iso) => !!byDay[iso]);
+}
+
 // --- epoch-ms window outputs --------------------------------------------------
 
 /** The visible ISO date window as UTC epoch-ms instants of the zone-local

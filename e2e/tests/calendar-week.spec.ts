@@ -176,9 +176,12 @@ test('work week: a four-day workDays list stays four days, and Friday is shaded 
     await expect.poll(() => bands('2026-06-19')).toEqual([[0, 24 * HOUR_PX]]);
 });
 
-test('search: with no events at all, the list keeps the author\'s empty message (#271)', async ({ page }) => {
+test('search: with no events on the shown days, the list keeps the author\'s empty message (#271)', async ({ page }) => {
+    // Its only events are in August and on a Saturday it hides (showWeekends off):
+    // the search hid nothing from this week, so "No events match the search" would be wrong.
     await openShortWeek(page);
     const empty = page.locator('#shortweek-empty');
+    await expect(empty.locator('.mustry-cal-list-date')).toHaveCount(0);
     await expect(empty.getByRole('searchbox', { name: 'Search' })).toHaveValue('pump');
     await expect(empty.locator('.mustry-cal-list-empty')).toHaveText('Nothing planned');
 });

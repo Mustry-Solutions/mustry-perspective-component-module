@@ -5,7 +5,7 @@ import {
     backgroundBandsForDay, followTickMs, followDisarms, followCursorStale, colArrowTarget, colTabStop, cursorAfterZoneChange,
     toggleHiddenCategory, filterHiddenCategories,
     visibleRangeMs, monthTabStop, monthArrowTarget, safeEventUrl, busyClass, popoverPlacement, intersectBox, boxesOverlap,
-    isoWeek, displayWeekNumber, filterEventsByText, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent
+    isoWeek, displayWeekNumber, filterEventsByText, searchHidEvents, parseWorkDays, parseWorkHours, offHoursBands, workWeekDays, CalEvent
 } from '../calendar/calendarLogic';
 import { expandEvents } from '../../shared/recurrence';
 import * as fs from 'fs';
@@ -984,6 +984,37 @@ describe('filterEventsByText (#271)', () => {
         const occ = expandEvents([series, evs[3]], new Date(2026, 5, 14), new Date(2026, 5, 21));
         expect(filterEventsByText(occ, 'handover')).toHaveLength(3);
         expect(filterEventsByText(occ, 'audit')).toHaveLength(1);
+    });
+});
+
+describe('searchHidEvents (#271)', () => {
+    // A Monday to Friday list window (showWeekends off).
+    const days = ['2026-06-15', '2026-06-16', '2026-06-17', '2026-06-18', '2026-06-19'];
+    const ev = (id: string, start: string, extra: Partial<CalEvent> = {}): CalEvent => ({ id, title: id, start, ...extra });
+
+    it('is true when the shown days had events before the search', () => {
+        expect(searchHidEvents('pump', [ev('a', '2026-06-17T09:00:00')], days)).toBe(true);
+    });
+
+    it('is false without a search, whatever the events', () => {
+        expect(searchHidEvents('', [ev('a', '2026-06-17T09:00:00')], days)).toBe(false);
+        expect(searchHidEvents('   ', [ev('a', '2026-06-17T09:00:00')], days)).toBe(false);
+    });
+
+    it('ignores events outside the shown days', () => {
+        // Non-recurring events reach it unwindowed: one in another month is not on the list.
+        expect(searchHidEvents('pump', [ev('june', '2026-06-08T09:00:00'), ev('aug', '2026-08-12')], days)).toBe(false);
+    });
+
+    it('ignores a weekend event when the weekend is not shown', () => {
+        expect(searchHidEvents('pump', [ev('sat', '2026-06-20T09:00:00')], days)).toBe(false);
+        expect(searchHidEvents('pump', [ev('sat', '2026-06-20T09:00:00')], [...days, '2026-06-20', '2026-06-21'])).toBe(true);
+    });
+
+    it('counts a multi-day all-day event that started before the shown days', () => {
+        const shutdown = ev('shutdown', '2026-06-12', { allDay: true, end: '2026-06-17' });
+        expect(searchHidEvents('pump', [shutdown], days)).toBe(true);
+        expect(searchHidEvents('pump', [ev('done', '2026-06-10', { allDay: true, end: '2026-06-15' })], days)).toBe(false);
     });
 });
 
