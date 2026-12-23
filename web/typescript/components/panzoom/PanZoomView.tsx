@@ -11,13 +11,14 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
-    PzPoi, PzPoint, PzViewport, clampCenter, clampZoom,
+    PzPoi, PzPoint, PzRect, PzViewport, clampCenter, clampZoom,
     contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
-    flyStep, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
+    flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
+import { BoxZoomRect } from './BoxZoomRect';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
 
@@ -35,6 +36,7 @@ interface PanZoomState {
     // the embedded view's reported size, used when config.contentWidth/Height is 0 (auto)
     measuredW: number;
     measuredH: number;
+    box: PzRect | null;   // the box-zoom rectangle being drawn
 }
 
 /**
@@ -70,7 +72,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             const c = this.cs();
             return {
                 minZoom: p.minZoom, maxZoom: p.maxZoom, zoomStep: p.zoomStep,
-                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom,
+                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom, boxZoom: p.boxZoom, locked: p.locked,
                 contentW: c.w, contentH: c.h,
                 viewportW: this.state.viewportW, viewportH: this.state.viewportH
             };
@@ -79,12 +81,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         motionActive: () => !!(this.flyRaf || this.glideRaf),
         apply: (next, immediate, soft) => this.applyViewport(next, immediate, soft),
         springBack: (from, to) => this.animateTo(from, to, 220),
-        glide: (vx, vy) => this.startGlide(vx, vy)
+        glide: (vx, vy) => this.startGlide(vx, vy),
+        boxPreview: (box) => this.setState({ box }),
+        boxZoom: (target) => this.flyTo(target)
     });
 
     constructor(props: ComponentProps<PanZoomProps>) {
         super(props);
-        this.state = { viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0 };
+        this.state = { viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0, box: null };
     }
 
     componentDidMount(): void {
@@ -367,16 +371,22 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         }
     }
 
-    /** Fly to a POI: write the destination (own write — no echo re-fly), clear the
-     *  target in the same write, and play the flight locally. */
+    /** Fly to a POI (zoom 0 keeps the current zoom). */
     private flyToPoi(poi: PzPoi): void {
+        this.flyTo({ zoom: poi.zoom > 0 ? poi.zoom : this.vp().zoom, center: { x: poi.x, y: poi.y } });
+    }
+
+    /** Fly to a destination the component picked itself (a POI, a box zoom):
+     *  write it (own write — no echo re-fly), clear the target in the same
+     *  write, and play the flight locally. */
+    private flyTo(dest: PzViewport): void {
         const p = this.props.props;
         const c = this.cs();
         const cur = this.vp();
-        const zoom = poi.zoom > 0 ? clampZoom(poi.zoom, p.minZoom, p.maxZoom) : cur.zoom;
+        const zoom = clampZoom(dest.zoom, p.minZoom, p.maxZoom);
         const target: PzViewport = {
             zoom,
-            center: clampCenter({ x: poi.x, y: poi.y }, zoom, c.w, c.h,
+            center: clampCenter(dest.center, zoom, c.w, c.h,
                 this.state.viewportW, this.state.viewportH)
         };
         // pin the draft to the current position BEFORE the write: the props go to
@@ -387,6 +397,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         this.writeState(target);
         this.animateTo(cur, target);
     }
+
+    /** A POI the operator picked (edge indicator, minimap dot, Go-to list). Kept
+     *  apart from flyToPoi, which state.target writes also use: scripts are never gated. */
+    private pickPoi = (poi: PzPoi): void => {
+        if (gestureAllowed('poi', this.props.props)) {
+            this.flyToPoi(poi);
+        }
+    };
 
     // --- controls -----------------------------------------------------------------
     private zoomStepBy(dir: 1 | -1): void {
@@ -416,7 +434,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private onMiniPointerDown = (e: React.PointerEvent, scale: number): void => {
         e.stopPropagation();   // never starts a viewport pan
         const el = this.miniRef.current;
-        if (!el || (e.pointerType === 'mouse' && e.button !== 0)
+        if (!el || !gestureAllowed('minimap', this.props.props)
+            || (e.pointerType === 'mouse' && e.button !== 0)
             || (e.target instanceof Element && e.target.closest('.mustry-pz-mini-poi'))) {
             return;   // a POI dot flies there on click instead
         }
@@ -472,7 +491,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     private minimapPlacement(): ReturnType<typeof minimapAnchor> {
         const p = this.props.props;
-        return minimapAnchor(p.minimap.position, p.showControls, p.showPoiList && p.pois.length > 0);
+        return minimapAnchor(p.minimap.position, this.controlsShown(), p.showPoiList && p.pois.length > 0);
     }
 
     private renderMinimap(vp: PzViewport): React.ReactNode {
@@ -497,7 +516,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 preview={p.minimap.preview}
                 pois={p.pois}
                 onPointerDown={this.onMiniPointerDown}
-                onPoiClick={(poi) => this.flyToPoi(poi)}
+                onPoiClick={this.pickPoi}
             />
         );
     }
@@ -523,7 +542,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                     className="mustry-pz-indicator"
                     style={{ left: ind.x, top: ind.y }}
                     title={poi.name}
-                    onClick={() => this.flyToPoi(poi)}
+                    onClick={() => this.pickPoi(poi)}
                 >
                     <svg viewBox="0 0 24 24" style={{ transform: `rotate(${ind.angle}deg)` }} aria-hidden="true">
                         <path d="M8 5l8 7-8 7z" />
@@ -549,7 +568,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 onChange={(e) => {
                     const poi = p.pois.find((x) => x.name === e.target.value);
                     if (poi) {
-                        this.flyToPoi(poi);
+                        this.pickPoi(poi);
                     }
                 }}
             >
@@ -564,8 +583,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         return pzLabelBase(this.props.props.locale);
     }
 
+    /** Locked hides the controls rather than leaving buttons that do nothing. */
+    private controlsShown(): boolean {
+        const p = this.props.props;
+        return p.showControls && gestureAllowed('controls', p);
+    }
+
     private renderControls(): React.ReactNode {
-        if (!this.props.props.showControls) {
+        if (!this.controlsShown()) {
             return null;
         }
         const L = this.labels();
@@ -595,7 +620,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
                 <div
-                    className="mustry-pz-viewport"
+                    className={`mustry-pz-viewport${p.locked ? ' mustry-pz-locked' : ''}`}
                     ref={this.viewportRef}
                     onPointerDown={this.gestures.pointerDown}
                     onDoubleClick={this.gestures.doubleClick}
@@ -636,6 +661,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                             <div className="mustry-pz-placeholder">{p.viewPath ? '' : 'config.viewPath'}</div>
                         )}
                     </div>
+                    <BoxZoomRect rect={this.state.box} />
                     {this.renderPoiOverlays(vp)}
                     {this.renderControls()}
                     {this.renderPoiList()}
