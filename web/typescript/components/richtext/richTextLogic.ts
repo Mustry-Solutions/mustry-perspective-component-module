@@ -119,6 +119,15 @@ function decodeEntities(s: string): string {
         .replace(/&amp;/g, '&');
 }
 
+// A tag's attributes, quoted values whole: getHTML escapes " and & in an
+// attribute value but not < or >, so data-label="A > B" must not end the tag.
+// Each alternative starts on a different character, so a failed match only
+// gives back iterations one by one, never re-splits them (no exponential
+// backtracking).
+const TAG_PART = `(?:"[^"]*"|'[^']*'|[^"'>])`;
+const BLOCK_TAG = new RegExp(`<(?:p|div|li|h[1-6]|br|tr)${TAG_PART}*>`, 'gi');
+const ANY_TAG = new RegExp(`<${TAG_PART}+>`, 'g');
+
 /**
  * Plain text of an HTML fragment: block-level tags become newlines, the rest
  * of the markup is stripped, entities decoded, whitespace collapsed per line.
@@ -129,8 +138,8 @@ export function plainTextOf(html: string): string {
         return '';
     }
     const withBreaks = html
-        .replace(/<(?:p|div|li|h[1-6]|br|tr)[^>]*>/gi, '\n$&')
-        .replace(/<[^>]+>/g, '');
+        .replace(BLOCK_TAG, '\n$&')
+        .replace(ANY_TAG, '');
     return decodeEntities(withBreaks)
         .split('\n')
         .map((l) => l.replace(/\s+/g, ' ').trim())

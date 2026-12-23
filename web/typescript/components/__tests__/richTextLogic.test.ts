@@ -68,6 +68,21 @@ describe('plainTextOf', () => {
         expect(plainTextOf('')).toBe('');
         expect(plainTextOf('<p></p>')).toBe('');
     });
+
+    it('reads a > inside a quoted attribute as part of the tag, not as text', () => {
+        // getHTML escapes " and & in attribute values but not < or >.
+        const chip = '<span data-type="mention" data-id="ops" data-label="A > B">@A &gt; B</span>';
+        expect(plainTextOf(`<p>Ask ${chip} now</p>`)).toBe('Ask @A > B now');
+        expect(wordCountOf(plainTextOf(`<p>Ask ${chip} now</p>`))).toBe(5);
+        expect(plainTextOf('<p title=\'x > y\'>Hi</p><p class="a>b">there</p>')).toBe('Hi\nthere');
+    });
+
+    it('does not backtrack exponentially on quotes in a tag that never closes', () => {
+        // A pattern where a quote could match two ways takes ages here.
+        const t0 = Date.now();
+        expect(plainTextOf(`<p a=${'""\'\''.repeat(500)}`)).toContain('<p a=');
+        expect(Date.now() - t0).toBeLessThan(1000);
+    });
 });
 
 describe('wordCountOf', () => {
