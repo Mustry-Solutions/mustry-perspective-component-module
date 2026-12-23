@@ -214,4 +214,14 @@ describe('PanZoomView history', () => {
         expect(same(onScreen(h), atTank)).toBe(true);
     });
 
+    it('history starts over when config.viewPath changes, also when it changes back', () => {
+        const h = mount();
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        expect(backDisabled(h)).toBe(false);
+        update(h, (t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Warehouse' } }));
+        expect(backDisabled(h)).toBe(true);
+        update(h, (t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Plant' } }));
+        expect(backDisabled(h)).toBe(true);
+    });
 });

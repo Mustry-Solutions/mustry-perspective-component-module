@@ -95,6 +95,12 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             history: emptyHistory(props.props.viewPath) };
     }
 
+    /** A new config.viewPath starts the history over, also when it later changes
+     *  back: its positions belong to the view that was shown at the time. */
+    static getDerivedStateFromProps(next: ComponentProps<PanZoomProps>, s: PanZoomState): Partial<PanZoomState> | null {
+        return next.props.viewPath !== s.history.path ? { history: emptyHistory(next.props.viewPath) } : null;
+    }
+
     componentDidMount(): void {
         this.measure();
         const el = this.viewportRef.current;
