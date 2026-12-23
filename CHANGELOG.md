@@ -9,6 +9,21 @@ deliberate decision, never an accident.
 ## [Unreleased]
 
 ### Added
+- Pan & Zoom View: `config.locked`, a view-only mode for wall displays. No
+  user gesture moves the viewport (drag, pinch, wheel, double-click, minimap
+  dragging) and the controls are hidden, while scripts and bindings still fly
+  it through `state.zoom` / `state.center` / `state.target`. Clicks inside the
+  embedded view and POI edge indicators keep working (#316).
+- Pan & Zoom View: box zoom. Shift + mouse drag draws a rectangle and the
+  viewport flies to fit it; Escape or a tiny rectangle cancels, and a
+  shift-click still reaches the embedded view. `config.zoom.box` (default on)
+  and `config.locked` turn it off (#318).
+- Pan & Zoom View: back/forward viewport history. Two buttons in the controls
+  step through the views visited by discrete moves (a POI, `state.target`,
+  home, fit, a minimap jump, double-click, box zoom), like a browser; plain
+  pans and zooms and `state.zoom` / `state.center` writes are not recorded.
+  Keeps the last 50 views. When locked, the buttons are hidden with the
+  other controls and nothing is recorded (#317).
 - Pan & Zoom View docs: two recipes, both with a reference route in the verify
   project. **Sync groups**: bind `state.zoom` and `state.center` of several
   views bidirectionally to one session property, and they show the same

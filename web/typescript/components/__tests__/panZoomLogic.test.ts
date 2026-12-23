@@ -1,6 +1,6 @@
 import {
-    clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
-    edgeIndicator, fitZoom, flyStep, glideFrame, homeViewport, minimapAnchor,
+    PZ_BOX_MIN_PX, PZ_HISTORY_MAX, PzHistory, PzRect, PzViewport, boxRect, boxZoomViewport, clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
+    canStep, edgeIndicator, emptyHistory, fitZoom, flyStep, gestureAllowed, glideFrame, historyFor, historyPush, historyRecord, historyStep, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
     PzStateWriter, rubberBandCenter, viewTransform, wheelZoomFactor, writePzState, zoomAt
@@ -454,5 +454,226 @@ describe('writePzState', () => {
         const store = propertyTreeStore({ state: { zoom: 0, center: null, target: '' } });
         writePzState(store, vp);
         expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+});
+
+describe('gestureAllowed', () => {
+    const open = { locked: false, wheelZoom: true, doubleClickZoom: true, boxZoom: true };
+    const locked = { ...open, locked: true };
+    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'boxZoom', 'controls', 'minimap', 'history'] as const;
+
+    it('allows every gesture by default', () => {
+        moving.forEach((g) => expect(gestureAllowed(g, open)).toBe(true));
+        expect(gestureAllowed('poi', open)).toBe(true);
+    });
+
+    it('locked turns off every gesture that moves the viewport', () => {
+        moving.forEach((g) => expect(gestureAllowed(g, locked)).toBe(false));
+    });
+
+    it('locked keeps POI navigation', () => {
+        expect(gestureAllowed('poi', locked)).toBe(true);
+    });
+
+    it('the wheel and double-click switches still apply when unlocked', () => {
+        expect(gestureAllowed('wheel', { ...open, wheelZoom: false })).toBe(false);
+        expect(gestureAllowed('doubleClick', { ...open, doubleClickZoom: false })).toBe(false);
+        expect(gestureAllowed('pan', { ...open, wheelZoom: false, doubleClickZoom: false })).toBe(true);
+    });
+
+    it('config.zoom.box turns off box zoom only', () => {
+        expect(gestureAllowed('boxZoom', { ...open, boxZoom: false })).toBe(false);
+        expect(gestureAllowed('pan', { ...open, boxZoom: false })).toBe(true);
+    });
+});
+
+describe('boxRect', () => {
+    it('spans the two points whichever way the drag went', () => {
+        const r = { x: 100, y: 50, w: 200, h: 150 };
+        expect(boxRect({ x: 100, y: 50 }, { x: 300, y: 200 }, VW, VH)).toEqual(r);
+        expect(boxRect({ x: 300, y: 200 }, { x: 100, y: 50 }, VW, VH)).toEqual(r);
+        expect(boxRect({ x: 300, y: 50 }, { x: 100, y: 200 }, VW, VH)).toEqual(r);
+    });
+
+    it('is clipped to the viewport when the pointer leaves it', () => {
+        expect(boxRect({ x: 700, y: 500 }, { x: 1200, y: -80 }, VW, VH)).toEqual({ x: 700, y: 0, w: 100, h: 500 });
+    });
+});
+
+describe('boxZoomViewport', () => {
+    const vp: PzViewport = { zoom: 0.5, center: { x: 1000, y: 600 } };
+
+    /** Where the rectangle's corners land on screen once zoomed to `to`. */
+    function cornersAfter(rect: PzRect, to: PzViewport): { x1: number; y1: number; x2: number; y2: number } {
+        const t = viewTransform(vp, VW, VH);
+        const toContent = (x: number, y: number) => ({ x: (x - t.tx) / vp.zoom, y: (y - t.ty) / vp.zoom });
+        const a = contentToViewportPt(toContent(rect.x, rect.y), to, VW, VH);
+        const b = contentToViewportPt(toContent(rect.x + rect.w, rect.y + rect.h), to, VW, VH);
+        return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+    }
+
+    it('fits the rectangle to the viewport, centered on it', () => {
+        // same shape as the viewport: it fills the screen exactly
+        const rect = { x: 100, y: 150, w: 200, h: 150 };
+        const to = boxZoomViewport(vp, rect, VW, VH, 0.1, 8)!;
+        expect(to.zoom).toBeCloseTo(0.5 * 4, 6);
+        const c = cornersAfter(rect, to);
+        expect(c.x1).toBeCloseTo(0, 6);
+        expect(c.y1).toBeCloseTo(0, 6);
+        expect(c.x2).toBeCloseTo(VW, 6);
+        expect(c.y2).toBeCloseTo(VH, 6);
+    });
+
+    it('a thin rectangle is fit along its long side, the whole of it stays visible', () => {
+        const rect = { x: 200, y: 300, w: 400, h: 4 };
+        const to = boxZoomViewport(vp, rect, VW, VH, 0.1, 8)!;
+        expect(to.zoom).toBeCloseTo(0.5 * (VW / 400), 6);   // not 600 / 4
+        const c = cornersAfter(rect, to);
+        expect(c.x1).toBeCloseTo(0, 6);
+        expect(c.x2).toBeCloseTo(VW, 6);
+        expect((c.y1 + c.y2) / 2).toBeCloseTo(VH / 2, 6);
+        // the same holds for a tall, narrow one
+        const tall = boxZoomViewport(vp, { x: 400, y: 0, w: 2, h: 300 }, VW, VH, 0.1, 8)!;
+        expect(tall.zoom).toBeCloseTo(0.5 * (VH / 300), 6);
+    });
+
+    it('clamps to the max zoom and still centers the rectangle', () => {
+        const rect = { x: 390, y: 290, w: 20, h: 20 };   // x40 would be zoom 20
+        const to = boxZoomViewport(vp, rect, VW, VH, 0.1, 8)!;
+        expect(to.zoom).toBe(8);
+        const c = cornersAfter(rect, to);
+        expect((c.x1 + c.x2) / 2).toBeCloseTo(VW / 2, 6);
+        expect((c.y1 + c.y2) / 2).toBeCloseTo(VH / 2, 6);
+    });
+
+    it('respects the min zoom', () => {
+        expect(boxZoomViewport(vp, { x: 0, y: 0, w: VW, h: VH }, VW, VH, 0.8, 8)!.zoom).toBe(0.8);
+    });
+
+    it('cancels a tiny rectangle (judged by its longer side) or a missing viewport', () => {
+        expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX - 1, h: PZ_BOX_MIN_PX - 1 }, VW, VH, 0.1, 8)).toBeNull();
+        expect(boxZoomViewport(vp, { x: 10, y: 10, w: PZ_BOX_MIN_PX, h: 0 }, VW, VH, 0.1, 8)).not.toBeNull();
+        expect(boxZoomViewport(vp, { x: 10, y: 10, w: 200, h: 100 }, 0, 0, 0.1, 8)).toBeNull();
+    });
+});
+
+describe('viewport history', () => {
+    const EMPTY = emptyHistory('Plant');
+    const at = (x: number, zoom = 1): PzViewport => ({ zoom, center: { x, y: 600 } });
+    const xs = (list: PzViewport[]): number[] => list.map((v) => v.center.x);
+    /** Jump through `stops` starting at the first one; returns the history. */
+    const visit = (...stops: number[]): PzHistory => stops.slice(1).reduce(
+        (h, x, i) => historyPush(h, at(stops[i]), at(x)), EMPTY);
+
+    it('a jump records the position it leaves', () => {
+        const h = visit(100, 500, 900);
+        expect(xs(h.back)).toEqual([100, 500]);
+        expect(h.forward).toEqual([]);
+    });
+
+    it('back returns to the position left, forward returns to the one gone back from', () => {
+        const b = historyStep(visit(100, 500, 900), at(900), -1)!;
+        expect(b.dest.center.x).toBe(500);
+        expect(xs(b.history.back)).toEqual([100]);
+        expect(xs(b.history.forward)).toEqual([900]);
+        const f = historyStep(b.history, at(500), 1)!;
+        expect(f.dest.center.x).toBe(900);
+        expect(xs(f.history.back)).toEqual([100, 500]);
+        expect(f.history.forward).toEqual([]);
+    });
+
+    it('a new jump after going back drops the forward entries', () => {
+        const b = historyStep(visit(100, 500, 900), at(900), -1)!;   // at 500, forward [900]
+        const h = historyPush(b.history, at(500), at(1300));
+        expect(xs(h.back)).toEqual([100, 500]);
+        expect(h.forward).toEqual([]);
+    });
+
+    it('a jump that goes nowhere records nothing and keeps the forward entries', () => {
+        const b = historyStep(visit(100, 500), at(500), -1)!;          // at 100, forward [500]
+        const h = historyPush(b.history, at(100), { zoom: 1.00001, center: { x: 100.4, y: 600 } });
+        expect(h).toBe(b.history);
+    });
+
+    it('does not store the newest entry twice', () => {
+        // jumped 100 -> 500, panned back onto 100, then jumped to 900
+        const h = historyPush(visit(100, 500), at(100), at(900));
+        expect(xs(h.back)).toEqual([100]);
+    });
+
+    it('caps the length, dropping the oldest', () => {
+        const stops = Array.from({ length: PZ_HISTORY_MAX + 10 }, (_, i) => i * 10);
+        const h = visit(...stops);
+        expect(h.back).toHaveLength(PZ_HISTORY_MAX);
+        // 59 jumps leave 59 positions (0..580); the oldest nine go
+        expect(h.back[0].center.x).toBe(90);
+        expect(h.back[PZ_HISTORY_MAX - 1].center.x).toBe(580);
+        expect(xs(historyPush(visit(10, 20, 30, 40), at(40), at(50), 3).back)).toEqual([20, 30, 40]);
+    });
+
+    it('a step skips entries equal to where the user already is', () => {
+        // jumped 100 -> 500 -> 900, then panned by hand onto 500
+        const b = historyStep(visit(100, 500, 900), at(500), -1)!;
+        expect(b.dest.center.x).toBe(100);
+        expect(xs(b.history.forward)).toEqual([500]);
+    });
+
+    it('nothing to go to: null, and the buttons are disabled', () => {
+        expect(historyStep(EMPTY, at(0), -1)).toBeNull();
+        expect(historyStep(visit(100, 500), at(500), 1)).toBeNull();
+        expect(canStep(visit(100, 500), at(500), -1)).toBe(true);
+        expect(canStep(visit(100, 500), at(500), 1)).toBe(false);
+        expect(canStep(visit(100, 500), at(100), -1)).toBe(false);   // panned back onto the only entry
+    });
+
+    it('a stored entry that clamps onto where the user is (after a resize) is skipped', () => {
+        // the pan bounds now pull x 500 onto 600, where the user already is
+        const clamp = (v: PzViewport): PzViewport => (v.center.x === 500 ? { ...v, center: { ...v.center, x: 600 } } : v);
+        const h = visit(100, 500, 900);
+        expect(historyStep(h, at(600), -1, clamp)!.dest.center.x).toBe(100);
+        expect(canStep(visit(500, 900), at(600), -1, clamp)).toBe(false);
+        expect(canStep(visit(500, 900), at(600), -1)).toBe(true);   // without the clamp it would not move on screen
+    });
+
+    it('zoom counts: same center at another zoom is another position', () => {
+        const h = historyPush(EMPTY, at(100, 1), at(100, 2));
+        expect(h.back).toHaveLength(1);
+        expect(historyStep(h, at(100, 2), -1)!.dest.zoom).toBe(1);
+    });
+});
+
+describe('historyRecord / historyFor', () => {
+    const at = (x: number): PzViewport => ({ zoom: 1, center: { x, y: 600 } });
+    const open = { locked: false, wheelZoom: true, doubleClickZoom: true, boxZoom: true };
+    const one = historyPush(emptyHistory('Plant'), at(100), at(500));
+
+    it('records a jump in the view that is shown', () => {
+        expect(historyRecord(one, 'Plant', at(500), 'Plant', at(900), open).back.map((v) => v.center.x)).toEqual([100, 500]);
+    });
+
+    it('records nothing while locked: a script tour must not fill the operator history', () => {
+        const h = historyRecord(one, 'Plant', at(500), 'Plant', at(900), { ...open, locked: true });
+        expect(h.back.map((v) => v.center.x)).toEqual([100]);
+        expect(historyRecord(emptyHistory('Plant'), 'Plant', at(0), 'Plant', at(900), { ...open, locked: true }).back).toEqual([]);
+    });
+
+    it('another view\'s history reads as empty', () => {
+        expect(historyFor(one, 'Plant')).toBe(one);
+        expect(historyFor(one, 'Warehouse')).toEqual(emptyHistory('Warehouse'));
+    });
+
+    it('a jump in a new view starts its history afresh', () => {
+        const h = historyRecord(one, 'Warehouse', at(300), 'Warehouse', at(700), open);
+        expect(h.path).toBe('Warehouse');
+        expect(h.back.map((v) => v.center.x)).toEqual([300]);
+    });
+
+    it('viewPath and target in one write: the old view\'s position is not recorded in the new view', () => {
+        const h = historyRecord(one, 'Warehouse', at(500), 'Plant', at(700), open);
+        expect(h).toEqual(emptyHistory('Warehouse'));
+    });
+
+    it('steps keep the path', () => {
+        expect(historyStep(one, at(500), -1)!.history.path).toBe('Plant');
     });
 });

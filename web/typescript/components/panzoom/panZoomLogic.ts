@@ -236,6 +236,51 @@ export function pinchViewport(startVp: PzViewport, startMid: PzPoint, mid: PzPoi
     };
 }
 
+/** A rectangle in viewport pixels. */
+export interface PzRect {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/** A box zoom whose longer side is shorter than this is a slip, not a request:
+ *  it cancels instead of zooming in to config.zoom.max. */
+export const PZ_BOX_MIN_PX = 10;
+
+/** The box-zoom rectangle between the press and the pointer, in viewport px.
+ *  Clipped to the viewport: the pointer is captured and may leave it, but only
+ *  what is on screen can be zoomed to. */
+export function boxRect(a: PzPoint, b: PzPoint, viewportW: number, viewportH: number): PzRect {
+    const clip = (v: number, max: number): number => Math.max(0, Math.min(max, v));
+    const x1 = clip(Math.min(a.x, b.x), viewportW), x2 = clip(Math.max(a.x, b.x), viewportW);
+    const y1 = clip(Math.min(a.y, b.y), viewportH), y2 = clip(Math.max(a.y, b.y), viewportH);
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+}
+
+/** Box zoom: the viewport that shows the whole screen rectangle `rect` (drawn
+ *  over `vp`), centered on it. A contain fit, so a thin rectangle is fit along
+ *  its longer side (relative to the viewport's shape) and gets extra context
+ *  across the short one, instead of zooming in until the short side fills the
+ *  screen. Zoom clamps to min/max: past the max, the rectangle is centered at
+ *  the max zoom. The center is not clamped to the content; the fly-to does that.
+ *  Null (cancel) when the longer side is under minPx or there is no viewport. */
+export function boxZoomViewport(vp: PzViewport, rect: PzRect, viewportW: number, viewportH: number,
+                                minZoom: number, maxZoom: number, minPx: number = PZ_BOX_MIN_PX): PzViewport | null {
+    if (viewportW <= 0 || viewportH <= 0 || Math.max(rect.w, rect.h) < minPx) {
+        return null;
+    }
+    const t = viewTransform(vp, viewportW, viewportH);
+    const factor = Math.min(viewportW / Math.max(1, rect.w), viewportH / Math.max(1, rect.h));
+    return {
+        zoom: clampZoom(vp.zoom * factor, minZoom, maxZoom),
+        center: {
+            x: (rect.x + rect.w / 2 - t.tx) / vp.zoom,
+            y: (rect.y + rect.h / 2 - t.ty) / vp.zoom
+        }
+    };
+}
+
 /** A named point of interest (data.pois): a fly-to target by name; `zoom` 0 keeps
  *  the current zoom when flying; `flagged` drives edge indicators + pulse ring. */
 export interface PzPoi {
@@ -351,6 +396,127 @@ export function flyStep(from: PzViewport, target: PzViewport, k: number): PzView
             y: from.center.y + (target.center.y - from.center.y) * e
         }
     };
+}
+
+/** The user gestures that move the viewport. Script and binding writes to
+ *  state.zoom/center/target are not gestures and are never gated. */
+export type PzGesture = 'pan' | 'pinch' | 'wheel' | 'doubleClick' | 'boxZoom' | 'controls' | 'minimap' | 'history' | 'poi';
+
+export interface PzGestureFlags {
+    locked: boolean;           // config.locked: a view-only wall display
+    wheelZoom: boolean;
+    doubleClickZoom: boolean;
+    boxZoom: boolean;          // config.zoom.box: shift + mouse drag zooms to a rectangle
+}
+
+/** The one place that decides whether a user gesture may move the viewport, so
+ *  every gesture (and any added later) answers to config.locked the same way.
+ *  POI navigation (edge indicators, minimap POI dots, the Go-to list) stays
+ *  allowed when locked: it is a deliberate pick of a named target, not a brush
+ *  against the screen, and the Go-to list has its own switch. */
+export function gestureAllowed(gesture: PzGesture, flags: PzGestureFlags): boolean {
+    switch (gesture) {
+        case 'poi':
+            return true;
+        case 'wheel':
+            return !flags.locked && flags.wheelZoom;
+        case 'doubleClick':
+            return !flags.locked && flags.doubleClickZoom;
+        case 'boxZoom':
+            return !flags.locked && flags.boxZoom;
+        default:
+            return !flags.locked;
+    }
+}
+
+/** Back/forward viewport history, like a browser's: `back` holds the positions
+ *  left by discrete moves (oldest first), `forward` the ones gone back from
+ *  (the next one last). Only discrete moves are recorded, never pans, wheel
+ *  ticks or pinches, so Back undoes a jump rather than the last nudge. `path`
+ *  is the config.viewPath the positions belong to: another view's history
+ *  reads as empty (historyFor). */
+export interface PzHistory {
+    path: string;
+    back: PzViewport[];
+    forward: PzViewport[];
+}
+
+export const PZ_HISTORY_MAX = 50;
+
+export function emptyHistory(path: string): PzHistory {
+    return { path, back: [], forward: [] };
+}
+
+/** The history of the view at `path`: `h` itself, or empty when `h` belongs to
+ *  a view that was replaced. */
+export function historyFor(h: PzHistory, path: string): PzHistory {
+    return h.path === path ? h : emptyHistory(path);
+}
+
+/** Two viewports a user can't tell apart: the state write rounds the center to
+ *  whole content px and the zoom to 4 decimals, so a position read back from
+ *  props is never bit-identical to the one written. */
+export function sameViewport(a: PzViewport, b: PzViewport): boolean {
+    return Math.abs(a.zoom - b.zoom) <= 1e-3 * Math.max(a.zoom, b.zoom)
+        && Math.abs(a.center.x - b.center.x) < 1
+        && Math.abs(a.center.y - b.center.y) < 1;
+}
+
+/** A discrete move from `leaving` to `dest`: record the position left and drop
+ *  the forward entries. A move that goes nowhere (Home while at home) records
+ *  nothing and keeps the forward entries. `leaving` equal to the newest entry
+ *  is not stored twice. Past `max` the oldest entry goes. */
+export function historyPush(h: PzHistory, leaving: PzViewport, dest: PzViewport,
+                            max: number = PZ_HISTORY_MAX): PzHistory {
+    if (sameViewport(leaving, dest)) {
+        return h;
+    }
+    const top = h.back[h.back.length - 1];
+    const back = top && sameViewport(top, leaving) ? h.back : [...h.back, leaving];
+    return { path: h.path, back: back.slice(Math.max(0, back.length - max)), forward: [] };
+}
+
+/** The history after a discrete move in the view at `path`. Nothing is
+ *  recorded while the history is off (config.locked: the history is for an
+ *  operator, and a locked view has none, only scripts, whose tour would fill
+ *  it), or when the position left was shown in another view (a script that
+ *  writes config.viewPath and state.target together). */
+export function historyRecord(h: PzHistory, path: string, leaving: PzViewport, leavingPath: string,
+                              dest: PzViewport, flags: PzGestureFlags): PzHistory {
+    const cur = historyFor(h, path);
+    if (!gestureAllowed('history', flags) || leavingPath !== path) {
+        return cur;
+    }
+    return historyPush(cur, leaving, dest);
+}
+
+/** One step back (`dir` -1) or forward (+1) from `here`: the destination and
+ *  the history after it, or null when there is nowhere to go. Entries that
+ *  land on `here` once clamped (the user panned back onto one, or a resize
+ *  moved the pan bounds) are skipped, so a step always moves. `here` goes
+ *  onto the other stack, so the opposite step returns to it. */
+export function historyStep(h: PzHistory, here: PzViewport, dir: -1 | 1,
+                            clamp: (v: PzViewport) => PzViewport = (v) => v):
+    { dest: PzViewport; history: PzHistory } | null {
+    const from = (dir < 0 ? h.back : h.forward).slice();
+    let dest = from.pop();
+    while (dest && sameViewport(clamp(dest), here)) {
+        dest = from.pop();
+    }
+    if (!dest) {
+        return null;
+    }
+    const to = [...(dir < 0 ? h.forward : h.back), here];
+    return {
+        dest,
+        history: dir < 0 ? { path: h.path, back: from, forward: to } : { path: h.path, back: to, forward: from }
+    };
+}
+
+/** Whether a step in `dir` would move (drives the buttons' disabled state). */
+export function canStep(h: PzHistory, here: PzViewport, dir: -1 | 1,
+                        clamp?: (v: PzViewport) => PzViewport): boolean {
+    return historyStep(h, here, dir, clamp) !== null;
 }
 
 /** What writePzState needs of the component's props tree (PropertyTree). */

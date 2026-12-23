@@ -33,9 +33,21 @@ embeds `SynopticDemo` (2400×1500) with fly-to buttons.
       wheeling over the viewport.
 - [ ] **Double-click zoom** (`config.zoom.doubleClick`): two zoom steps toward
       the click point.
+- [ ] **Box zoom** (`config.zoom.box`, mouse): shift + drag draws a rectangle
+      and the view flies to fit it; Escape mid-drag or a rectangle under
+      10 px cancels; a shift-click on a button inside the embedded view still
+      counts. On a tablet with a keyboard, a finger drag with shift held
+      pans and never draws a rectangle.
 - [ ] **Controls** (`config.showControls`): + / − step at the viewport center;
       home resets to `config.home` (zoom 0 = fit, x/y −1 = content center);
       fit always fits; tooltips follow `config.locale` (en/fr/de/es/nl/it/pt).
+- [ ] **Back/forward** (in the controls): disabled on load. After a "Go to…"
+      pick, an edge indicator, a minimap dot or jump, home, fit, double-click,
+      box zoom or a `state.target` write, Back returns to where you were and
+      Forward to where you went; a new jump after Back disables Forward.
+      Pans, wheel, pinch, +/− and the demo's "Fly home" (`state.zoom`) leave
+      the buttons as they were. Tooltips follow `config.locale`. On a
+      tablet: the buttons are easy to hit and a tap never pans.
 - [ ] **Bounds**: you can't lose the content — panning stops with ≥ 25% of the
       viewport still covered; content smaller than the viewport stays
       centered; zoom clamps to `config.zoom.min`/`max`.
@@ -115,6 +127,11 @@ embeds `SynopticDemo` (2400×1500) with fly-to buttons.
       an embedded widget stopping propagation can't defeat it); DOM-level
       verified synthetically 2026-07-12, ⚠ REAL-DEVICE pass pending — a real
       touch cancel is exactly the case a desktop can't produce.
+- [ ] **Locked** (`config.locked`, demo at `/panzoom-locked`; touch): a
+      one-finger drag, a two-finger pinch and a double-tap leave the view where
+      it is, and the page itself does not scroll or zoom. A tap on the button
+      inside the synoptic counts, also when the finger slides a little. A tap on
+      the Pump 3 edge indicator still flies there.
 
 ## Verified 2026-07-06 (dev gateway, Chrome)
 
