@@ -416,7 +416,7 @@ describe('PanZoomView on React: zoom steps without a flight', () => {
 });
 
 describe('PanZoomView on React: a new config.viewPath', () => {
-    it('starts the history over and holds the step back until the new view reports its size', () => {
+    it('starts the history over, also when it changes back, and holds the step back until the new view reports its size', () => {
         // auto size: the step waits for the view's own size
         mount({ contentWidth: 0, contentHeight: 0 });
         expect(steps()).toEqual([undefined]);
@@ -443,6 +443,11 @@ describe('PanZoomView on React: a new config.viewPath', () => {
 
         report(800, 600);
         expect(mockViewRenders[mockViewRenders.length - 1].params).toHaveProperty('zoomLevel');
+        expect(button('mustry-pz-back').disabled).toBe(true);
+
+        // back to the first view: its old history stays gone
+        scriptWrite((t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Plant' } }));
+        advance(100);
         expect(button('mustry-pz-back').disabled).toBe(true);
     });
 });
