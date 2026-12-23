@@ -1,6 +1,6 @@
 import {
     clampCenter, clampZoom, contentFullyVisible, contentToViewportPt, dragVelocity,
-    edgeIndicator, fitZoom, flyStep, glideFrame, homeViewport, minimapAnchor,
+    edgeIndicator, fitZoom, flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
     rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
@@ -344,5 +344,30 @@ describe('panRelease (drag release decision)', () => {
     it('clamps a wild zoom into hard', () => {
         const un = { zoom: 100, center: { x: 1000, y: 600 } };
         expect(panRelease(un, still, CW, CH, VW, VH, 0.1, 4).hard.zoom).toBe(4);
+    });
+});
+
+describe('gestureAllowed', () => {
+    const open = { locked: false, wheelZoom: true, doubleClickZoom: true };
+    const locked = { ...open, locked: true };
+    const moving = ['pan', 'pinch', 'wheel', 'doubleClick', 'controls', 'minimap'] as const;
+
+    it('allows every gesture by default', () => {
+        moving.forEach((g) => expect(gestureAllowed(g, open)).toBe(true));
+        expect(gestureAllowed('poi', open)).toBe(true);
+    });
+
+    it('locked turns off every gesture that moves the viewport', () => {
+        moving.forEach((g) => expect(gestureAllowed(g, locked)).toBe(false));
+    });
+
+    it('locked keeps POI navigation', () => {
+        expect(gestureAllowed('poi', locked)).toBe(true);
+    });
+
+    it('the wheel and double-click switches still apply when unlocked', () => {
+        expect(gestureAllowed('wheel', { ...open, wheelZoom: false })).toBe(false);
+        expect(gestureAllowed('doubleClick', { ...open, doubleClickZoom: false })).toBe(false);
+        expect(gestureAllowed('pan', { ...open, wheelZoom: false, doubleClickZoom: false })).toBe(true);
     });
 });

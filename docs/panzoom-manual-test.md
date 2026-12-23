@@ -115,6 +115,11 @@ embeds `SynopticDemo` (2400×1500) with fly-to buttons.
       an embedded widget stopping propagation can't defeat it); DOM-level
       verified synthetically 2026-07-12, ⚠ REAL-DEVICE pass pending — a real
       touch cancel is exactly the case a desktop can't produce.
+- [ ] **Locked** (`config.locked`, demo at `/panzoom-locked`; touch): a
+      one-finger drag, a two-finger pinch and a double-tap leave the view where
+      it is, and the page itself does not scroll or zoom. A tap on the button
+      inside the synoptic counts, also when the finger slides a little. A tap on
+      the Pump 3 edge indicator still flies there.
 
 ## Verified 2026-07-06 (dev gateway, Chrome)
 

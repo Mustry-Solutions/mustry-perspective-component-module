@@ -52,3 +52,12 @@ describe('mapPanZoomProps: config.zoom', () => {
         expect(mapPanZoomProps(stubReader({ config: { zoom: { min: 0.5 } }, state: { zoom: 2 } })).zoom).toBe(2);
     });
 });
+
+describe('mapPanZoomProps: config.locked', () => {
+    it('defaults to unlocked', () => {
+        expect(mapPanZoomProps(stubReader({})).locked).toBe(false);
+    });
+    it('reads the set value', () => {
+        expect(mapPanZoomProps(stubReader({ config: { locked: true } })).locked).toBe(true);
+    });
+});

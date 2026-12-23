@@ -8,6 +8,13 @@ deliberate decision, never an accident.
 
 ## [Unreleased]
 
+### Added
+- Pan & Zoom View: `config.locked`, a view-only mode for wall displays. No
+  user gesture moves the viewport (drag, pinch, wheel, double-click, minimap
+  dragging) and the controls are hidden, while scripts and bindings still fly
+  it through `state.zoom` / `state.center` / `state.target`. Clicks inside the
+  embedded view and POI edge indicators keep working (#316).
+
 ### Changed
 - The component reference moved out of the README into one page per component
   under `docs/components/`, linked from a components table in the README. The

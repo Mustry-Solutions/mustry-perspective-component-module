@@ -13,7 +13,7 @@ import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
     PzPoi, PzPoint, PzViewport, clampCenter, clampZoom,
     contentFullyVisible, contentToViewportPt, edgeIndicator, fitZoom,
-    flyStep, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
+    flyStep, gestureAllowed, glideFrame, homeViewport, minimapAnchor, minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
@@ -70,7 +70,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             const c = this.cs();
             return {
                 minZoom: p.minZoom, maxZoom: p.maxZoom, zoomStep: p.zoomStep,
-                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom,
+                wheelZoom: p.wheelZoom, doubleClickZoom: p.doubleClickZoom, locked: p.locked,
                 contentW: c.w, contentH: c.h,
                 viewportW: this.state.viewportW, viewportH: this.state.viewportH
             };
@@ -388,6 +388,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         this.animateTo(cur, target);
     }
 
+    /** A POI the operator picked (edge indicator, minimap dot, Go-to list). Kept
+     *  apart from flyToPoi, which state.target writes also use: scripts are never gated. */
+    private pickPoi = (poi: PzPoi): void => {
+        if (gestureAllowed('poi', this.props.props)) {
+            this.flyToPoi(poi);
+        }
+    };
+
     // --- controls -----------------------------------------------------------------
     private zoomStepBy(dir: 1 | -1): void {
         const p = this.props.props;
@@ -416,7 +424,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private onMiniPointerDown = (e: React.PointerEvent, scale: number): void => {
         e.stopPropagation();   // never starts a viewport pan
         const el = this.miniRef.current;
-        if (!el || (e.pointerType === 'mouse' && e.button !== 0)
+        if (!el || !gestureAllowed('minimap', this.props.props)
+            || (e.pointerType === 'mouse' && e.button !== 0)
             || (e.target instanceof Element && e.target.closest('.mustry-pz-mini-poi'))) {
             return;   // a POI dot flies there on click instead
         }
@@ -472,7 +481,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     private minimapPlacement(): ReturnType<typeof minimapAnchor> {
         const p = this.props.props;
-        return minimapAnchor(p.minimap.position, p.showControls, p.showPoiList && p.pois.length > 0);
+        return minimapAnchor(p.minimap.position, this.controlsShown(), p.showPoiList && p.pois.length > 0);
     }
 
     private renderMinimap(vp: PzViewport): React.ReactNode {
@@ -497,7 +506,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 preview={p.minimap.preview}
                 pois={p.pois}
                 onPointerDown={this.onMiniPointerDown}
-                onPoiClick={(poi) => this.flyToPoi(poi)}
+                onPoiClick={this.pickPoi}
             />
         );
     }
@@ -523,7 +532,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                     className="mustry-pz-indicator"
                     style={{ left: ind.x, top: ind.y }}
                     title={poi.name}
-                    onClick={() => this.flyToPoi(poi)}
+                    onClick={() => this.pickPoi(poi)}
                 >
                     <svg viewBox="0 0 24 24" style={{ transform: `rotate(${ind.angle}deg)` }} aria-hidden="true">
                         <path d="M8 5l8 7-8 7z" />
@@ -549,7 +558,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 onChange={(e) => {
                     const poi = p.pois.find((x) => x.name === e.target.value);
                     if (poi) {
-                        this.flyToPoi(poi);
+                        this.pickPoi(poi);
                     }
                 }}
             >
@@ -564,8 +573,14 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         return pzLabelBase(this.props.props.locale);
     }
 
+    /** Locked hides the controls rather than leaving buttons that do nothing. */
+    private controlsShown(): boolean {
+        const p = this.props.props;
+        return p.showControls && gestureAllowed('controls', p);
+    }
+
     private renderControls(): React.ReactNode {
-        if (!this.props.props.showControls) {
+        if (!this.controlsShown()) {
             return null;
         }
         const L = this.labels();
@@ -595,7 +610,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
                 <div
-                    className="mustry-pz-viewport"
+                    className={`mustry-pz-viewport${p.locked ? ' mustry-pz-locked' : ''}`}
                     ref={this.viewportRef}
                     onPointerDown={this.gestures.pointerDown}
                     onDoubleClick={this.gestures.doubleClick}

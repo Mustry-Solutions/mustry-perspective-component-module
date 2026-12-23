@@ -10,18 +10,16 @@
 // spring-back, glide); the animations themselves stay in the component.
 import * as React from 'react';
 import {
-    PzDragSample, PzPoint, PzViewport, clampZoom, dragVelocity, panBy, panRelease,
-    pinchViewport, wheelZoomFactor, zoomAt
+    PzDragSample, PzGestureFlags, PzPoint, PzViewport, clampZoom, dragVelocity, gestureAllowed, panBy,
+    panRelease, pinchViewport, wheelZoomFactor, zoomAt
 } from './panZoomLogic';
 
 /** The prop/layout values a gesture reads — fetched per event so mid-gesture
  *  prop edits and viewport resizes are honoured. */
-export interface PzGestureEnv {
+export interface PzGestureEnv extends PzGestureFlags {
     minZoom: number;
     maxZoom: number;
     zoomStep: number;
-    wheelZoom: boolean;
-    doubleClickZoom: boolean;
     contentW: number;      // effective content size (configured, or measured when auto)
     contentH: number;
     viewportW: number;
@@ -125,6 +123,12 @@ export class PanZoomGestureController {
         if (!el) {
             return;
         }
+        // Locked: never track the pointer, so nothing pans, pinches, freezes a
+        // scripted flight or swallows the click meant for the embedded view.
+        // Checked per press: a gesture already under way when the lock arrives ends normally.
+        if (!gestureAllowed(this.pointers.size === 0 ? 'pan' : 'pinch', this.host.env())) {
+            return;
+        }
         if (e.pointerType === 'mouse') {
             this.pointers.clear();   // a mouse is always a fresh single-pointer gesture
         }
@@ -161,7 +165,7 @@ export class PanZoomGestureController {
     doubleClick = (e: React.MouseEvent): void => {
         const env = this.host.env();
         const el = this.el;
-        if (!env.doubleClickZoom || !el) {
+        if (!gestureAllowed('doubleClick', env) || !el) {
             return;
         }
         const target = e.target as Element;
@@ -268,7 +272,7 @@ export class PanZoomGestureController {
     private onWheel = (e: WheelEvent): void => {
         const env = this.host.env();
         const el = this.el;
-        if (!env.wheelZoom || !el) {
+        if (!gestureAllowed('wheel', env) || !el) {
             return;
         }
         e.preventDefault();

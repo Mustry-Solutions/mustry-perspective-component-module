@@ -34,6 +34,14 @@
     &.mustry-pz-panning {
         cursor: grabbing;
     }
+
+    // config.locked: no grab cursor where nothing can be grabbed. Child
+    // combinators so a nested, unlocked Pan & Zoom keeps its own cursors.
+    &.mustry-pz-locked,
+    &.mustry-pz-locked > .mustry-pz-minimap,
+    &.mustry-pz-locked > .mustry-pz-minimap > .mustry-pz-mini-view {
+        cursor: default;
+    }
 }
 
 .mustry-pz-content {
