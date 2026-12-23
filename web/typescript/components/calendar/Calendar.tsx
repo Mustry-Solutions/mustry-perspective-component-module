@@ -38,6 +38,9 @@ import {
     toggleHiddenCategory,
     filterHiddenCategories,
     visibleRangeMs,
+    safeEventUrl,
+    intersectBox,
+    Box,
     CalendarNav,
     CalEvent,
     DayCol,
@@ -70,6 +73,21 @@ import { Toolbar } from './Toolbar';
 import { MonthView } from './MonthView';
 import { TimeGrid } from './TimeGrid';
 import { ListView } from './ListView';
+
+/** The part of an event element the user can see: its box cut down by every
+ *  scrolling or clipping ancestor (the time grid scrolls), so the popover is
+ *  placed against what is on screen, not rows scrolled out of view. */
+function visibleEventRect(el: HTMLElement): Box {
+    const box = (r: DOMRect): Box => ({ top: r.top, bottom: r.bottom, left: r.left, right: r.right });
+    let rect = box(el.getBoundingClientRect());
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        const cs = window.getComputedStyle(p);
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
+            rect = intersectBox(rect, box(p.getBoundingClientRect()));
+        }
+    }
+    return rect;
+}
 
 // Must match Calendar.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.display.calendar';
@@ -326,12 +344,17 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
      * Fires `onChange` for ANY data mutation (create / edit / delete / move / resize).
      * The spec's `event` is always the resulting event with its final start/end, so a
      * single handler can persist or trigger downstream logic without caring which
-     * gesture produced it. This is the one "the data should change" event; onEventClick /
+     * gesture produced it; `previous` (absent on create) is that event before the
+     * change, for audit trails and conflict checks. This is the one "the data should change" event; onEventClick /
      * onDateClick / onSelect are the "the user did something" intent events.
      */
     private fireSpec(spec: ChangeSpec): void {
         this.enter.edited();
-        this.fireEvent('onChange', { action: spec.action, event: spec.event, ...(spec.extra || {}) });
+        this.fireEvent('onChange', {
+            action: spec.action, event: spec.event,
+            ...(spec.previous ? { previous: spec.previous } : {}),
+            ...(spec.extra || {})
+        });
     }
 
     // --- hover detail popover ---------------------------------------------
@@ -353,14 +376,33 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (this.gestures.active) {
             return;   // no detail popovers while a drag is in flight
         }
-        const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        const rect = { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+        const rect = visibleEventRect(e.currentTarget as HTMLElement);
         this.clearHoverTimer();
         this.hoverTimer = window.setTimeout(() => this.setState({ hover: { event: ev, rect } }), 350);
     };
 
     private onEventLeave = (): void => {
+        const shown = this.state.hover;
+        if (shown && safeEventUrl(shown.event.url)) {
+            // The popover holds a link: give the pointer time to reach its Join
+            // row, which can sit below a wide event. Entering the row cancels
+            // this (keepHover).
+            this.clearHoverTimer();
+            this.hoverTimer = window.setTimeout(() => this.hideHover(), 500);
+            return;
+        }
         this.hideHover();
+    };
+
+    private keepHover = (): void => {
+        this.clearHoverTimer();
+    };
+
+    private leavePopover = (): void => {
+        // Short delay: back onto the event, its mouseenter cancels this instead
+        // of the popover closing and reopening (flicker).
+        this.clearHoverTimer();
+        this.hoverTimer = window.setTimeout(() => this.hideHover(), 150);
     };
 
     /** Common hover props for any event element (chip / block / list row). */
@@ -434,7 +476,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
 
     private editorDelete = (): void => {
         const ed = this.state.editor;
-        const spec = ed ? editorDeleteSpec(ed) : null;
+        const spec = ed ? editorDeleteSpec(ed, this.props.props.timezone, this.lookupBase) : null;
         if (!spec) {
             return;
         }
@@ -884,7 +926,13 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         if (!this.state.hover) {
             return null;
         }
-        return <HoverPopover hover={this.state.hover} locale={this.props.props.locale} categories={this.props.props.categories} labels={this.props.props.labels} />;
+        return (
+            <HoverPopover
+                hover={this.state.hover} locale={this.props.props.locale}
+                categories={this.props.props.categories} labels={this.props.props.labels}
+                onEnter={this.keepHover} onLeave={this.leavePopover}
+            />
+        );
     }
 
     /** The built-in new-event editor popover (centered modal, portaled to body). */

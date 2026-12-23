@@ -24,7 +24,82 @@ export interface CalEvent extends OccurrenceTag {
     status?: string;       // 'tentative' | 'cancelled' | 'done' — anything else renders normal
     description?: string;  // shown in the hover detail popover
     display?: string;      // 'background' renders a translucent band behind events
+    location?: string;     // shown in the hover popover and the editor; LOCATION in .ics
+    url?: string;          // a link (e.g. a meeting join link); rendered only when http(s)
+    busy?: boolean;        // false = free time: drawn faded, TRANSP:TRANSPARENT in .ics; unset = busy
     rrule?: RRule;         // when set, the event recurs (expanded per visible window)
+}
+
+/** The link an event may render: its `url` normalised, but only for http and
+ *  https. Any other scheme (javascript:, data:, file:, a relative path) gives
+ *  null, so bound data can never put a script or local file behind a click. */
+export function safeEventUrl(url: string | undefined): string | null {
+    if (!url) {
+        return null;
+    }
+    try {
+        const u = new URL(String(url).trim());
+        return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : null;
+    } catch (e) {
+        return null;   // not an absolute URL
+    }
+}
+
+export interface Box { top: number; bottom: number; left: number; right: number }
+
+/** The part of `a` inside `b`; an empty box (zero height or width) when they don't meet. */
+export function intersectBox(a: Box, b: Box): Box {
+    const top = Math.max(a.top, b.top);
+    const left = Math.max(a.left, b.left);
+    return { top, left, bottom: Math.max(top, Math.min(a.bottom, b.bottom)), right: Math.max(left, Math.min(a.right, b.right)) };
+}
+
+/** Whether two boxes share any area. */
+export function boxesOverlap(a: Box, b: Box): boolean {
+    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/**
+ * Where a hover popover of `size` goes for an event at `rect` (its visible part,
+ * see Calendar.visibleEventRect), inside a `viewport` (both in viewport pixels): beside the event (right, then left),
+ * else below, else above, each kept `margin` inside the viewport. The first
+ * spot that doesn't cover the event wins; when none is free (an event taller
+ * and wider than the room around it), the one that covers it least. A popover
+ * on its own event would hide the title it describes and, with a link in it,
+ * take the click meant for the event.
+ */
+export function popoverPlacement(
+    rect: Box, size: { width: number; height: number }, viewport: { width: number; height: number },
+    gap = 8, margin = 8
+): { top: number; left: number } {
+    const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(v, Math.max(lo, hi)));
+    const maxLeft = viewport.width - size.width - margin;
+    const maxTop = viewport.height - size.height - margin;
+    const sideTop = clamp(rect.top, margin, maxTop);
+    const spots = [
+        { left: clamp(rect.right + gap, margin, maxLeft), top: sideTop },
+        { left: clamp(rect.left - gap - size.width, margin, maxLeft), top: sideTop },
+        { left: clamp(rect.left, margin, maxLeft), top: clamp(rect.bottom + gap, margin, maxTop) },
+        { left: clamp(rect.left, margin, maxLeft), top: clamp(rect.top - gap - size.height, margin, maxTop) }
+    ];
+    const covered = (s: { top: number; left: number }): number =>
+        Math.max(0, Math.min(s.left + size.width, rect.right) - Math.max(s.left, rect.left))
+        * Math.max(0, Math.min(s.top + size.height, rect.bottom) - Math.max(s.top, rect.top));
+    let best = spots[0];
+    for (const spot of spots) {
+        if (covered(spot) === 0) {
+            return spot;
+        }
+        if (covered(spot) < covered(best)) {
+            best = spot;
+        }
+    }
+    return best;
+}
+
+/** Modifier class for an event marked free (busy: false); '' when busy or unset. */
+export function busyClass(ev: CalEvent): string {
+    return ev.busy === false ? ' mustry-cal-ev--free' : '';
 }
 
 /** The ISO day(s) an event occupies (all-day multi-day uses an exclusive end). */
@@ -119,7 +194,9 @@ export function eventsToIcs(
         status: ev.status,
         description: ev.description,
         category: ev.category ? labelOf.get(ev.category) || ev.category : undefined,
-        transparent: ev.display === 'background',
+        location: ev.location,
+        url: safeEventUrl(ev.url) || undefined,
+        transparent: ev.display === 'background' || ev.busy === false,
         rrule: ev.rrule
     }));
     return buildIcs(items, opts);

@@ -18,7 +18,8 @@ export interface IcsItem {
     description?: string;
     category?: string;      // display label, not the category id
     location?: string;
-    transparent?: boolean;  // doesn't block time (TRANSP:TRANSPARENT), e.g. background bands
+    url?: string;           // an absolute URI; the caller decides which schemes are allowed
+    transparent?: boolean;  // doesn't block time (TRANSP:TRANSPARENT), e.g. background bands; otherwise OPAQUE, the RFC 5545 default
     durationMin?: number;   // length when there's no usable end; overrides opts.defaultDurationMin
     rrule?: RRule;
 }
@@ -55,6 +56,13 @@ export function icsText(v: string): string {
         .replace(/;/g, '\\;')
         .replace(/,/g, '\\,')
         .replace(/\n/g, '\\n');
+}
+
+/** RFC 5545 URI value: not TEXT, so no backslash escaping (that would change the
+ *  link); control characters, which a content line can't hold, are percent-encoded. */
+export function icsUri(v: string): string {
+    // eslint-disable-next-line no-control-regex
+    return String(v).replace(/[\u0000-\u001f\u007f]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
 }
 
 function utf8Length(codePoint: number): number {
@@ -316,6 +324,7 @@ export function buildIcs(items: IcsItem[], opts: IcsOptions): string {
             ...(item.transparent ? ['TRANSP:TRANSPARENT'] : []),
             ...(item.description ? [`DESCRIPTION:${icsText(item.description)}`] : []),
             ...(item.location ? [`LOCATION:${icsText(item.location)}`] : []),
+            ...(item.url ? [`URL:${icsUri(item.url)}`] : []),
             ...(item.category ? [`CATEGORIES:${icsText(item.category)}`] : []),
             'END:VEVENT');
     });
