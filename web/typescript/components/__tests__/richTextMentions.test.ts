@@ -268,14 +268,18 @@ describe('a mention in the text outputs', () => {
         expect(textOutputsOf('<p><span data-type="mention" data-id="op-7">@who</span></p>', true, () => null).plainText).toBe('@op-7');
     });
 
-    it('sameIgnoringMentionLabels: only a mention label may differ', () => {
+    it('sameIgnoringMentionLabels: only the label of a listed mention may differ', () => {
         const m = (id: string, label: string): string =>
             `<span data-type="mention" data-id="${id}" data-label="${label}">@${label}</span>`;
-        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('x', 'New')}</p>`, true)).toBe(true);
-        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('y', 'Old')}</p>`, true)).toBe(false);
-        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>b ${m('x', 'New')}</p>`, true)).toBe(false);
-        // Feature off: the span is text the operator sees, compared as is.
-        expect(sameIgnoringMentionLabels(`<p>${m('x', 'Old')}</p>`, `<p>${m('x', 'New')}</p>`, false)).toBe(false);
+        const listed = (id: string): boolean => id === 'x' || id === 'y';
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('x', 'New')}</p>`, listed)).toBe(true);
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('y', 'Old')}</p>`, listed)).toBe(false);
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>b ${m('x', 'New')}</p>`, listed)).toBe(false);
+        // An unlisted chip keeps its label, so a different one is a real edit
+        // (deleted and pasted back with another label).
+        expect(sameIgnoringMentionLabels(`<p>${m('ceo', 'Old')}</p>`, `<p>${m('ceo', 'New')}</p>`, listed)).toBe(false);
+        // Feature off: nothing is listed, the span is text compared as is.
+        expect(sameIgnoringMentionLabels(`<p>${m('x', 'Old')}</p>`, `<p>${m('x', 'New')}</p>`, () => false)).toBe(false);
     });
 
     it('counts every mention as its text with config.features.mention off', () => {

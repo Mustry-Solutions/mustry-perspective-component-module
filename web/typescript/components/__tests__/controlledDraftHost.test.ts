@@ -127,7 +127,7 @@ describe('ControlledDraftHost bound-document round-trip', () => {
 // in that label only, which must not count as unsaved work.
 class MentionHost extends FakeEditorHost {
     protected draftMatches(draft: string, doc: string): boolean {
-        return sameIgnoringMentionLabels(draft, doc, true);
+        return sameIgnoringMentionLabels(draft, doc, (id) => id === 'mvermeer');
     }
 
     /** The label sync: the editor rewrites its own document, no update event. */

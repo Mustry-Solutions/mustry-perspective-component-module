@@ -100,9 +100,10 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     protected hasEditor(): boolean { return this.ctrl !== null; }
     protected setEditorDoc(doc: string): void { this.ctrl?.setContent(doc); }
     /** A rename in data.mentionables between Save and the write-back relabels
-     *  the draft's chips; that alone is not unsaved work. */
+     *  the draft's listed chips; that alone is not unsaved work. */
     protected draftMatches(draft: string, doc: string): boolean {
-        return sameIgnoringMentionLabels(draft, doc, this.props.props.features.mention);
+        const on = this.props.props.features.mention;
+        return sameIgnoringMentionLabels(draft, doc, (id) => on && this.labelFor(id) !== null);
     }
 
     protected deriveOutputs(html: string): Record<string, unknown> {

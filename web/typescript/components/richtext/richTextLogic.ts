@@ -448,20 +448,21 @@ export function textOutputsOf(html: string, mentionOn: boolean, labelFor: (id: s
 }
 
 /**
- * Whether two documents differ at most in mention labels. The editor
- * rewrites a listed mention's label on its own (mentionLabelPlugin) when
- * data.mentionables changes, so a draft that differs from the saved
- * document only there holds no unsaved work. The operator cannot change a
- * label: a chip is one node, inserted with the current label.
+ * Whether two documents differ at most in the labels of mentions whose id
+ * `isListed` (in data.mentionables now). The editor rewrites those labels on
+ * its own (mentionLabelPlugin) when the list changes, so a draft that
+ * differs from the saved document only there holds no unsaved work. An
+ * unlisted chip keeps its label, so a different one there is an edit (the
+ * chip was deleted and pasted back), as is any other difference.
  */
-export function sameIgnoringMentionLabels(a: string, b: string, mentionOn: boolean): boolean {
-    if (a === b || !mentionOn) {
-        return a === b;
+export function sameIgnoringMentionLabels(a: string, b: string, isListed: (id: string) => boolean): boolean {
+    if (a === b) {
+        return true;
     }
     const strip = (html: string): string => {
         let out = '';
         scanChips(html, (p) => {
-            out += p.kind === 'chip' ? `<mention ${JSON.stringify(p.id)}>` : html.slice(p.from, p.to);
+            out += p.kind === 'chip' && isListed(p.id) ? `<mention ${JSON.stringify(p.id)}>` : html.slice(p.from, p.to);
         });
         return out;
     };
