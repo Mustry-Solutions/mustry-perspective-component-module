@@ -215,3 +215,17 @@ test('toolbar: a 600 px calendar with search, work week and week numbers keeps e
     // The search box stays usable, not squeezed to nothing.
     expect((await cal.getByRole('searchbox', { name: 'Search' }).boundingBox())!.width).toBeGreaterThanOrEqual(70);
 });
+
+test('toolbar: a 560 px calendar with work week and week numbers but no search keeps every button inside (#271)', async ({ page }) => {
+    // The Work week button and the week label alone are enough to push Next off
+    // the edge of a toolbar laid out the old way; each view's title differs in length.
+    await openShortWeek(page);
+    const cal = page.locator('#shortweek-nosearch');
+    await expect(cal.locator('.mustry-cal-toolbar .mustry-cal-weeknum')).toHaveText('Week 25');
+    await expectToolbarInside(cal);
+    for (const name of ['Week', 'Work week']) {
+        await cal.getByRole('button', { name, exact: true }).click();
+        await expect(cal.getByRole('button', { name, exact: true })).toHaveClass(/mustry-cal-view-btn--active/);
+        await expectToolbarInside(cal);
+    }
+});
