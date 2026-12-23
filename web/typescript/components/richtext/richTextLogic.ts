@@ -195,6 +195,11 @@ function scanHtml(html: string, visit: (piece: HtmlPiece) => void): void {
             if (html[j] === '"' || html[j] === "'") {
                 const e = html.indexOf(html[j], j + 1);
                 j = e < 0 ? n : e + 1;
+            } else {
+                // A bare value runs to a space or '>', quotes and '=' included.
+                while (j < n && !isSpace(html.charCodeAt(j)) && html[j] !== '>') {
+                    j++;
+                }
             }
         }
         if (j >= n) {
