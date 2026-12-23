@@ -119,32 +119,200 @@ function decodeEntities(s: string): string {
         .replace(/&amp;/g, '&');
 }
 
-// A tag's attributes, quoted values whole: getHTML escapes " and & in an
-// attribute value but not < or >, so data-label="A > B" must not end the tag.
-// Each alternative starts on a different character, so a failed match only
-// gives back iterations one by one, never re-splits them (no exponential
-// backtracking).
-const TAG_PART = `(?:"[^"]*"|'[^']*'|[^"'>])`;
-const BLOCK_TAG = new RegExp(`<(?:p|div|li|h[1-6]|br|tr)${TAG_PART}*>`, 'gi');
-const ANY_TAG = new RegExp(`<${TAG_PART}+>`, 'g');
+/** A run of an HTML string: text, a start or end tag, or markup that holds
+ *  no text (a comment, doctype or processing instruction). */
+interface HtmlPiece {
+    kind: 'text' | 'open' | 'close' | 'skip';
+    from: number;
+    to: number;
+    /** Lower-case tag name of a start or end tag. */
+    name: string;
+    /** The source between a tag's name and its closing '>'. */
+    attrs: string;
+}
+
+const isLetter = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+const isSpace = (c: number): boolean => c === 32 || (c >= 9 && c <= 13);
+
+/**
+ * Splits HTML into pieces the way a browser's tokenizer does, in one forward
+ * pass: a quote delimits only an attribute value (right after '='), so an
+ * apostrophe in a comment or a bare value is a plain character; a comment
+ * runs to '-->'; a '<' that cannot start a tag is text; a tag still open at
+ * the end is dropped. No regex, so malformed input costs linear time and no
+ * stack.
+ */
+function scanHtml(html: string, visit: (piece: HtmlPiece) => void): void {
+    const n = html.length;
+    let textFrom = 0;
+    let i = 0;
+    const flushText = (to: number): void => {
+        if (to > textFrom) {
+            visit({ kind: 'text', from: textFrom, to, name: '', attrs: '' });
+        }
+    };
+    const skipTo = (from: number, to: number): void => {
+        flushText(from);
+        visit({ kind: 'skip', from, to, name: '', attrs: '' });
+        i = textFrom = to;
+    };
+    while (i < n) {
+        const lt = html.indexOf('<', i);
+        if (lt < 0) {
+            break;
+        }
+        const c1 = html.charCodeAt(lt + 1);
+        if (html.startsWith('<!--', lt)) {
+            const e = html.indexOf('-->', lt + 4);
+            skipTo(lt, e < 0 ? n : e + 3);
+            continue;
+        }
+        if (c1 === 33 /* ! */ || c1 === 63 /* ? */) {
+            const e = html.indexOf('>', lt + 2);
+            skipTo(lt, e < 0 ? n : e + 1);
+            continue;
+        }
+        const close = c1 === 47; /* / */
+        const nameFrom = close ? lt + 2 : lt + 1;
+        if (!isLetter(html.charCodeAt(nameFrom))) {
+            i = lt + 1;
+            continue;
+        }
+        let j = nameFrom;
+        while (j < n && !isSpace(html.charCodeAt(j)) && html[j] !== '/' && html[j] !== '>') {
+            j++;
+        }
+        const nameTo = j;
+        while (j < n && html[j] !== '>') {
+            if (html[j] !== '=') {
+                j++;
+                continue;
+            }
+            j++;
+            while (j < n && isSpace(html.charCodeAt(j))) {
+                j++;
+            }
+            if (html[j] === '"' || html[j] === "'") {
+                const e = html.indexOf(html[j], j + 1);
+                j = e < 0 ? n : e + 1;
+            }
+        }
+        if (j >= n) {
+            skipTo(lt, n);
+            break;
+        }
+        flushText(lt);
+        visit({
+            kind: close ? 'close' : 'open', from: lt, to: j + 1,
+            name: html.slice(nameFrom, nameTo).toLowerCase(), attrs: html.slice(nameTo, j)
+        });
+        i = textFrom = j + 1;
+    }
+    flushText(n);
+}
+
+// One attribute of a tag the scanner found: a name, then a double-quoted,
+// single-quoted or bare value (a bare value runs to the next space).
+const ATTR = /([^\s/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+)))?/g;
+
+/** The attributes of a start tag, read one after another as a browser does,
+ *  so text inside one value never passes for another attribute. */
+function attrsOf(tagBody: string): { [name: string]: string } {
+    const out: { [name: string]: string } = {};
+    let m: RegExpExecArray | null;
+    ATTR.lastIndex = 0;
+    while ((m = ATTR.exec(tagBody)) !== null) {
+        const name = m[1].toLowerCase();
+        if (!(name in out)) {
+            const raw = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
+            out[name] = raw !== undefined ? decodeEntities(raw) : '';
+        }
+    }
+    return out;
+}
+
+/** A mention chip in HTML: a span that parses as a mention node (data-type
+ *  "mention", a non-blank data-id), from its start tag to its end tag. */
+interface HtmlChip {
+    kind: 'chip';
+    from: number;
+    to: number;
+    id: string;
+    /** data-label, or null without one (the chip then shows the id). */
+    label: string | null;
+}
+
+/**
+ * scanHtml, with each mention span folded into one chip piece. Whatever is
+ * inside the span is skipped: the mention node is a leaf, so the editor
+ * shows "@label" there, never the span's own content.
+ */
+function scanChips(html: string, visit: (piece: HtmlPiece | HtmlChip) => void): void {
+    let chip: { from: number; id: string; label: string | null; depth: number } | null = null;
+    scanHtml(html, (p) => {
+        if (chip) {
+            if (p.name === 'span' && p.kind !== 'text') {
+                chip.depth += p.kind === 'open' ? 1 : -1;
+                if (chip.depth === 0) {
+                    visit({ kind: 'chip', from: chip.from, to: p.to, id: chip.id, label: chip.label });
+                    chip = null;
+                }
+            }
+            return;
+        }
+        if (p.kind === 'open' && p.name === 'span') {
+            const a = attrsOf(p.attrs);
+            const id = a['data-type'] === 'mention' && a['data-id'] !== undefined ? a['data-id'].trim() : '';
+            if (id) {
+                chip = { from: p.from, id, label: a['data-label'] !== undefined ? a['data-label'] : null, depth: 1 };
+                return;
+            }
+        }
+        visit(p);
+    });
+    if (chip) {
+        const c: { from: number; id: string; label: string | null } = chip;
+        visit({ kind: 'chip', from: c.from, to: html.length, id: c.id, label: c.label });
+    }
+}
+
+// Tags that start a new line in the plain text.
+const BLOCK_NAME = /^(?:p|pre|div|li|h[1-6]|br|tr)$/;
 
 /**
  * Plain text of an HTML fragment: block-level tags become newlines, the rest
  * of the markup is stripped, entities decoded, whitespace collapsed per line.
- * Feeds output.plainText (DB search/indexing) and the word count.
+ * With `chipText`, each mention span reads as what that returns.
  */
-export function plainTextOf(html: string): string {
-    if (!html) {
-        return '';
+function textOf(html: string, chipText: ((id: string, label: string | null) => string) | null): string {
+    let out = '';
+    const take = (p: HtmlPiece | HtmlChip): void => {
+        if (p.kind === 'text') {
+            out += decodeEntities(html.slice(p.from, p.to));
+        } else if (p.kind === 'chip') {
+            out += chipText ? chipText(p.id, p.label) : '';
+        } else if (p.kind === 'open' && BLOCK_NAME.test(p.name)) {
+            out += '\n';
+        }
+    };
+    if (chipText) {
+        scanChips(html, take);
+    } else {
+        scanHtml(html, take);
     }
-    const withBreaks = html
-        .replace(BLOCK_TAG, '\n$&')
-        .replace(ANY_TAG, '');
-    return decodeEntities(withBreaks)
+    return out
         .split('\n')
         .map((l) => l.replace(/\s+/g, ' ').trim())
         .filter((l) => l.length > 0)
         .join('\n');
+}
+
+/**
+ * Plain text of an HTML fragment (textOf). Feeds output.plainText (DB
+ * search/indexing) and the word count.
+ */
+export function plainTextOf(html: string): string {
+    return html ? textOf(html, null) : '';
 }
 
 interface GraphemeSegmenter { segment(input: string): Iterable<unknown> }
@@ -251,36 +419,6 @@ export function charCountOf(plain: string): number {
     return countChars(plain.replace(/\n/g, ''));
 }
 
-// A span with no markup inside, as getHTML writes a mention (the label is
-// escaped text). Group 1 is its attributes, group 2 its text.
-const TEXT_SPAN = new RegExp(`<span(?=[\\s>/])(${TAG_PART}*)>([^<]*)<\\/span>`, 'gi');
-// One attribute: name, then a double-quoted, single-quoted or bare value.
-const ATTR = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-
-/** The attributes of an opening tag, read one after another as a browser does,
- *  so text inside one value never passes for another attribute. */
-function attrsOf(tagBody: string): { [name: string]: string } {
-    const out: { [name: string]: string } = {};
-    let m: RegExpExecArray | null;
-    ATTR.lastIndex = 0;
-    while ((m = ATTR.exec(tagBody)) !== null) {
-        const name = m[1].toLowerCase();
-        if (!(name in out)) {
-            const raw = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
-            out[name] = raw !== undefined ? decodeEntities(raw) : '';
-        }
-    }
-    return out;
-}
-
-/** The id of a span that parses as a mention (mentionNode: data-type
- *  "mention" and a non-blank data-id, trimmed), else null. */
-function mentionSpanId(tagBody: string): string | null {
-    const a = attrsOf(tagBody);
-    const id = a['data-type'] === 'mention' && a['data-id'] !== undefined ? a['data-id'].trim() : '';
-    return id || null;
-}
-
 /**
  * output.charCount of an HTML document. A mention is a single node, and the
  * limit (CharacterCount, pasteTrimToLimit) counts every leaf node as one
@@ -290,24 +428,22 @@ function mentionSpanId(tagBody: string): string | null {
  * config.features.mention is off) counts as that text.
  */
 export function charCountOfHtml(html: string, mentionOn: boolean): number {
-    const collapsed = mentionOn ? html.replace(TEXT_SPAN, (span, attrs: string) => (mentionSpanId(attrs) ? '@' : span)) : html;
-    return charCountOf(plainTextOf(collapsed));
+    return charCountOf(textOf(html, mentionOn ? () => '@' : null));
 }
 
 /**
  * output.plainText, wordCount and charCount of an HTML document as the editor
- * shows it: a mention of a listed id reads as its current data.mentionables
- * label (labelFor), like its chip, not the label stored in the span, which
- * may be stale or made up. An unlisted id keeps its stored text.
+ * shows it: a mention reads as its chip does, "@" and the current
+ * data.mentionables label for a listed id (labelFor), else its stored
+ * data-label (else the id). The span's own text is not shown, so it counts
+ * for nothing, whatever it says.
  */
 export function textOutputsOf(html: string, mentionOn: boolean, labelFor: (id: string) => string | null)
     : { plainText: string; wordCount: number; charCount: number } {
-    const shown = mentionOn ? html.replace(TEXT_SPAN, (span, attrs: string) => {
-        const id = mentionSpanId(attrs);
-        const label = id ? labelFor(id) : null;
-        return label ? `<span${attrs}>@${escapeText(label)}</span>` : span;
-    }) : html;
-    const plainText = plainTextOf(shown);
+    const plainText = textOf(html, mentionOn ? (id, stored) => {
+        const label = labelFor(id);
+        return `@${label !== null ? label : stored !== null ? stored : id}`;
+    } : null);
     return { plainText, wordCount: wordCountOf(plainText), charCount: charCountOfHtml(html, mentionOn) };
 }
 
@@ -322,14 +458,15 @@ export function sameIgnoringMentionLabels(a: string, b: string, mentionOn: boole
     if (a === b || !mentionOn) {
         return a === b;
     }
-    const strip = (html: string): string => html.replace(TEXT_SPAN, (span, attrs: string) => {
-        const id = mentionSpanId(attrs);
-        return id ? `<span data-type="mention" data-id="${escapeText(id).replace(/"/g, '&quot;')}"></span>` : span;
-    });
+    const strip = (html: string): string => {
+        let out = '';
+        scanChips(html, (p) => {
+            out += p.kind === 'chip' ? `<mention ${JSON.stringify(p.id)}>` : html.slice(p.from, p.to);
+        });
+        return out;
+    };
     return strip(a) === strip(b);
 }
-
-const escapeText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function wordCountOf(text: string): number {
     const t = text.trim();

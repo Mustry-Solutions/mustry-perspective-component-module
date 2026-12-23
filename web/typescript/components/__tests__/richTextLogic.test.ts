@@ -77,11 +77,26 @@ describe('plainTextOf', () => {
         expect(plainTextOf('<p title=\'x > y\'>Hi</p><p class="a>b">there</p>')).toBe('Hi\nthere');
     });
 
-    it('does not backtrack exponentially on quotes in a tag that never closes', () => {
-        // A pattern where a quote could match two ways takes ages here.
+    it('reads an apostrophe in a comment or a bare value as text, not as a quote', () => {
+        expect(plainTextOf("<!-- don't edit --><p>Pump 3 is down</p><p>It's leaking</p>"))
+            .toBe("Pump 3 is down\nIt's leaking");
+        expect(plainTextOf("<p title=it's>Valve</p><p>open</p>")).toBe('Valve\nopen');
+        expect(plainTextOf("<p data-x=don't class=\"a>b\">Hi</p>")).toBe('Hi');
+    });
+
+    it('keeps a < that cannot start a tag as text, and drops a tag left open at the end', () => {
+        expect(plainTextOf('<p>1 < 2 and 3 <= 4</p>')).toBe('1 < 2 and 3 <= 4');
+        expect(plainTextOf('<p>Hi</p><p title="never closed')).toBe('Hi');
+    });
+
+    it('stays fast on malformed input: no backtracking, no deep recursion', () => {
         const t0 = Date.now();
-        expect(plainTextOf(`<p a=${'""\'\''.repeat(500)}`)).toContain('<p a=');
-        expect(Date.now() - t0).toBeLessThan(1000);
+        expect(plainTextOf('<'.repeat(50000))).toBe('<'.repeat(50000));
+        plainTextOf('<a "'.repeat(20000));
+        plainTextOf(`<p a=${'""\'\''.repeat(5000)}`);
+        plainTextOf(`<p>${'<p x=y '.repeat(10000)}`);
+        expect(plainTextOf(`<p title=${'x'.repeat(10 * 1024 * 1024)}>ok</p>`)).toBe('ok');
+        expect(Date.now() - t0).toBeLessThan(2000);
     });
 });
 

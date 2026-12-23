@@ -260,6 +260,14 @@ describe('a mention in the text outputs', () => {
         expect(textOutputsOf(stale, false, labelFor).plainText).toBe('Ask @Mia Vermeer and @The Boss');
     });
 
+    it('reads a chip as the editor shows it, not by the span\'s own content', () => {
+        // The mention node is a leaf: the editor shows "@" + data-label (or the
+        // id), whatever text or markup the bound span holds.
+        const odd = '<p><span data-type="mention" data-id="ceo" data-label="Ann">@Bob <b>x</b> <span>y</span></span> ok</p>';
+        expect(textOutputsOf(odd, true, () => null)).toEqual({ plainText: '@Ann ok', wordCount: 2, charCount: '@ ok'.length });
+        expect(textOutputsOf('<p><span data-type="mention" data-id="op-7">@who</span></p>', true, () => null).plainText).toBe('@op-7');
+    });
+
     it('sameIgnoringMentionLabels: only a mention label may differ', () => {
         const m = (id: string, label: string): string =>
             `<span data-type="mention" data-id="${id}" data-label="${label}">@${label}</span>`;
