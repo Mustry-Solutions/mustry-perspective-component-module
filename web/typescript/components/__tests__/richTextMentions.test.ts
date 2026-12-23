@@ -8,6 +8,8 @@ import { Plugin } from '@tiptap/pm/state';
 import { DOMOutputSpec, Node as PMNode, Schema, TagParseRule } from '@tiptap/pm/model';
 import { EditorState } from '@tiptap/pm/state';
 import { MENTION_LABEL_KEY, RteSchemaOpts, mentionLabelPlugin, rteExtensions } from '../richtext/richTextExtensions';
+import { BUILT_IN_PALETTES, resolvePalette } from '../richtext/paletteLogic';
+import { rtePaletteNames } from '../../shared/labels/richtext';
 import {
     ALL_FEATURES, MENTION_RESULTS, Mentionable, charCountOfHtml, filterMentionables, mentionIdsOf, mentionKey,
     mentionRelabels, plainTextOf, readMentionables, sameIgnoringMentionLabels, textOutputsOf
@@ -370,5 +372,52 @@ describe('a listed id shows its current label, whatever the content says', () =>
         const state = EditorState.create({ schema, doc: d, plugins: [autolinkPlugin(), mentionLabelPlugin(labelFor)] });
         const next = state.apply(state.tr.insertText(' ', 16));
         expect(linked(next.doc)).toEqual(['example.com']);
+    });
+});
+
+describe('a mention inside coloured or highlighted text', () => {
+    const RED = BUILT_IN_PALETTES.color[0].value;
+    const YELLOW = BUILT_IN_PALETTES.highlight[0].value;
+    const names = rtePaletteNames('en');
+    const cs: Schema = getSchema(rteExtensions(schemaOpts({
+        palette: { color: resolvePalette('color', [], names), highlight: resolvePalette('highlight', [], names) }
+    }), () => false));
+    const labelFor = (id: string): string | null => (id === 'jpeeters' ? 'Jan Peeters' : null);
+    const chip = (label: string): string => `<span data-type="mention" data-id="jpeeters" data-label="${label}">@${label}</span>`;
+    // How the editor writes a mark that spans text and a chip: one element around both.
+    const coloured = (label: string): string => `<p><span style="color: ${RED};">Ask ${chip(label)} now</span>, `
+        + `<mark data-color="${YELLOW}" style="background-color: ${YELLOW}; color: inherit;">check ${chip(label)}</mark> done</p>`;
+
+    it('reads as the chip label in output.plainText, the colour markup stripped', () => {
+        expect(textOutputsOf(coloured('Jan Peeters'), true, labelFor)).toEqual({
+            plainText: 'Ask @Jan Peeters now, check @Jan Peeters done', wordCount: 8, charCount: 'Ask @ now, check @ done'.length
+        });
+        // A stale stored label reads as the listed id's current one.
+        expect(textOutputsOf(coloured('Jan P.'), true, labelFor).plainText).toBe('Ask @Jan Peeters now, check @Jan Peeters done');
+        expect(plainTextOf(coloured('Jan P.'))).toBe('Ask @Jan P. now, check @Jan P. done');
+    });
+
+    it('a relabel keeps the chip\'s colour and highlight', () => {
+        const red = cs.marks.textStyle.create({ color: RED });
+        const yellow = cs.marks.highlight.create({ color: YELLOW });
+        const d = cs.node('doc', null, [cs.node('paragraph', null, [
+            cs.text('Ask ', [red]),
+            cs.nodes.mention.create({ id: 'jpeeters', label: 'Jan P.' }, null, [red, yellow]),
+            cs.text(' now', [red])
+        ])]);
+        const state = EditorState.create({ schema: cs, doc: d, plugins: [mentionLabelPlugin(labelFor)] });
+        const next = state.apply(state.tr.setMeta(MENTION_LABEL_KEY, true));
+        const node = next.doc.child(0).child(1);
+        expect(node.attrs.label).toBe('Jan Peeters');
+        expect(node.marks.map((m) => [m.type.name, m.attrs.color])).toEqual([['textStyle', RED], ['highlight', YELLOW]]);
+        expect(next.doc.child(0).child(0).marks).toEqual([red]);
+        expect(next.doc.child(0).child(2).marks).toEqual([red]);
+    });
+
+    it('a relabel inside a coloured run leaves the note clean', () => {
+        const listed = (id: string): boolean => id === 'jpeeters';
+        expect(sameIgnoringMentionLabels(coloured('Jan P.'), coloured('Jan Peeters'), listed)).toBe(true);
+        // A changed colour around the chip is still an edit.
+        expect(sameIgnoringMentionLabels(coloured('Jan P.'), coloured('Jan Peeters').replace(RED, YELLOW), listed)).toBe(false);
     });
 });
