@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "description": "Fired when a mention chip is clicked or tapped in DISPLAY mode.",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "The mentioned id, as stored in the document."
+    },
+    "label": {
+      "type": "string",
+      "description": "The label on the chip: for an id listed in data.mentionables its current label, otherwise the label stored with the mention (the id when it has none)."
+    }
+  }
+}

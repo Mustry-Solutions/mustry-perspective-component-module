@@ -35,6 +35,8 @@ export interface RteLabels extends CommitLabels {
     font: string;                     // font picker tooltip
     fontDefault: string;              // font picker: theme-default entry
     symbols: string;                  // symbols menu button tooltip / menu name
+    mentionList: string;              // the @ popup's accessible name
+    mentionEmpty: string;             // the @ popup when nothing matches
 }
 
 type RteOnly = Omit<RteLabels, keyof CommitLabels>;
@@ -48,7 +50,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         table: 'Table', addRow: 'Add row', addColumn: 'Add column', deleteTable: 'Delete table',
         image: 'Image', imagePlaceholder: 'https://… (image URL)',
         font: 'Font', fontDefault: 'Default',
-        symbols: 'Symbols'
+        symbols: 'Symbols',
+        mentionList: 'Mention suggestions', mentionEmpty: 'No matches'
     },
     fr: {
         bold: 'Gras', italic: 'Italique', underline: 'Souligné', strike: 'Barré',
@@ -58,7 +61,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         table: 'Tableau', addRow: 'Ajouter une ligne', addColumn: 'Ajouter une colonne', deleteTable: 'Supprimer le tableau',
         image: 'Image', imagePlaceholder: "https://… (URL de l'image)",
         font: 'Police', fontDefault: 'Par défaut',
-        symbols: 'Symboles'
+        symbols: 'Symboles',
+        mentionList: 'Suggestions de mention', mentionEmpty: 'Aucun résultat'
     },
     de: {
         bold: 'Fett', italic: 'Kursiv', underline: 'Unterstrichen', strike: 'Durchgestrichen',
@@ -68,7 +72,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         table: 'Tabelle', addRow: 'Zeile hinzufügen', addColumn: 'Spalte hinzufügen', deleteTable: 'Tabelle löschen',
         image: 'Bild', imagePlaceholder: 'https://… (Bild-URL)',
         font: 'Schriftart', fontDefault: 'Standard',
-        symbols: 'Symbole'
+        symbols: 'Symbole',
+        mentionList: 'Erwähnungsvorschläge', mentionEmpty: 'Keine Treffer'
     },
     es: {
         bold: 'Negrita', italic: 'Cursiva', underline: 'Subrayado', strike: 'Tachado',
@@ -78,7 +83,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         table: 'Tabla', addRow: 'Añadir fila', addColumn: 'Añadir columna', deleteTable: 'Eliminar tabla',
         image: 'Imagen', imagePlaceholder: 'https://… (URL de la imagen)',
         font: 'Fuente', fontDefault: 'Predeterminada',
-        symbols: 'Símbolos'
+        symbols: 'Símbolos',
+        mentionList: 'Sugerencias de mención', mentionEmpty: 'Sin resultados'
     },
     nl: {
         bold: 'Vet', italic: 'Cursief', underline: 'Onderstreept', strike: 'Doorgestreept',
@@ -88,7 +94,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         table: 'Tabel', addRow: 'Rij toevoegen', addColumn: 'Kolom toevoegen', deleteTable: 'Tabel verwijderen',
         image: 'Afbeelding', imagePlaceholder: 'https://… (afbeeldings-URL)',
         font: 'Lettertype', fontDefault: 'Standaard',
-        symbols: 'Symbolen'
+        symbols: 'Symbolen',
+        mentionList: 'Vermeldingssuggesties', mentionEmpty: 'Geen resultaten'
     },
     it: {
         bold: 'Grassetto', italic: 'Corsivo', underline: 'Sottolineato', strike: 'Barrato',
@@ -98,7 +105,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         table: 'Tabella', addRow: 'Aggiungi riga', addColumn: 'Aggiungi colonna', deleteTable: 'Elimina tabella',
         image: 'Immagine', imagePlaceholder: 'https://… (URL immagine)',
         font: 'Carattere', fontDefault: 'Predefinito',
-        symbols: 'Simboli'
+        symbols: 'Simboli',
+        mentionList: 'Suggerimenti di menzione', mentionEmpty: 'Nessun risultato'
     },
     pt: {
         bold: 'Negrito', italic: 'Itálico', underline: 'Sublinhado', strike: 'Tachado',
@@ -108,7 +116,8 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         table: 'Tabela', addRow: 'Adicionar linha', addColumn: 'Adicionar coluna', deleteTable: 'Excluir tabela',
         image: 'Imagem', imagePlaceholder: 'https://… (URL da imagem)',
         font: 'Fonte', fontDefault: 'Padrão',
-        symbols: 'Símbolos'
+        symbols: 'Símbolos',
+        mentionList: 'Sugestões de menção', mentionEmpty: 'Nenhum resultado'
     }
 };
 

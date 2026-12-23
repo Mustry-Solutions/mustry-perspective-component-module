@@ -13,6 +13,13 @@
     "wordCount": {
       "type": "number",
       "description": "Word count of the plain text."
+    },
+    "mentions": {
+      "type": "array",
+      "description": "The distinct ids @mentioned in the document, in order. Check them against your user source before notifying anyone: a pasted mention can name any id.",
+      "items": {
+        "type": "string"
+      }
     }
   }
 }

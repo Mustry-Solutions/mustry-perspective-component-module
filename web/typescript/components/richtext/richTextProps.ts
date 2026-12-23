@@ -4,7 +4,7 @@ import { PropertyTree } from '@inductiveautomation/perspective-client';
 import { RteLabels, rteLabelBase } from '../../shared/labels/richtext';
 import { symbolGroupNames } from '../../shared/labels/symbols';
 import { NamedSymbolGroup, readSymbolConfig, resolveSymbolGroups } from '../../shared/symbols';
-import { ALL_FEATURES, RteFeatures } from './richTextLogic';
+import { ALL_FEATURES, Mentionable, RteFeatures, readMentionables } from './richTextLogic';
 
 export type RteMode = 'edit' | 'display';
 
@@ -23,6 +23,8 @@ export interface RichTextProps {
     imageLibrary: Array<{ label: string; src: string }>;
     /** The symbols menu's groups: config.symbols merged into the built-in table. */
     symbolGroups: NamedSymbolGroup[];
+    /** Who the `@` popup offers (data.mentionables). */
+    mentionables: Mentionable[];
 }
 
 export function mapRteProps(tree: PropertyTree): RichTextProps {
@@ -62,6 +64,7 @@ export function mapRteProps(tree: PropertyTree): RichTextProps {
         symbolGroups: resolveSymbolGroups(readSymbolConfig({
             mode: tree.readString('config.symbols.mode', 'extend'),
             groups: tree.readArray('config.symbols.groups', [])
-        }), symbolGroupNames(locale))
+        }), symbolGroupNames(locale)),
+        mentionables: readMentionables(tree.readArray('data.mentionables', []))
     };
 }

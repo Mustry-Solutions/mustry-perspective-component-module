@@ -1,0 +1,685 @@
+{
+ "custom": {
+  "seed": "<p>Shift note for <span data-type=\"mention\" data-id=\"mvermeer\" data-label=\"Mia Vermeer\">@Mia Vermeer</span>: line 3 filler restarted at 06:40.</p><p>Handover to <span data-type=\"mention\" data-id=\"former\" data-label=\"Former Lead\">@Former Lead</span>, and a pasted fake: <span data-type=\"mention\" data-id=\"jpeeters\" data-label=\"Mia Vermeer\" onclick=\"window.__rtePwned=1\" onmouseover=\"window.__rtePwned=1\" style=\"position:fixed;inset:0;background:red\" class=\"evil\" data-mention-suggestion-char=\"&lt;b&gt;\">anything</span> and one without an id: <span data-type=\"mention\" data-label=\"Ghost\">@Ghost</span>.</p>",
+  "people": [
+   {
+    "id": "jpeeters",
+    "label": "Jan Peeters",
+    "email": "jan@example.com"
+   },
+   {
+    "id": "mvermeer",
+    "label": "Mia Vermeer",
+    "email": "mia@example.com"
+   },
+   {
+    "id": "jose",
+    "label": "Jos\u00e9 \u00c1lvarez",
+    "email": "jose@example.com"
+   },
+   {
+    "id": "maint",
+    "label": "Maintenance team",
+    "email": "maint@example.com"
+   },
+   {
+    "id": "kpatel",
+    "label": "Kiran Patel",
+    "email": "kiran@example.com"
+   }
+  ],
+  "mentionOn": true,
+  "lastSave": "",
+  "lastClick": "",
+  "editEnabled": true,
+  "saveMode": "normal"
+ },
+ "params": {},
+ "props": {
+  "defaultSize": {
+   "width": 960,
+   "height": 770
+  }
+ },
+ "root": {
+  "type": "ia.container.coord",
+  "version": 0,
+  "props": {},
+  "meta": {
+   "name": "root"
+  },
+  "children": [
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "@mentions (#283). Type @ in the top editor to mention someone from data.mentionables; Save runs the reference script, which logs who it would notify. The display below renders the saved note; click a chip to fire onMentionClick. The seed holds a mention of an id that is no longer listed (Former Lead) and a crafted span whose label names someone else than its id.",
+     "style": {
+      "fontSize": "12px"
+     }
+    },
+    "meta": {
+     "name": "help"
+    },
+    "position": {
+     "x": 16,
+     "y": 8,
+     "width": 900,
+     "height": 48
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "placeholder": "Write the shift note\u2026"
+     }
+    },
+    "custom": {},
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "expr",
+       "config": {
+        "expression": "try(coalesce({session.custom.rteMentionDoc}, {view.custom.seed}), {view.custom.seed})"
+       }
+      }
+     },
+     "props.data.mentionables": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.people"
+       }
+      }
+     },
+     "props.config.features.mention": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.mentionOn"
+       }
+      }
+     },
+     "props.config.enabled": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.editEnabled"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "rteEdit"
+    },
+    "position": {
+     "x": 16,
+     "y": 60,
+     "width": 760,
+     "height": 250
+    },
+    "events": {
+     "component": {
+      "onSave": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# Reference save script for @mentions (#283): persist the note, then notify\n\t# the people it mentions. event.mentions lists the distinct mentioned ids.\n\t# Treat them as user input: a pasted or bound mention can carry any id, so\n\t# only notify ids your user source knows.\n\t# Test harness only (the e2e suite picks saveMode with the buttons on the\n\t# right): 'renameFirst' renames Mia as the save lands, 'noWriteBack' keeps\n\t# no copy, so the editor keeps the save as the last thing it sent.\n\tmode = self.view.custom.saveMode\n\tif mode == 'renameFirst':\n\t\tself.view.custom.people[1].label = 'Mia Vermeer-Smit'\n\tif mode != 'noWriteBack':\n\t\tself.session.custom.rteMentionDoc = event.content\n\tknown = {}\n\tfor p in self.props.data.mentionables:\n\t\tknown[unicode(p['id'])] = unicode(p['label'])\n\tids = [unicode(i) for i in event.mentions]\n\tnotify = [i for i in ids if i in known]\n\tunknown = [i for i in ids if i not in known]\n\tlog = system.util.getLogger('RteMentions')\n\tfor i in notify:\n\t\t# A real project sends the notification here: system.net.sendEmail,\n\t\t# an alarm notification pipeline, a row in a notifications table.\n\t\tlog.info('Note saved: would notify %s (%s)' % (known[i], i))\n\tif unknown:\n\t\tlog.warn('Note saved: ignored unknown mention ids %s' % ', '.join(unknown))\n\tself.view.custom.lastSave = 'onSave mentions=' + ','.join(ids) + ' | notify=' + ','.join(notify) + ' | unknown=' + ','.join(unknown)"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px",
+      "fontFamily": "monospace"
+     }
+    },
+    "meta": {
+     "name": "mentionsOut"
+    },
+    "position": {
+     "x": 16,
+     "y": 316,
+     "width": 760,
+     "height": 22
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "../rteEdit.props.output.mentions"
+       },
+       "transforms": [
+        {
+         "type": "script",
+         "code": "\treturn 'output.mentions=' + ','.join([unicode(v) for v in (value or [])])"
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px",
+      "fontFamily": "monospace"
+     }
+    },
+    "meta": {
+     "name": "lastSave"
+    },
+    "position": {
+     "x": 16,
+     "y": 340,
+     "width": 760,
+     "height": 22
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.lastSave"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Toggle mentions"
+    },
+    "meta": {
+     "name": "toggleMention"
+    },
+    "position": {
+     "x": 790,
+     "y": 60,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\tself.view.custom.mentionOn = not self.view.custom.mentionOn"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px",
+      "fontFamily": "monospace"
+     }
+    },
+    "meta": {
+     "name": "mentionOnOut"
+    },
+    "position": {
+     "x": 790,
+     "y": 98,
+     "width": 150,
+     "height": 22
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.mentionOn"
+       },
+       "transforms": [
+        {
+         "type": "script",
+         "code": "\treturn 'features.mention=' + ('on' if value else 'off')"
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Disable editor in 2 s"
+    },
+    "meta": {
+     "name": "disableLater"
+    },
+    "position": {
+     "x": 790,
+     "y": 176,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# Turns config.enabled off a moment later, so the @ popup can be open when it\n\t# happens (a click on this button would close the popup itself).\n\tview = self.view\n\tdef later():\n\t\timport time\n\t\ttime.sleep(2)\n\t\tview.custom.editEnabled = False\n\tsystem.util.invokeAsynchronous(later)"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Rename Mia"
+    },
+    "meta": {
+     "name": "renameMia"
+    },
+    "position": {
+     "x": 790,
+     "y": 216,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# A changed data.mentionables label shows on every chip of that id at once.\n\tself.view.custom.people[1].label = 'Mia Vermeer-Smit'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Save: rename Mia first"
+    },
+    "meta": {
+     "name": "saveRenameFirst"
+    },
+    "position": {
+     "x": 790,
+     "y": 300,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# The next Save renames Mia in data.mentionables as it writes the note back.\n\tself.view.custom.saveMode = 'renameFirst'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Save: keep no copy"
+    },
+    "meta": {
+     "name": "saveNoWriteBack"
+    },
+    "position": {
+     "x": 790,
+     "y": 340,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# The next Save writes nothing back.\n\tself.view.custom.saveMode = 'noWriteBack'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Load next note"
+    },
+    "meta": {
+     "name": "loadNext"
+    },
+    "position": {
+     "x": 790,
+     "y": 380,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# Another note arrives through the binding.\n\tself.session.custom.rteMentionDoc = '<p>next note</p>'"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Add a person"
+    },
+    "meta": {
+     "name": "addPerson"
+    },
+    "position": {
+     "x": 790,
+     "y": 420,
+     "width": 150,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": {
+       "type": "script",
+       "scope": "G",
+       "config": {
+        "script": "\t# Someone unrelated to the note joins data.mentionables.\n\tpeople = [{'id': p['id'], 'label': p['label'], 'email': p['email']} for p in self.view.custom.people]\n\tpeople.append({'id': 'newhire', 'label': 'New Hire', 'email': 'new@example.com'})\n\tself.view.custom.people = people"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "Display mode (the saved note):",
+     "style": {
+      "fontSize": "12px",
+      "fontStyle": "italic"
+     }
+    },
+    "meta": {
+     "name": "displayCaption"
+    },
+    "position": {
+     "x": 16,
+     "y": 368,
+     "width": 760,
+     "height": 20
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "display"
+     }
+    },
+    "custom": {},
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "expr",
+       "config": {
+        "expression": "try(coalesce({session.custom.rteMentionDoc}, {view.custom.seed}), {view.custom.seed})"
+       }
+      }
+     },
+     "props.data.mentionables": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.people"
+       }
+      }
+     }
+    },
+    "meta": {
+     "name": "rteDisplay"
+    },
+    "position": {
+     "x": 16,
+     "y": 390,
+     "width": 760,
+     "height": 150
+    },
+    "events": {
+     "component": {
+      "onMentionClick": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# A mention chip was clicked in the displayed note: open a profile,\n\t# call the person, ... Here: show what the event carries.\n\tself.view.custom.lastClick = 'onMentionClick id=%s label=%s' % (event.id, event.label)"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px",
+      "fontFamily": "monospace"
+     }
+    },
+    "meta": {
+     "name": "lastClick"
+    },
+    "position": {
+     "x": 16,
+     "y": 546,
+     "width": 760,
+     "height": 22
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.lastClick"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "No data.mentionables bound: typing @ opens nothing.",
+     "style": {
+      "fontSize": "12px",
+      "fontStyle": "italic"
+     }
+    },
+    "meta": {
+     "name": "noListCaption"
+    },
+    "position": {
+     "x": 16,
+     "y": 578,
+     "width": 760,
+     "height": 20
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "placeholder": "Type @ here\u2026"
+     }
+    },
+    "custom": {},
+    "propConfig": {},
+    "meta": {
+     "name": "rteNoList"
+    },
+    "position": {
+     "x": 16,
+     "y": 600,
+     "width": 760,
+     "height": 110
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "",
+     "style": {
+      "fontSize": "12px",
+      "fontFamily": "monospace",
+      "overflow": "hidden"
+     }
+    },
+    "meta": {
+     "name": "plainTextOut"
+    },
+    "position": {
+     "x": 16,
+     "y": 716,
+     "width": 760,
+     "height": 40
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "../rteEdit.props.output.plainText"
+       },
+       "transforms": [
+        {
+         "type": "script",
+         "code": "\treturn 'output.plainText=' + ' / '.join(unicode(value or '').split('\\n'))"
+        }
+       ]
+      }
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "text": "theme",
+     "style": {
+      "fontSize": "11px",
+      "color": "#8a8f98"
+     }
+    },
+    "meta": {
+     "name": "theme_caption"
+    },
+    "position": {
+     "x": 790,
+     "y": 260,
+     "width": 44,
+     "height": 16
+    }
+   },
+   {
+    "type": "ia.input.dropdown",
+    "version": 0,
+    "props": {
+     "options": [
+      {
+       "value": "light",
+       "label": "light"
+      },
+      {
+       "value": "light-warm",
+       "label": "light-warm"
+      },
+      {
+       "value": "light-cool",
+       "label": "light-cool"
+      },
+      {
+       "value": "dark",
+       "label": "dark"
+      },
+      {
+       "value": "dark-warm",
+       "label": "dark-warm"
+      },
+      {
+       "value": "dark-cool",
+       "label": "dark-cool"
+      }
+     ],
+     "allowClear": false
+    },
+    "propConfig": {
+     "props.value": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "session.props.theme"
+       }
+      },
+      "onChange": {
+       "enabled": true,
+       "script": "\tval = currentValue.value if currentValue else None\n\tif val and val != self.session.props.theme:\n\t\tself.session.props.theme = val\n"
+      }
+     }
+    },
+    "meta": {
+     "name": "theme_dropdown"
+    },
+    "position": {
+     "x": 836,
+     "y": 254,
+     "width": 104,
+     "height": 28
+    }
+   }
+  ]
+ }
+}

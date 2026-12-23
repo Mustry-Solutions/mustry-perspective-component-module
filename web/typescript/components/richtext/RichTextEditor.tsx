@@ -8,9 +8,13 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { ControlledDraftHost } from '../../shared/controlledDraftHost';
 import { RichTextController } from './richTextController';
-import { charCountOf, plainTextOf, schemaFeaturesKey, wordCountOf } from './richTextLogic';
+import {
+    Mentionable, filterMentionables, plainTextOf, sameIgnoringMentionLabels, schemaFeaturesKey, textOutputsOf, wordCountOf
+} from './richTextLogic';
+import { MentionSuggestionHooks } from './richTextExtensions';
 import { RichTextProps, mapRteProps } from './richTextProps';
 import { RteToolbar } from './RteToolbar';
+import { MentionMenu } from './MentionMenu';
 
 // Must match RichTextEditor.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.input.richtexteditor';
@@ -39,6 +43,15 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     private hostRef = React.createRef<HTMLDivElement>();
     private ctrl: RichTextController | null = null;
     private lastToolbarSig = '';
+    private mentionMenu = React.createRef<MentionMenu>();
+    private lastMentionsSig: string | null = null;
+    /** Set while unmounting: the editor's teardown closes the `@` popup,
+     *  which must not update a component on its way out. */
+    private unmounting = false;
+    /** data.mentionables by id (first entry wins, as in the popup), rebuilt
+     *  when the bound list changes. */
+    private labelsFrom: Mentionable[] | null = null;
+    private labels = new Map<string, string>();
 
     constructor(props: ComponentProps<RichTextProps>) {
         super(props);
@@ -51,27 +64,40 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     }
 
     componentWillUnmount(): void {
+        this.unmounting = true;
         this.disposeEditor();
     }
 
     componentDidUpdate(prev: ComponentProps<RichTextProps>): void {
         const p = this.props.props;
         const q = prev.props;
-        // Schema-shaping props changed: rebuild the editor around the current doc.
-        if (schemaFeaturesKey(p.features) !== schemaFeaturesKey(q.features)
+        const labelsChanged = JSON.stringify(p.mentionables) !== JSON.stringify(q.mentionables);
+        // Schema-shaping props changed: rebuild the editor around the current
+        // doc (the new editor syncs its labels and editability itself).
+        const rebuild = schemaFeaturesKey(p.features) !== schemaFeaturesKey(q.features)
             || p.mode !== q.mode || p.placeholder !== q.placeholder
             || p.charLimit !== q.charLimit || p.maxImageKb !== q.maxImageKb
-            || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts)) {
-            const keep = this.state.dirty && this.ctrl ? this.ctrl.getHTML() : p.content;
-            this.disposeEditor();
-            this.createEditor(keep);
-            return;
-        }
-        if (p.enabled !== q.enabled && this.ctrl) {
-            this.ctrl.setEditable(this.isEditable());
+            || JSON.stringify(p.fonts) !== JSON.stringify(q.fonts);
+        if (rebuild) {
+            this.rebuildEditor((keep) => {
+                this.disposeEditor();
+                this.createEditor(keep);
+            });
+        } else {
+            if (p.enabled !== q.enabled && this.ctrl) {
+                this.ctrl.setEditable(this.isEditable());
+            }
+            if (this.ctrl && p.features.mention && labelsChanged) {
+                this.ctrl.syncMentionLabels();
+            }
         }
         // The controlled bound-document round-trip lives in the base.
         this.reconcileBoundDoc(prev.props);
+        // plainText reads the current labels and features.mention: re-derive
+        // it when either may have changed.
+        if (rebuild || labelsChanged) {
+            this.refreshOutputs();
+        }
     }
 
     // --- ControlledDraftHost contract ---------------------------------------
@@ -79,24 +105,28 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     protected getDraftDoc(): string { return this.ctrl ? this.ctrl.getHTML() : ''; }
     protected hasEditor(): boolean { return this.ctrl !== null; }
     protected setEditorDoc(doc: string): void { this.ctrl?.setContent(doc); }
-
-    protected deriveOutputs(html: string): Record<string, unknown> {
-        // charCount from the plain-text mirror (same doc argument as
-        // plainText/wordCount) — not TipTap's CharacterCount storage, which is
-        // only mounted when charLimit > 0 and always reads the live draft.
-        // charCountOf uses the limit's own measure (no block separators,
-        // grapheme clusters), so charCount never exceeds charLimit (#162, #163).
-        const plain = plainTextOf(html);
-        return {
-            plainText: plain,
-            wordCount: wordCountOf(plain),
-            charCount: charCountOf(plain)
-        };
+    /** A rename in data.mentionables between Save and the write-back relabels
+     *  the draft's listed chips; that alone is not unsaved work. */
+    protected draftMatches(draft: string, doc: string): boolean {
+        const on = this.props.props.features.mention;
+        return sameIgnoringMentionLabels(draft, doc, (id) => on && this.labelFor(id) !== null);
     }
 
+    protected deriveOutputs(html: string): Record<string, unknown> {
+        // charCount from the same HTML as plainText/wordCount, not TipTap's
+        // CharacterCount storage, which is only mounted when charLimit > 0
+        // and always reads the live draft. charCountOfHtml uses the limit's
+        // own measure (no block separators, grapheme clusters, a mention node
+        // is 1), so charCount never exceeds charLimit (#162, #163). A listed
+        // mention reads as its current label, as its chip does.
+        return textOutputsOf(html, this.props.props.features.mention, this.labelFor);
+    }
+
+    /** `html` is always the editor's own document here (Save, a display-mode
+     *  checklist toggle), so its mentions are the editor's. */
     protected buildSavePayload(html: string): object {
         const plain = plainTextOf(html);
-        return { content: html, plainText: plain, wordCount: wordCountOf(plain) };
+        return { content: html, plainText: plain, wordCount: wordCountOf(plain), mentions: this.ctrl ? this.ctrl.mentionIds() : [] };
     }
 
     /** Save/Discard also close any open popover. */
@@ -125,9 +155,66 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
             maxImageKb: p.maxImageKb,
             fonts: p.fonts,
             onUpdate: this.onUserEdit,
-            onSelectionChange: this.onSelectionChange
+            onSelectionChange: this.onSelectionChange,
+            onDocChange: this.emitMentions,
+            mention: this.mentionHooks,
+            onMentionClick: this.mentionClick
         });
+        if (p.features.mention) {
+            this.ctrl.syncMentionLabels();
+        }
+        this.emitMentions();
     }
+
+    /** output.mentions follows the DRAFT (unlike plainText and the counts,
+     *  which follow the saved document): a script can show who a note will
+     *  notify before it is saved. Written only when the list changes. */
+    private emitMentions = (): void => {
+        if (!this.ctrl) {
+            return;
+        }
+        // Without the feature there is no mention node to find.
+        const ids = this.props.props.features.mention ? this.ctrl.mentionIds() : [];
+        const sig = JSON.stringify(ids);
+        if (sig !== this.lastMentionsSig) {
+            this.lastMentionsSig = sig;
+            this.props.store.props.write('output.mentions', ids);
+        }
+    };
+
+    private mentionHooks: MentionSuggestionHooks = {
+        active: () => !this.unmounting && this.isEditable() && this.props.props.mentionables.length > 0,
+        items: (query) => filterMentionables(this.props.props.mentionables, query),
+        show: (p) => this.mentionMenu.current?.show(p),
+        hide: () => {
+            if (!this.unmounting) {
+                this.mentionMenu.current?.hide();
+            }
+        },
+        keyDown: (e) => (this.mentionMenu.current ? this.mentionMenu.current.keyDown(e) : false),
+        labelFor: (id) => this.labelFor(id)
+    };
+
+    private labelFor = (id: string): string | null => {
+        const list = this.props.props.mentionables;
+        if (list !== this.labelsFrom) {
+            this.labelsFrom = list;
+            this.labels = new Map();
+            list.forEach((m) => {
+                if (!this.labels.has(m.id)) {
+                    this.labels.set(m.id, m.label);
+                }
+            });
+        }
+        const label = this.labels.get(id);
+        return label !== undefined ? label : null;
+    };
+
+    private mentionClick = (m: Mentionable): void => {
+        if (this.props.props.mode === 'display') {
+            this.fireEvent('onMentionClick', { id: m.id, label: m.label });
+        }
+    };
 
     private disposeEditor(): void {
         if (this.ctrl) {
@@ -273,6 +360,14 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
                     />
                 )}
                 <div className="mustry-rte-content" ref={this.hostRef} />
+                {editing && p.features.mention && (
+                    <MentionMenu
+                        ref={this.mentionMenu}
+                        listLabel={p.labels.mentionList}
+                        emptyLabel={p.labels.mentionEmpty}
+                        themeSource={() => this.hostRef.current}
+                    />
+                )}
             </div>
         );
     }
