@@ -134,11 +134,31 @@ interface HtmlPiece {
 const isLetter = (c: number): boolean => (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 const isSpace = (c: number): boolean => c === 32 || (c >= 9 && c <= 13);
 
+/** Where the comment starting at `lt` ('<!--') ends: after '-->' or '--!>',
+ *  right away for '<!-->' and '<!--->', else at the end of the input. */
+function commentEnd(html: string, lt: number): number {
+    if (html.startsWith('<!-->', lt)) {
+        return lt + 5;
+    }
+    if (html.startsWith('<!--->', lt)) {
+        return lt + 6;
+    }
+    for (let k = html.indexOf('--', lt + 4); k >= 0; k = html.indexOf('--', k + 1)) {
+        if (html[k + 2] === '>') {
+            return k + 3;
+        }
+        if (html.startsWith('!>', k + 2)) {
+            return k + 4;
+        }
+    }
+    return html.length;
+}
+
 /**
  * Splits HTML into pieces the way a browser's tokenizer does, in one forward
  * pass: a quote delimits only an attribute value (right after '='), so an
  * apostrophe in a comment or a bare value is a plain character; a comment
- * runs to '-->'; a '<' that cannot start a tag is text; a tag still open at
+ * runs to '-->' or '--!>'; a '<' that cannot start a tag is text; a tag still open at
  * the end is dropped. No regex, so malformed input costs linear time and no
  * stack.
  */
@@ -163,8 +183,7 @@ function scanHtml(html: string, visit: (piece: HtmlPiece) => void): void {
         }
         const c1 = html.charCodeAt(lt + 1);
         if (html.startsWith('<!--', lt)) {
-            const e = html.indexOf('-->', lt + 4);
-            skipTo(lt, e < 0 ? n : e + 3);
+            skipTo(lt, commentEnd(html, lt));
             continue;
         }
         if (c1 === 33 /* ! */ || c1 === 63 /* ? */) {

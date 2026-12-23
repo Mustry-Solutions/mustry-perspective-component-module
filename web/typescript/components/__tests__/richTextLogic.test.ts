@@ -89,6 +89,11 @@ describe('plainTextOf', () => {
         expect(plainTextOf('<p><a href=a=b"c title="t">x</a></p>')).toBe('x');
     });
 
+    it('ends a comment at -->, --!>, or right away for <!--> and <!--->', () => {
+        expect(plainTextOf('<!--><p>one</p><!---><p>two</p><!-- x --!><p>three</p>')).toBe('one\ntwo\nthree');
+        expect(plainTextOf('<p>a</p><!-- a -- b --><p>b</p>')).toBe('a\nb');
+    });
+
     it('keeps a < that cannot start a tag as text, and drops a tag left open at the end', () => {
         expect(plainTextOf('<p>1 < 2 and 3 <= 4</p>')).toBe('1 < 2 and 3 <= 4');
         expect(plainTextOf('<p>Hi</p><p title="never closed')).toBe('Hi');
@@ -101,6 +106,7 @@ describe('plainTextOf', () => {
         plainTextOf(`<p a=${'""\'\''.repeat(5000)}`);
         plainTextOf(`<p>${'<p x=y '.repeat(10000)}`);
         expect(plainTextOf(`<p title=${'x'.repeat(10 * 1024 * 1024)}>ok</p>`)).toBe('ok');
+        plainTextOf('<!-- '.repeat(20000) + '-'.repeat(20000));
         plainTextOf("<p a=b'".repeat(20000));
         expect(Date.now() - t0).toBeLessThan(2000);
     });
