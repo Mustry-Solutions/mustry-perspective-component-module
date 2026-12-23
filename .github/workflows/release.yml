@@ -104,6 +104,45 @@ jobs:
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
 
+      # Only main went through review and the required checks, and the release
+      # job does not rerun E2E, so a tag on any other commit must not publish.
+      # A beta build too: its notes say it ships what main holds. A dry run
+      # only warns, because it exists to try the pipeline on a branch before
+      # merging, and it never publishes.
+      - name: Check the commit is on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: ${{ steps.ver.outputs.publish }}
+        run: |
+          # "identical" or "behind": main already contains the commit. A gh
+          # error ends the step (bash -e), so the check fails closed.
+          on_main="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq '.status')"
+          if [ "$on_main" = "identical" ] || [ "$on_main" = "behind" ]; then
+            echo "$GITHUB_SHA is on main"
+          elif [ "$PUBLISH" = "true" ]; then
+            echo "::error::$GITHUB_SHA is not on main ($on_main). Tag a commit on main."
+            exit 1
+          else
+            echo "::warning::$GITHUB_SHA is not on main ($on_main). A real tag on this commit would stop here."
+          fi
+
+      # A tag pushed before its CHANGELOG section (RELEASING.md step 1) fails
+      # here, before the build and signing, instead of at the publish step.
+      # Only a check: the notes themselves are still written in the release
+      # job, because this runner runs code fetched for the manual right after.
+      # A beta build has fixed notes, and a dry run's version usually has no
+      # section, so there a missing one only warns.
+      - name: Check the CHANGELOG section
+        if: ${{ steps.ver.outputs.prerelease != 'true' }}
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          PUBLISH: ${{ steps.ver.outputs.publish }}
+        run: |
+          if ! python3 ops/changelog-notes.py "$VERSION" > /dev/null; then
+            if [ "$PUBLISH" = "true" ]; then exit 1; fi
+            echo "::warning::No CHANGELOG section for $VERSION. A real tag would stop here."
+          fi
+
       # Only the beta path: the required checks already guard a normal release.
       - name: Check this commit tested this Ignition beta
         if: ${{ steps.ver.outputs.prerelease == 'true' }}

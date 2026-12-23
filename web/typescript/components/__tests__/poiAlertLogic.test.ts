@@ -1,6 +1,8 @@
 import { PzPoi, PzPoint } from '../panzoom/panZoomLogic';
 import { mapPanZoomProps } from '../panzoom/panZoomProps';
-import { edgeMarkLabel, poiAlertMarks, poiPaint } from '../panzoom/poiAlertLogic';
+import {
+    PZ_MIN_ALPHA, edgeMarkLabel, parseComputedColor, poiAlertMarks, poiPaint, usableColor
+} from '../panzoom/poiAlertLogic';
 import { EN_PZ_LABELS, pzLabelBase } from '../../shared/labelPacks';
 import { stubReader } from './_stubReader';
 
@@ -9,10 +11,36 @@ const poi = (name: string, x: number, y: number, extra: Partial<PzPoi> = {}): Pz
 
 // identity mapping: content px == viewport px, viewport 800×600
 const id = (pt: PzPoint): PzPoint => pt;
-// stands in for the browser's CSS.supports('color', v)
-const isColor = (v: string): boolean => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v) || ['purple', 'red'].includes(v);
-const marks = (pois: PzPoi[]) => poiAlertMarks(pois, id, 800, 600, isColor);
-const paint = (poi: Pick<PzPoi, 'priority' | 'color'>) => poiPaint(poi, isColor);
+// Stands in for PoiColorProbe: what Chrome computes as a probe's background-color
+// for each value on black surroundings (anything it rejects, or that resolves to
+// nothing, stays transparent), and on white where that differs.
+const COMPUTED: Record<string, string> = {
+    '#1e3a8a': 'rgb(30, 58, 138)',
+    '#ff0': 'rgb(255, 255, 0)',
+    'purple': 'rgb(128, 0, 128)',
+    'transparent': 'rgba(0, 0, 0, 0)',
+    '#ff000000': 'rgba(255, 0, 0, 0)',
+    'rgba(255,0,0,0.02)': 'rgba(255, 0, 0, 0.02)',
+    'rgba(255,0,0,0.6)': 'rgba(255, 0, 0, 0.6)',
+    'color-mix(in srgb, red 0%, transparent)': 'color(srgb 0 0 0 / 0)',
+    'color-mix(in srgb, yellow 100%, white)': 'color(srgb 1 1 0)',
+    'oklch(0.6 0.2 30 / 0.1)': 'oklch(0.6 0.2 30 / 0.1)',
+    'oklch(0.6 0.2 30)': 'oklch(0.6 0.2 30)',
+    'currentColor': 'rgb(0, 0, 0)',
+    'inherit': 'rgb(0, 0, 0)',
+    'color-mix(in srgb, currentcolor 50%, red)': 'color(srgb 0.5 0 0)'
+};
+const ON_WHITE: Record<string, string> = {
+    'currentColor': 'rgb(255, 255, 255)',
+    'inherit': 'rgb(255, 255, 255)',
+    'color-mix(in srgb, currentcolor 50%, red)': 'color(srgb 1 0.5 0.5)'
+};
+const resolve = (v: string): string | null => {
+    const black = COMPUTED[v] ?? 'rgba(0, 0, 0, 0)';
+    return usableColor(black, ON_WHITE[v] ?? black);
+};
+const marks = (pois: PzPoi[]) => poiAlertMarks(pois, id, 800, 600, resolve);
+const paint = (poi: Pick<PzPoi, 'priority' | 'color'>) => poiPaint(poi, resolve);
 
 describe('poiPaint: one colour rule for ring, chip and minimap dot', () => {
     it('no priority, no colour: the flagged look from before priorities', () => {
@@ -23,22 +51,48 @@ describe('poiPaint: one colour rule for ring, chip and minimap dot', () => {
         expect(paint({ priority: 0, color: '' }).fill).toBe('var(--pz-prio-diagnostic)');
         expect(paint({ priority: 2, color: '' }).fill).toBe('var(--pz-prio-medium)');
     });
-    it('color wins over priority; the ink follows how light it is', () => {
+    it('a usable color wins over priority, painted as written; the ink follows how light it resolves', () => {
         expect(paint({ priority: 4, color: '#1e3a8a' })).toEqual({ fill: '#1e3a8a', ink: '#ffffff' });
         expect(paint({ priority: 4, color: '#ff0' })).toEqual({ fill: '#ff0', ink: 'var(--pz-prio-ink)' });
-        // not a hex colour: white text, the usual case for an alarm colour
         expect(paint({ priority: -1, color: 'purple' })).toEqual({ fill: 'purple', ink: '#ffffff' });
+        expect(paint({ priority: -1, color: 'color-mix(in srgb, yellow 100%, white)' }).ink).toBe('var(--pz-prio-ink)');
+        // a space without channels to judge: white text
+        expect(paint({ priority: -1, color: 'oklch(0.6 0.2 30)' })).toEqual({ fill: 'oklch(0.6 0.2 30)', ink: '#ffffff' });
     });
-    it('an invalid color is ignored, so the alarm keeps its priority colour', () => {
-        expect(paint({ priority: 4, color: 'redd' })).toEqual(paint({ priority: 4, color: '' }));
+    it('a color that would not show is ignored, so the alarm keeps its priority colour', () => {
+        const critical = paint({ priority: 4, color: '' });
+        for (const color of ['redd', 'url(https://host/x.png)', 'transparent', '#ff000000', 'rgba(255,0,0,0.02)',
+            'color-mix(in srgb, red 0%, transparent)', 'oklch(0.6 0.2 30 / 0.1)', 'var(--nope, redd)',
+            'currentColor', 'inherit', 'color-mix(in srgb, currentcolor 50%, red)']) {
+            expect([color, paint({ priority: 4, color })]).toEqual([color, critical]);
+        }
         expect(paint({ priority: -1, color: 'notacolor' })).toEqual({ fill: 'var(--pz-alert)', ink: 'var(--pz-bg)' });
     });
-    it('a url() is not a colour and is never used (it would be fetched)', () => {
-        expect(paint({ priority: 3, color: 'url(https://host/x.png)' }).fill).toBe('var(--pz-prio-high)');
-    });
-    it('marks use the same check', () => {
-        const m = marks([poi('V', 100, 100, { priority: 4, color: 'redd' }), poi('W', -100, 100, { color: 'url(x)' })]);
+    it('marks use the same rule', () => {
+        const m = marks([poi('V', 100, 100, { priority: 4, color: 'redd' }), poi('W', -100, 100, { color: 'transparent' })]);
         expect([m.pulses[0].paint.fill, m.edges[0].paint.fill]).toEqual(['var(--pz-prio-critical)', 'var(--pz-alert)']);
+    });
+});
+
+describe('usableColor / parseComputedColor', () => {
+    it('keeps a colour at or above the alpha floor, drops one below it', () => {
+        const same = (c: string) => usableColor(c, c);
+        expect(same('rgba(255, 0, 0, 0.6)')).toBe('rgba(255, 0, 0, 0.6)');
+        expect(same(`rgba(255, 0, 0, ${PZ_MIN_ALPHA})`)).not.toBeNull();
+        expect(same('rgba(255, 0, 0, 0.49)')).toBeNull();
+        expect(same('color(srgb 1 0 0 / 40%)')).toBeNull();
+    });
+    it('drops a colour that follows its surroundings, and anything unparseable', () => {
+        expect(usableColor('rgb(0, 0, 0)', 'rgb(255, 255, 255)')).toBeNull();
+        expect(usableColor('', '')).toBeNull();
+        expect(usableColor('url(x)', 'url(x)')).toBeNull();
+    });
+    it('reads channels from rgb() and color(srgb), alpha from other spaces', () => {
+        expect(parseComputedColor('rgb(1, 2, 3)')).toEqual({ rgb: [1, 2, 3], a: 1 });
+        expect(parseComputedColor('rgba(1, 2, 3, 0.5)')).toEqual({ rgb: [1, 2, 3], a: 0.5 });
+        expect(parseComputedColor('color(srgb 1 0 0 / 0.25)')).toEqual({ rgb: [255, 0, 0], a: 0.25 });
+        expect(parseComputedColor('lab(50 40 30 / 50%)')).toEqual({ rgb: null, a: 0.5 });
+        expect(parseComputedColor('oklch(0.6 0.2 30)')).toEqual({ rgb: null, a: 1 });
     });
 });
 
@@ -97,7 +151,7 @@ describe('poiAlertMarks', () => {
         // equally far from the centre now; a 2 px pan either way would make one nearer
         const pois = [poi('A', -100, 290), poi('B', -100, 310)];
         const lead = (dy: number) => {
-            const e = poiAlertMarks(pois, (pt) => ({ x: pt.x, y: pt.y + dy }), 800, 600, isColor).edges;
+            const e = poiAlertMarks(pois, (pt) => ({ x: pt.x, y: pt.y + dy }), 800, 600, resolve).edges;
             return e.map((x) => [x.poi.name, x.count, x.y]);
         };
         expect(lead(-2)).toEqual([['A', 2, 288]]);

@@ -42,6 +42,20 @@
     &.mustry-pz-panning {
         cursor: grabbing;
     }
+
+    // box zoom being drawn; no text selection, which shift + drag would extend
+    &.mustry-pz-boxing {
+        cursor: crosshair;
+        user-select: none;
+    }
+
+    // config.locked: no grab cursor where nothing can be grabbed. Child
+    // combinators so a nested, unlocked Pan & Zoom keeps its own cursors.
+    &.mustry-pz-locked,
+    &.mustry-pz-locked > .mustry-pz-minimap,
+    &.mustry-pz-locked > .mustry-pz-minimap > .mustry-pz-mini-view {
+        cursor: default;
+    }
 }
 
 .mustry-pz-content {
@@ -90,9 +104,16 @@
         border-radius: 6px;
         cursor: pointer;
 
-        &:hover {
+        &:hover:not(:disabled) {
             border-color: var(--pz-accent);
             background: color-mix(in srgb, var(--pz-accent) 8%, var(--pz-bg));
+        }
+
+        // back/forward with nothing to go to
+        &:disabled {
+            color: var(--pz-muted);
+            opacity: 0.5;
+            cursor: default;
         }
 
         svg {
@@ -195,8 +216,9 @@
     }
 
     // --pz-poi / --pz-poi-ink: set inline per flagged POI (poiAlertLogic.poiPaint)
+    // background-color, not background: a colour can never load an image
     &--flagged::after {
-        background: var(--pz-poi, var(--pz-alert));
+        background-color: var(--pz-poi, var(--pz-alert));
     }
 }
 
@@ -206,7 +228,10 @@
     width: 26px;
     height: 26px;
     margin: -13px 0 0 -13px;
-    border: 3px solid var(--pz-poi, var(--pz-alert));
+    // colour apart from the shorthand: an unusable value then only drops the
+    // colour (to currentColor), never the solid border itself
+    border: 3px solid;
+    border-color: var(--pz-poi, var(--pz-alert));
     border-radius: 50%;
     pointer-events: none;   // never blocks clicks into the embedded view
     z-index: 4;
@@ -240,6 +265,15 @@
     }
 }
 
+// The box-zoom rectangle being drawn: above every overlay, never in the way.
+.mustry-pz-box {
+    position: absolute;
+    border: 1px solid var(--pz-accent);
+    background: color-mix(in srgb, var(--pz-accent) 14%, transparent);
+    pointer-events: none;
+    z-index: 8;
+}
+
 // Off-screen flagged POI: a clickable chip at the viewport edge, arrow rotated
 // toward the real location; clicking flies there. Chips that would overlap are
 // one chip with a count (poiAlertLogic.poiAlertMarks).
@@ -256,7 +290,7 @@
     font-size: 11px;
     font-weight: 600;
     color: var(--pz-poi-ink, var(--pz-bg));
-    background: var(--pz-poi, var(--pz-alert));
+    background-color: var(--pz-poi, var(--pz-alert));
     border: none;
     border-radius: 12px;
     cursor: pointer;
@@ -289,7 +323,7 @@
         line-height: 14px;
         text-align: center;
         color: var(--pz-poi, var(--pz-alert));
-        background: var(--pz-poi-ink, var(--pz-bg));
+        background-color: var(--pz-poi-ink, var(--pz-bg));
     }
 }
 
@@ -313,4 +347,10 @@
 
 .mustry-pz-mini-placeholder {
     background: var(--pz-canvas);
+}
+
+// Hidden element PoiColorProbe resolves POI colours on, inside the component so
+// theme variables resolve as they do for the marks.
+.mustry-pz-color-probe {
+    display: none;
 }

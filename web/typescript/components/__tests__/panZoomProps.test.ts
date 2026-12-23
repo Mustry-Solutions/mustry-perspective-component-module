@@ -32,17 +32,17 @@ describe('mapPanZoomProps: config.minimap', () => {
 describe('mapPanZoomProps: config.zoom', () => {
     const zoomOf = (config: Record<string, unknown>) => {
         const p = mapPanZoomProps(stubReader({ config }));
-        return [p.minZoom, p.maxZoom, p.zoomStep, p.wheelZoom, p.doubleClickZoom];
+        return [p.minZoom, p.maxZoom, p.zoomStep, p.wheelZoom, p.doubleClickZoom, p.boxZoom];
     };
-    it('defaults: 0.1–8, step 1.25, wheel and double-click on', () => {
-        expect(zoomOf({})).toEqual([0.1, 8, 1.25, true, true]);
+    it('defaults: 0.1–8, step 1.25, wheel, double-click and box zoom on', () => {
+        expect(zoomOf({})).toEqual([0.1, 8, 1.25, true, true, true]);
     });
     it('reads the set values', () => {
-        expect(zoomOf({ zoom: { min: 0.5, max: 4, step: 1.5, wheel: false, doubleClick: false } }))
-            .toEqual([0.5, 4, 1.5, false, false]);
+        expect(zoomOf({ zoom: { min: 0.5, max: 4, step: 1.5, wheel: false, doubleClick: false, box: false } }))
+            .toEqual([0.5, 4, 1.5, false, false, false]);
     });
     it('a partial object keeps the other defaults', () => {
-        expect(zoomOf({ zoom: { max: 3 } })).toEqual([0.1, 3, 1.25, true, true]);
+        expect(zoomOf({ zoom: { max: 3 } })).toEqual([0.1, 3, 1.25, true, true, true]);
     });
     it('clamps: min floor 0.01, max never below min, step 1.05–3', () => {
         expect(zoomOf({ zoom: { min: 0, max: 0, step: 10 } }).slice(0, 3)).toEqual([0.01, 0.01, 3]);
@@ -81,10 +81,25 @@ describe('mapPanZoomProps: a section a binding left null', () => {
         expect([p.viewPath, p.showControls, p.flyToMs, p.pois]).toEqual(['', true, 350, []]);
     });
 
+    it('a null string leaf: its default, not the text "null"', () => {
+        const p = map({ config: { viewPath: null, locale: null, minimap: { position: null } },
+            state: { zoom: 1, center: { x: 5, y: 6 }, target: null } });
+        expect([p.viewPath, p.locale, p.minimap.position, p.target]).toEqual(['', '', 'bottom-right', '']);
+    });
+
     it('a well-formed tree reads the same as before', () => {
         const data = { config: { zoom: { min: 0.5 }, home: { x: 10, y: 20, zoom: 2 } },
             state: { zoom: 2, center: { x: 300, y: 400 }, target: 'Pump 3' } };
         expect(map(data)).toEqual(mapPanZoomProps(stubReader(data)));
+    });
+});
+
+describe('mapPanZoomProps: config.locked', () => {
+    it('defaults to unlocked', () => {
+        expect(mapPanZoomProps(stubReader({})).locked).toBe(false);
+    });
+    it('reads the set value', () => {
+        expect(mapPanZoomProps(stubReader({ config: { locked: true } })).locked).toBe(true);
     });
 });
 

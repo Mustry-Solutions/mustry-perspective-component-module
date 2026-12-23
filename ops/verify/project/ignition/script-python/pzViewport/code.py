@@ -14,25 +14,29 @@ MAX_NAME = 255   # Ignition rejects a longer tag name as "not a valid tag name"
 log = system.util.getLogger("MustryPanZoom.verify")
 
 
-SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+# Lower case only: Ignition compares tag paths ignoring case, so a kept
+# capital would put "JDoe" and "jdoe" on one tag.
+SAFE = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 
 def _encode(text):
-    # Keeps ASCII letters and digits and escapes everything else, "_" included,
-    # as "_" plus six hex digits: wide enough for any code point, so every name
-    # maps to its own tag name. "j.doe", "j-doe" and "j_doe" stay apart, and so
-    # do U+1F600 and U+1F60 followed by "0".
+    # Keeps lower-case ASCII letters and digits and escapes everything else,
+    # capitals and "_" included, as "_" plus six lower-case hex digits: wide
+    # enough for any code point, so every name maps to its own tag name, even
+    # compared ignoring case. "j.doe", "j-doe", "j_doe" and "J.doe" stay apart,
+    # and so do U+1F600 and U+1F60 followed by "0".
     return "".join(c if c in SAFE else "_%06x" % ord(c) for c in text)
 
 
 def _tagName(text):
-    # An escape takes seven characters, so a name of about 37 non-ASCII
-    # characters already passes MAX_NAME. Those get a SHA-256 of the name
-    # instead, marked "_h", which _encode never produces ("h" is not hex).
+    # An escape takes seven characters, so a name of about 37 capitals or
+    # non-ASCII characters already passes MAX_NAME. Those get a SHA-256 of the
+    # name instead, marked "_h", which _encode never produces ("h" is not hex).
     name = _encode(text)
     if len(name) <= MAX_NAME:
         return name
-    return "_h" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+    # A byte str is hashed as is: encoding one with non-ASCII bytes fails in Jython.
+    return "_h" + hashlib.sha256(text.encode("utf-8") if isinstance(text, unicode) else text).hexdigest()
 
 
 def _path(user, screen):

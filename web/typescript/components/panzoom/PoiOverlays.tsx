@@ -13,11 +13,6 @@ interface PoiOverlaysProps {
     onFly: (poi: PzPoi) => void;
 }
 
-/** The browser's verdict on a POI's `color` (poiPaint ignores invalid ones). */
-export function cssColor(value: string): boolean {
-    return typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('color', value);
-}
-
 /** The paint as the custom properties panzoom.scss reads. */
 export function paintStyle(paint: PzPaint): React.CSSProperties {
     return { '--pz-poi': paint.fill, '--pz-poi-ink': paint.ink } as React.CSSProperties;

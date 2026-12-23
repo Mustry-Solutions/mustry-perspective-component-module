@@ -44,6 +44,10 @@
    "viewPath": "PanZoomDemo",
    "viewParams": {}
   },
+  "/panzoom-locked": {
+   "viewPath": "PanZoomLocked",
+   "viewParams": {}
+  },
   "/panzoom-sync": {
    "viewPath": "PanZoomSync",
    "viewParams": {}

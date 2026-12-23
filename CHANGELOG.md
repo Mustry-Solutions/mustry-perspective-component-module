@@ -9,6 +9,21 @@ deliberate decision, never an accident.
 ## [Unreleased]
 
 ### Added
+- Pan & Zoom View: `config.locked`, a view-only mode for wall displays. No
+  user gesture moves the viewport (drag, pinch, wheel, double-click, minimap
+  dragging) and the controls are hidden, while scripts and bindings still fly
+  it through `state.zoom` / `state.center` / `state.target`. Clicks inside the
+  embedded view and POI edge indicators keep working (#316).
+- Pan & Zoom View: box zoom. Shift + mouse drag draws a rectangle and the
+  viewport flies to fit it; Escape or a tiny rectangle cancels, and a
+  shift-click still reaches the embedded view. `config.zoom.box` (default on)
+  and `config.locked` turn it off (#318).
+- Pan & Zoom View: back/forward viewport history. Two buttons in the controls
+  step through the views visited by discrete moves (a POI, `state.target`,
+  home, fit, a minimap jump, double-click, box zoom), like a browser; plain
+  pans and zooms and `state.zoom` / `state.center` writes are not recorded.
+  Keeps the last 50 views. When locked, the buttons are hidden with the
+  other controls and nothing is recorded (#317).
 - Pan & Zoom View docs: two recipes, both with a reference route in the verify
   project. **Sync groups**: bind `state.zoom` and `state.center` of several
   views bidirectionally to one session property, and they show the same
@@ -54,12 +69,15 @@ deliberate decision, never an accident.
   debounce (a wheel or a drag pause), which used to land afterwards and undo
   the other change. The view now writes `state.zoom` and `state.center` as
   their own keys instead of replacing the whole `state` object, like the other
-  components do (#319).
+  components do; only when a binding left `state` itself null does it write
+  the whole object (#319).
 - Pan & Zoom View: a binding that writes null into `state`, `state.center` or
   a `config` group, because its source is missing or bad quality, made the
   props reader throw and log "Unexpected type while operating on path" on
   every change. Values below such a null now take their defaults, so a view
-  bound to a session property that does not exist yet opens at home (#319).
+  bound to a session property that does not exist yet opens at home. A null
+  `config.viewPath`, `config.locale` or `state.target` now reads as empty
+  instead of the text "null" (#319).
 - Data Grid: quick key presses on a column's resize handle could get lost, so
   the column ended narrower than asked, sometimes at the width of the first
   press. The first press adds the column to `state.columnLayout.widths`, and
