@@ -12,6 +12,7 @@ Embeds any Perspective view and navigates it like a map. Component id `mustrysol
 - **POIs** (`data.pois`): named fly-to targets: write a name to `state.target` to fly there (the component clears it back to `''`), or pick from the **"Go to…" dropdown** (`config.showPoiList`). Flagged POIs pulse on screen and show **edge indicators** off screen, coloured by alarm priority; clicking one flies to it. See [Alarm indicators](#alarm-indicators).
 - **Minimap** (`config.minimap`): corner overview with a **live preview of the embedded view** (`preview`; an inert copy refreshed at most once per second), a view rectangle you drag from where you grab it, and POI dots that show their name on hover and fly there on click. `show` toggles it, `position` picks the corner (it steps aside for the zoom controls and the Go-to dropdown), `width`/`height` set its maximum size (at most half the component). Hides itself while the whole content fits.
 - **Locked view-only mode** (`config.locked`) for wall displays: no user gesture moves the viewport (drag pan and its glide, pinch, wheel, double-click, box zoom, minimap dragging, back/forward), and the controls are hidden. Moves made while locked are not added to the back/forward history. Scripts and bindings still fly it through `state.zoom` / `state.center` / `state.target`, so a tag or a timer can drive the display. Clicks inside the embedded view still reach it, and POI navigation stays: edge indicators, minimap POI dots and the "Go to…" list. Hide the list with `config.showPoiList: false`, and the minimap with its dots with `config.minimap.show: false`. A gesture already under way when the lock turns on finishes normally. Like `config.zoom.wheel: false`, the lock leaves the browser's own page zoom (ctrl+wheel, trackpad pinch) alone.
+- **Declutter by zoom level** (`config.zoomLevels`): the embedded view gets a zoom step as a param, so it can show labels and small symbols only when zoomed in. See [Declutter by zoom level](#declutter-by-zoom-level).
 - **Auto content size**: `config.contentWidth`/`contentHeight` set the coordinate space; `0` (default) measures the embedded view automatically.
 
 ## Alarm indicators
@@ -36,6 +37,34 @@ A flagged POI gets a pulse ring while it is on screen, a clickable chip at the v
 `HasActive` flags the POI while any of the tag's alarms is active. `HighestActivePriority` gives the priority name (`High`), and null while nothing is active. `HasUnacknowledged` stays true after the alarm clears, until someone acknowledges it, but turns false for an acknowledged alarm that is still active; to keep cleared alarms flagged until acknowledged, combine the two with `||` in an expression binding. A folder has its own `Alarm Metrics` that cover every alarm below it, so one POI can stand for a whole area. These properties can be bound but not read: `system.tag.readBlocking` returns `Bad_Unsupported`. Checked on Ignition 8.3 with a memory tag and an Equality alarm.
 
 Reference: the `/panzoom-alarms` route of the verify project (`PanZoomAlarms`). Its POIs bind to view custom properties instead of tags, so the e2e tests can change the alarm state without raising real alarms (alarms are gateway-wide).
+
+## Declutter by zoom level
+
+Zoomed out, a P&ID is too busy to read. With `config.zoomLevels` the embedded view knows how far the operator zoomed in, and shows the detail only then.
+
+1. Set `config.zoomLevels` to the zoom factors where detail appears, for example `[0.5, 1, 2]`.
+2. In the embedded view, add an input param `zoomLevel` with default `0`. The view keeps that default until the component has measured itself and the content, also when `config.viewPath` swaps in another view; the first step it sends is already the right one.
+3. Bind what should appear later to it, for example `meta.visible` of a value label to the expression `coalesce({view.params.zoomLevel}, 0) >= 2`. The `coalesce` is for the one case where the param is null: if `config.zoomLevels` is emptied or the param renamed while the view is open, the component sets the old param to null once, and the layer then counts as step 0 (hidden) instead of keeping the last step.
+
+The param is a step, not the zoom: 0 below the first threshold, then one more from each threshold on. With `[0.5, 1, 2]`:
+
+| Zoom | `zoomLevel` |
+|---|---|
+| below 50% | 0 |
+| 50% up to 100% | 1 |
+| 100% up to 200% | 2 |
+| 200% and more | 3 |
+
+A zoom exactly on a threshold gets the higher step: at 100% the view above shows step 2. The thresholds are sorted and duplicates dropped, and entries that are not positive numbers are ignored. The component sends the param only when the step changes, so wheel ticks and drags inside one step do not touch the embedded view. A flight across thresholds (a POI or alarm indicator, Back or Forward, a box zoom, a script or sync partner moving the state) changes it on the way, once per threshold it passes, never to the destination's step first. In locked mode only scripts, bindings and POI picks move the view, so only they change the step.
+
+During a two-finger pinch on a touch screen, the step changes only once the zoom is 3% past a threshold: a pinch resting right on a threshold would otherwise flip the detail on and off. When the fingers lift, the step is exact again. The wheel (a trackpad pinch too, which arrives as wheel events), the buttons and flights change it exactly at the threshold.
+
+- `config.zoomLevelParam` renames the param (default `zoomLevel`). The embedded view must define it as an input param. A param of the same name in `config.viewParams` wins over the step. Renamed at runtime, the old param is set to null once.
+- `output.zoomLevel` holds the step, for other components to bind to. It is 0 while `config.zoomLevels` is empty. It reports the computed step even when a param of the same name in `config.viewParams` wins.
+- Empty `config.zoomLevels` (the default) sends no param at all: the embedded view keeps its own default. Emptied at runtime, the param is set to null once instead of keeping the last step.
+- POI marks (pulse rings, edge indicators, minimap dots) are drawn by the component, not by the embedded view, so a flagged POI shows at every step. Only what the embedded view itself hides goes away.
+
+Reference: the `/panzoom-levels` route of the verify project (`PanZoomLevels`). Its embedded view counts every value of the param it receives.
 
 ## Sync groups
 

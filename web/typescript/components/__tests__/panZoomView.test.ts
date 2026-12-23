@@ -103,20 +103,16 @@ function props(h: Harness): ComponentProps<PanZoomProps> {
     } as unknown as ComponentProps<PanZoomProps>;
 }
 
-/** What React does on a prop change: getDerivedStateFromProps (when the class
- *  has one), then componentDidUpdate with the previous props. */
+/** What React does on a prop change: componentWillReceiveProps with the next
+ *  props (its setState lands before the render), then componentDidUpdate with
+ *  the previous props. panZoomViewReact.test.ts checks the same order on
+ *  real React. */
 function update(h: Harness, patch: (tree: Tree) => Tree): void {
     h.tree = patch(h.tree);
     const prev = h.c.props;
     const next = props(h);
-    const derive = (PanZoomView as unknown as {
-        getDerivedStateFromProps?: (p: unknown, s: unknown) => object | null
-    }).getDerivedStateFromProps;
-    const derived = derive ? derive(next, h.c.state) : null;
+    h.c.UNSAFE_componentWillReceiveProps(next);
     (h.c as unknown as { props: unknown }).props = next;
-    if (derived) {
-        h.c.state = { ...h.c.state, ...derived };
-    }
     h.c.componentDidUpdate(prev);
 }
 

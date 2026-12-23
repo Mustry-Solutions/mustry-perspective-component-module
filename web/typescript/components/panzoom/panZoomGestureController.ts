@@ -64,6 +64,12 @@ export class PanZoomGestureController {
 
     constructor(private host: PzGestureHost) {}
 
+    /** Two fingers are down. Pinch end always applies the viewport (and so
+     *  renders), which is when the component drops its pinch-only behaviour. */
+    get pinching(): boolean {
+        return this.pinchStart !== null;
+    }
+
     /** Native listeners: React delegates wheel passively, so preventDefault (and
      *  with it, reliable zoom-instead-of-scroll) needs a NATIVE non-passive
      *  listener. Move attaches natively so pointer capture keeps feeding it

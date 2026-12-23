@@ -24,6 +24,7 @@ import { PoiColorProbe } from './poiColorProbe';
 import { poiAlertMarks } from './poiAlertLogic';
 import { MinimapSnapshot } from './minimapSnapshot';
 import { PanZoomProps, mapPanZoomProps } from './panZoomProps';
+import { PzZoomLevel, zoomStepReady } from './zoomLevelLogic';
 
 // Must match PanZoomView.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.display.panzoomview';
@@ -41,6 +42,10 @@ interface PanZoomState {
     measuredH: number;
     box: PzRect | null;   // the box-zoom rectangle being drawn
     history: PzHistory;   // back/forward: the positions left by discrete moves
+    // the config.viewPath the reported size and load state belong to: after a
+    // swap they describe the previous view until the new one reports
+    measuredFor: string;
+    viewStateFor: string;
 }
 
 /**
@@ -70,6 +75,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private pendingTarget = '';   // state.target pre-set before the first measure
     // checks POI colours as drawn here, so an invisible one is ignored
     private colorProbe = new PoiColorProbe();
+    private externalMove = false;  // an external state write arrived; fly there after this render
+    // the config.zoomLevels step passed to the embedded view
+    private zoomLevel = new PzZoomLevel();
 
     // Pan/pinch/wheel/double-click live in the controller; it reads the live
     // viewport and hands releases back to the animation machinery here.
@@ -96,14 +104,10 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     constructor(props: ComponentProps<PanZoomProps>) {
         super(props);
-        this.state = { viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0, box: null,
-            history: emptyHistory(props.props.viewPath) };
-    }
-
-    /** A new config.viewPath starts the history over, also when it later changes
-     *  back: its positions belong to the view that was shown at the time. */
-    static getDerivedStateFromProps(next: ComponentProps<PanZoomProps>, s: PanZoomState): Partial<PanZoomState> | null {
-        return next.props.viewPath !== s.history.path ? { history: emptyHistory(next.props.viewPath) } : null;
+        this.state = {
+            viewportW: 0, viewportH: 0, draft: null, viewState: '', measuredW: 0, measuredH: 0, box: null,
+            history: emptyHistory(props.props.viewPath), measuredFor: '', viewStateFor: ''
+        };
     }
 
     componentDidMount(): void {
@@ -121,6 +125,40 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.pendingTarget = this.props.props.target;
         }
         this.syncSnapshot();
+        this.syncZoomLevelOutput();
+    }
+
+    /** Props about to change; a setState here lands in the same render.
+     *
+     *  An EXTERNAL state write (script, binding, sync-group partner), not the
+     *  echo of our own write, animates the viewport to the new target. It is
+     *  caught here, before the render, so the draft holds the position on
+     *  screen: a render at the destination would hand the embedded view the
+     *  destination's zoom step, and a state.target written in the same batch
+     *  would start its flight from the destination instead of from the screen.
+     *
+     *  A new config.viewPath starts the history over, also when it later
+     *  changes back: its positions belong to the view shown at the time.
+     *
+     *  Both live here because getDerivedStateFromProps cannot reach the writer
+     *  that tells our own echo apart, and React skips this method on a class
+     *  that has getDerivedStateFromProps. */
+    // eslint-disable-next-line @eslint-react/no-unsafe-component-will-receive-props
+    UNSAFE_componentWillReceiveProps(next: ComponentProps<PanZoomProps>): void {
+        const p = next.props;
+        const q = this.props.props;
+        if (p.viewPath !== this.state.history.path) {
+            this.setState({ history: emptyHistory(p.viewPath) });
+        }
+        const changed = Math.abs(p.zoom - q.zoom) > 1e-6
+            || Math.abs(p.center.x - q.center.x) > 0.5
+            || Math.abs(p.center.y - q.center.y) > 0.5;
+        if (changed && !this.writer.received({ zoom: p.zoom, center: p.center })) {
+            this.externalMove = true;
+            if (!this.state.draft) {
+                this.setState({ draft: this.resolveFor(q.zoom, q.center) });
+            }
+        }
     }
 
     componentDidUpdate(prevProps: ComponentProps<PanZoomProps>): void {
@@ -136,17 +174,11 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.syncSnapshot();
         }
         const d = this.state.draft;
-        if (d && !this.flyRaf && Math.abs(p.zoom - d.zoom) < 1e-6
-            && Math.abs(p.center.x - d.center.x) < 0.5
-            && Math.abs(p.center.y - d.center.y) < 0.5) {
+        if (d && !this.flyRaf && PzStateWriter.matches(d, { zoom: p.zoom, center: p.center })) {
             this.setState({ draft: null });   // the write echoed back; props lead again
         }
-        // An EXTERNAL state write (script/binding fly-to) — not the echo of our own
-        // gesture write — animates the viewport to the new target.
-        const changed = Math.abs(p.zoom - q.zoom) > 1e-6
-            || Math.abs(p.center.x - q.center.x) > 0.5
-            || Math.abs(p.center.y - q.center.y) > 0.5;
-        if (changed && !this.writer.received({ zoom: p.zoom, center: p.center })) {
+        if (this.externalMove) {
+            this.externalMove = false;
             this.startFly(q);
         }
         // A name written to state.target flies to that POI (and clears the target
@@ -160,6 +192,19 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             } else {
                 this.props.store.props.write('state.target', '');
             }
+        }
+        this.syncZoomLevelOutput();
+    }
+
+    /** Mirror the step the last render passed to the embedded view, for other
+     *  components to bind to. Written only when it changes. */
+    private syncZoomLevelOutput(): void {
+        if (!this.zoomStepReady()) {
+            return;
+        }
+        const level = this.zoomLevel.level;
+        if (level !== this.props.props.outputZoomLevel) {
+            this.props.store.props.write('output.zoomLevel', level);
         }
     }
 
@@ -199,6 +244,20 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const p = this.props.props;
         return (p.contentWidth > 0 || this.state.measuredW > 0)
             && (p.contentHeight > 0 || this.state.measuredH > 0);
+    }
+
+    /** The zoom step goes out only once the sizes are known (see zoomStepReady):
+     *  a wrong first step shows every label of a zoomed-out view until the
+     *  next one arrives. */
+    private zoomStepReady(): boolean {
+        const p = this.props.props;
+        const s = this.state;
+        return zoomStepReady({
+            viewportW: s.viewportW, viewportH: s.viewportH,
+            contentW: p.contentWidth, contentH: p.contentHeight, viewPath: p.viewPath,
+            measuredW: s.measuredW, measuredH: s.measuredH, measuredFor: s.measuredFor,
+            viewState: s.viewState, viewStateFor: s.viewStateFor
+        });
     }
 
     /** The effective content size: the configured one, or — when configured 0
@@ -428,9 +487,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private flyTo(dest: PzViewport): void {
         const cur = this.vp();
         const target = this.clampVp(dest);
-        // pin the draft to the current position BEFORE the write: the props go to
-        // the target synchronously, and without a draft that render would paint
-        // the destination for a frame (flash) before the animation starts
+        // The write reaches the props a moment later, and until then they hold
+        // the old position: the draft holds what is shown instead. The flight
+        // starts from here; without one it is set to the target below.
         this.setState({ draft: cur });
         this.writer.forget();   // force the write even if we're already there
         // write() also drops a gesture's pending write (a wheel tick just before
@@ -442,6 +501,15 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.props.store.props.write('state.target', '');
         }
         this.animateTo(cur, target);
+        if (!this.flyRaf) {
+            // No flight (flyToMs 0, reduced motion, hidden tab, already there):
+            // animateTo cleared the draft, so the render before the write comes
+            // back would show the old props, and hand the embedded view their
+            // zoom step. componentDidUpdate clears this once the props match,
+            // which is at once when they already do. Not in animateTo: an
+            // external write of zoom 0 (fit) never matches a resolved draft.
+            this.setState({ draft: target });
+        }
     }
 
     /** A POI the operator picked (edge indicator, minimap dot, Go-to list). Kept
@@ -654,6 +722,10 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const vp = this.vp();
         const t = viewTransform(vp, this.state.viewportW, this.state.viewportH);
         const mountPath = `${store.view.mountPath}.pz${store.addressPath.join('_')}`;
+        // the hysteresis band is for a pinch, the one input that can rest on a threshold
+        const params = this.zoomStepReady()
+            ? this.zoomLevel.params(p.viewParams, p.zoomLevels, p.zoomLevelParam, vp.zoom, this.gestures.pinching)
+            : p.viewParams;
         return (
             <div {...this.props.emit({ classes: ['mustry-panzoom'] })}>
                 <span className="mustry-pz-color-probe" ref={this.colorProbe.attach} aria-hidden="true"><span /></span>
@@ -678,19 +750,25 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                                 resourcePath={p.viewPath}
                                 mountPath={mountPath}
                                 parent={store}
-                                params={p.viewParams}
+                                params={params}
                                 useDefaultWidth={auto}
                                 useDefaultHeight={auto}
                                 onViewSizeChange={(size: Size2d) => {
                                     // config 0 = auto: adopt the embedded view's own size
+                                    const path = this.props.props.viewPath;
                                     if (auto && size && size.width > 0 && size.height > 0
-                                        && (size.width !== this.state.measuredW || size.height !== this.state.measuredH)) {
-                                        this.setState({ measuredW: size.width, measuredH: size.height });
+                                        && (size.width !== this.state.measuredW || size.height !== this.state.measuredH
+                                            || path !== this.state.measuredFor)) {
+                                        this.setState({ measuredW: size.width, measuredH: size.height, measuredFor: path });
                                     }
                                 }}
                                 onViewStateChange={(vs: ViewStateType) => {
-                                    if (vs !== this.state.viewState) {
-                                        this.setState({ viewState: vs });
+                                    const path = this.props.props.viewPath;
+                                    const changed = vs !== this.state.viewState;
+                                    if (changed || path !== this.state.viewStateFor) {
+                                        this.setState({ viewState: vs, viewStateFor: path });
+                                    }
+                                    if (changed) {
                                         this.props.store.props.write('output.viewState', vs);
                                     }
                                 }}

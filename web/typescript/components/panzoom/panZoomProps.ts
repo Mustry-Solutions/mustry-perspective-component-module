@@ -2,6 +2,7 @@
 import { priorityIndex } from '../../shared/alarmPriority';
 import { PropReader } from '../../shared/propReader';
 import { PZ_MINIMAP_POSITIONS, PzHome, PzMinimapPosition, PzPoi, PzPoint } from './panZoomLogic';
+import { normalizeZoomLevels } from './zoomLevelLogic';
 
 export interface PzMinimapConfig {
     show: boolean;
@@ -34,6 +35,9 @@ export interface PanZoomProps {
     zoom: number;        // state.zoom (two-way; <= 0 = unset -> home)
     center: PzPoint;     // state.center (two-way, content coords)
     target: string;      // state.target (two-way) — write a POI name to fly there; cleared by the component
+    zoomLevels: number[];      // config.zoomLevels, sorted thresholds; [] = no zoom step param
+    zoomLevelParam: string;    // config.zoomLevelParam, the embedded view's param name for the step
+    outputZoomLevel: number;   // output.zoomLevel as it stands, so the component writes only a change
 }
 
 /** A reader that never runs a path through a value that is not an object.
@@ -141,6 +145,9 @@ export function mapPanZoomProps(raw: PropReader): PanZoomProps {
             .filter((poi: PzPoi) => poi.name !== ''),
         zoom: num('state.zoom', 0),
         center: { x: num('state.center.x', 0), y: num('state.center.y', 0) },
-        target: tree.readString('state.target', '')
+        target: tree.readString('state.target', ''),
+        zoomLevels: normalizeZoomLevels(tree.readArray('config.zoomLevels', [])),
+        zoomLevelParam: tree.readString('config.zoomLevelParam', '').trim() || 'zoomLevel',
+        outputZoomLevel: num('output.zoomLevel', 0)
     };
 }

@@ -540,3 +540,165 @@ test('panzoom alarms: a colour from a variable follows a theme change without a 
     await setVar('#e5e7eb');
     expect(await borderColor(ring)).toBe('rgb(229, 231, 235)');
 });
+
+// --- declutter by zoom level (/panzoom-levels): config.zoomLevels [0.5, 1, 2]
+// passes zoomLevel 0-3 into the embedded view, whose layers bind meta.visible
+// to it. A change script on the param counts the values the view receives.
+
+const levels = (page: Page) => page.locator('.psc-pz-levels');
+
+/** The zoomLevel and the param change count the embedded view shows. */
+async function embedded(scope: Locator): Promise<{ level: number; changes: number }> {
+    const content = scope.locator('.mustry-pz-content');
+    const level = await content.getByText(/^zoomLevel = /).textContent();
+    const changes = await content.getByText(/^param changes = /).textContent();
+    return {
+        level: Number(/= (-?\d+)/.exec(level ?? '')![1]),
+        changes: Number(/= (\d+)/.exec(changes ?? '')![1])
+    };
+}
+
+/** Which of the three detail layers the embedded view shows. */
+async function layersShown(scope: Locator): Promise<boolean[]> {
+    const content = scope.locator('.mustry-pz-content');
+    return Promise.all(['Area: Filling', 'FT-101', 'V-12 valve'].map((t) =>
+        content.getByText(t).isVisible()));
+}
+
+async function expectLevel(page: Page, level: number): Promise<void> {
+    const pz = levels(page);
+    await expect.poll(async () => (await embedded(pz)).level, { timeout: 10_000 }).toBe(level);
+    await expect.poll(() => layersShown(pz)).toEqual([level >= 1, level >= 2, level >= 3]);
+    await expect(page.getByText(`output.zoomLevel = ${level}`, { exact: true })).toBeVisible();
+}
+
+test('panzoom levels: zooming in across each threshold shows the next layer', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels', '.psc-pz-levels');
+    const pz = levels(page);
+    const badge = pz.locator('.mustry-pz-zoom-badge');
+    await expect(badge).toHaveText('45%');
+    await expectLevel(page, 0);
+    // the flagged POI is the component's own mark, so it shows at the lowest level
+    await expect(pz.locator('.mustry-pz-pulse')).toHaveCount(1);
+    // the default 1.25 step from 45%: 56% 70% 88% 110% 137% 172% 215%
+    const zoomIn = pz.getByRole('button', { name: 'Zoom in' });
+    const expected: Array<[string, number]> = [
+        ['56%', 1], ['70%', 1], ['88%', 1], ['110%', 2], ['137%', 2], ['172%', 2], ['215%', 3]
+    ];
+    for (const [pct, level] of expected) {
+        await zoomIn.click();
+        await expect(badge).toHaveText(pct);
+        await expectLevel(page, level);
+    }
+});
+
+test('panzoom levels: wheel ticks within one level leave the embedded view alone', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels', '.psc-pz-levels');
+    const pz = levels(page);
+    const badge = pz.locator('.mustry-pz-zoom-badge');
+    await page.getByRole('button', { name: 'Fly to 150%' }).click();
+    await expect(badge).toHaveText('150%', { timeout: 10_000 });
+    await expectLevel(page, 2);
+    await page.waitForTimeout(1_000);   // let the counter settle on the gateway
+    const before = (await embedded(pz)).changes;
+    const vp = (await pz.locator('.mustry-pz-viewport').boundingBox())!;
+    await page.mouse.move(vp.x + vp.width / 2, vp.y + vp.height / 2);
+    // five ticks between 100% and 200%: level 2 all the way
+    for (const [dy, pct] of [[-100, '188%'], [100, '150%'], [100, '120%'], [-100, '150%'], [-100, '188%']] as const) {
+        await page.mouse.wheel(0, dy);
+        await expect(badge).toHaveText(pct);
+    }
+    await page.waitForTimeout(1_500);
+    expect(await embedded(pz)).toEqual({ level: 2, changes: before });
+    // the next tick crosses 200%: exactly one change
+    await page.mouse.wheel(0, -100);
+    await expect(badge).toHaveText('234%');
+    await expectLevel(page, 3);
+    await page.waitForTimeout(1_500);
+    expect((await embedded(pz)).changes).toBe(before + 1);
+});
+
+/** Every value the embedded view received, and every output.zoomLevel the
+ *  gateway saw, in order (logged by change scripts in the verify views). */
+async function seenLog(scope: Locator): Promise<string[]> {
+    const text = await scope.locator('.mustry-pz-content').getByText(/^seen =/).textContent();
+    return /^seen =\s*(.*)$/.exec(text ?? '')![1].split(',').filter((v) => v !== '');
+}
+
+async function outLog(page: Page): Promise<string[]> {
+    const text = await page.getByText(/^output log =/).textContent();
+    return /^output log =\s*(.*)$/.exec(text ?? '')![1].split(',').filter((v) => v !== '');
+}
+
+test('panzoom levels: scripted flights cross each threshold once, in order', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels', '.psc-pz-levels');
+    const pz = levels(page);
+    const badge = pz.locator('.mustry-pz-zoom-badge');
+    await expectLevel(page, 0);
+    await page.waitForTimeout(1_500);   // let the logs settle on the gateway
+    const seen0 = (await seenLog(pz)).length;
+    const out0 = (await outLog(page)).length;
+    const since = async () => ({
+        seen: (await seenLog(pz)).slice(seen0),
+        out: (await outLog(page)).slice(out0)
+    });
+    // each flight is a script writing state.zoom: the view animates there
+    const flights: Array<[string, string, number, string[]]> = [
+        ['Fly to 150%', '150%', 2, ['1', '2']],
+        ['Fly to 300%', '300%', 3, ['1', '2', '3']],
+        ['Fly to 30%', '30%', 0, ['1', '2', '3', '2', '1', '0']]
+    ];
+    for (const [button, pct, level, expected] of flights) {
+        await page.getByRole('button', { name: button }).click();
+        await expect(badge).toHaveText(pct, { timeout: 10_000 });
+        await expectLevel(page, level);
+        await expect.poll(since, { timeout: 5_000 }).toEqual({ seen: expected, out: expected });
+    }
+    // and nothing trails in after the last landing
+    await page.waitForTimeout(1_500);
+    expect(await since()).toEqual({ seen: flights[2][3], out: flights[2][3] });
+    // the flagged POI is drawn by the component: it shows at step 0 too
+    await expect(pz.locator('.mustry-pz-pulse')).toHaveCount(1);
+});
+
+test('panzoom levels: at startup with fit and an auto size, only the final step goes out', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels-fit', '.psc-pz-fit');
+    const pz = page.locator('.psc-pz-fit');
+    await expect(pz.locator('.mustry-pz-content').getByText('zoomLevel = 0', { exact: true }))
+        .toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(2_000);
+    // fit is about 32%: step 0 is the only value the embedded view may receive
+    expect(await seenLog(pz)).toEqual(['0']);
+    // output.zoomLevel is 0 by default: written at most once, and only as 0
+    const out = await outLog(page);
+    expect(out.length).toBeLessThanOrEqual(1);
+    expect(out.every((v) => v === '0')).toBe(true);
+    await expect(page.getByText('output.zoomLevel = 0', { exact: true })).toBeVisible();
+});
+
+test('panzoom levels: a swapped-in view starts without a step and gets only its own', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels-fit', '.psc-pz-fit');
+    const pz = page.locator('.psc-pz-fit');
+    const content = pz.locator('.mustry-pz-content');
+    await expect(content.getByText('zoomLevel = 0', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Swap to the wide view' }).click();
+    await expect(content.getByText('WIDE VIEW', { exact: false })).toBeVisible({ timeout: 10_000 });
+    // the wide view fits at about 40%: step 1 with zoomLevels [0.35, 1]
+    await expect(content.getByText('zoomLevel = 1', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(2_000);
+    // created with its own default, not the old view's step 0, and then only 1
+    await expect(content.getByText('started with = -1', { exact: true })).toBeVisible();
+    expect(await seenLog(pz)).toEqual(['1']);
+    expect(await outLog(page)).toEqual(['1']);
+});
+
+test('panzoom levels: without zoomLevels the embedded view gets no param', async ({ page }) => {
+    await openRoute(page, '/panzoom-levels', '.psc-pz-nolevels');
+    const off = page.locator('.psc-pz-nolevels');
+    await off.getByRole('button', { name: 'Zoom in' }).click();
+    await off.getByRole('button', { name: 'Zoom in' }).click();
+    await page.waitForTimeout(1_000);
+    // -1 is the embedded view's own default for the param
+    expect(await embedded(off)).toEqual({ level: -1, changes: 0 });
+    await expect(page.getByText('right: output.zoomLevel = 0', { exact: true })).toBeVisible();
+});
