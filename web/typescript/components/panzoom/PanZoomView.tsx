@@ -114,6 +114,12 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     componentDidUpdate(prevProps: ComponentProps<PanZoomProps>): void {
         const p = this.props.props;
+        const q = prevProps.props;
+        // Where the operator was before this update, taken before startFly below
+        // sets a new flight: a script that writes state.zoom/center and
+        // state.target together must not record its own stop as the position left.
+        const before: PzViewport = this.flyRaf && this.flyTarget
+            ? this.flyTarget : this.state.draft || this.resolveFor(q.zoom, q.center);
         const m = p.minimap, pm = prevProps.props.minimap;
         if (m.show !== pm.show || m.preview !== pm.preview) {
             this.syncSnapshot();
@@ -126,7 +132,6 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         }
         // An EXTERNAL state write (script/binding fly-to) — not the echo of our own
         // gesture write — animates the viewport to the new target.
-        const q = prevProps.props;
         const changed = Math.abs(p.zoom - q.zoom) > 1e-6
             || Math.abs(p.center.x - q.center.x) > 0.5
             || Math.abs(p.center.y - q.center.y) > 0.5;
@@ -143,7 +148,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             if (poi) {
                 // the position left was shown in the previous view when the same
                 // write also replaced config.viewPath
-                this.jump(this.poiViewport(poi), true, q.viewPath);
+                this.jump(this.poiViewport(poi), true, { vp: before, path: q.viewPath });
             } else {
                 this.props.store.props.write('state.target', '');
             }
@@ -410,11 +415,11 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
      *  directly: travelling through the history must not add to it. Plain
      *  pans, wheel ticks, pinches, the +/- buttons and state.zoom/center
      *  writes don't come here. */
-    private jump(dest: PzViewport, fly: boolean, leavingPath: string = this.props.props.viewPath): void {
+    private jump(dest: PzViewport, fly: boolean,
+                 from: { vp: PzViewport; path: string } = { vp: this.here(), path: this.props.props.viewPath }): void {
         const p = this.props.props;
         const to = this.clampVp(dest);
-        const leaving = this.here();
-        this.setState((s) => ({ history: historyRecord(s.history, p.viewPath, leaving, leavingPath, to, p) }));
+        this.setState((s) => ({ history: historyRecord(s.history, p.viewPath, from.vp, from.path, to, p) }));
         if (fly) {
             this.flyTo(to);
         } else {

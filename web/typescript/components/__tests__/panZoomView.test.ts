@@ -202,4 +202,16 @@ describe('PanZoomView history', () => {
         expect(same(onScreen(h), start)).toBe(true);
     });
 
+    it('a script writing zoom/center and target together records where the operator was', () => {
+        const h = mount();
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        const atTank = onScreen(h);
+        update(h, (t) => ({ ...t, state: { zoom: 3, center: { x: 1800, y: 1100 }, target: 'Mixer 1' } }));
+        advance(1000);
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), atTank)).toBe(true);
+    });
+
 });
