@@ -487,9 +487,9 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
     private flyTo(dest: PzViewport): void {
         const cur = this.vp();
         const target = this.clampVp(dest);
-        // pin the draft to the current position BEFORE the write: the props go to
-        // the target synchronously, and without a draft that render would paint
-        // the destination for a frame (flash) before the animation starts
+        // The write reaches the props a moment later, and until then they hold
+        // the old position: the draft holds what is shown instead. The flight
+        // starts from here; without one it is set to the target below.
         this.setState({ draft: cur });
         this.writer.forget();   // force the write even if we're already there
         // write() also drops a gesture's pending write (a wheel tick just before
@@ -501,6 +501,15 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.props.store.props.write('state.target', '');
         }
         this.animateTo(cur, target);
+        if (!this.flyRaf) {
+            // No flight (flyToMs 0, reduced motion, hidden tab, already there):
+            // animateTo cleared the draft, so the render before the write comes
+            // back would show the old props, and hand the embedded view their
+            // zoom step. componentDidUpdate clears this once the props match,
+            // which is at once when they already do. Not in animateTo: an
+            // external write of zoom 0 (fit) never matches a resolved draft.
+            this.setState({ draft: target });
+        }
     }
 
     /** A POI the operator picked (edge indicator, minimap dot, Go-to list). Kept

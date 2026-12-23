@@ -50,10 +50,14 @@ function element(): React.ReactElement {
     const store = {
         read: (path?: string, d?: unknown) => propertyTreeStore(tree).read(path, d),
         write: (key: string, value: unknown): void => {
+            writes.push([key, value]);
+            // like PropertyTree: writing the value already there notifies nobody
+            if (JSON.stringify(propertyTreeStore(tree).read(key)) === JSON.stringify(value)) {
+                return;
+            }
             const next = JSON.parse(JSON.stringify(tree)) as Tree;
             propertyTreeStore(next).write(key, value);
             tree = next;
-            writes.push([key, value]);
             if (!rerenderDue) {
                 rerenderDue = true;
                 setTimeout(() => {
@@ -71,8 +75,16 @@ function element(): React.ReactElement {
     return React.createElement(PanZoomView, props);
 }
 
+let instance: PanZoomView;
+
 function render(): void {
-    ReactDOM.render(element(), container);
+    instance = ReactDOM.render(element(), container) as unknown as PanZoomView;
+}
+
+/** The local position echo the component shows while it waits for its write:
+ *  one left behind would hide later state changes. */
+function draft(): unknown {
+    return (instance.state as { draft: unknown }).draft;
 }
 
 /** A script, binding or sync partner changes the tree. */
@@ -165,6 +177,14 @@ function pinchOpen(): void {
     pointer('pointerup', window, { id: 1, kind: 'touch', x: 150, y: 250 });
     pointer('pointerup', window, { id: 2, kind: 'touch', x: 850, y: 250 });
     advance(1000);
+}
+
+/** Mouse wheel ticks over the middle of the viewport, each one zoomStep in. */
+function wheelIn(ticks: number): void {
+    for (let i = 0; i < ticks; i++) {
+        viewport().dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: 500, clientY: 250, deltaY: -100 }));
+        advance(16);
+    }
 }
 
 let errors: jest.SpyInstance;
@@ -303,6 +323,77 @@ describe('PanZoomView on React: zoom steps on the way', () => {
         expect(stepsDuring(pinchOpen)).toEqual([0]);
         expect(transform()).toBe(before);
         expect(writes.filter(([k]) => k.startsWith('state'))).toEqual([]);
+    });
+});
+
+// Without a flight (flyToMs 0, or reduced motion) the view jumps, and the write
+// reaches the props a moment later: the render in between must already show
+// the destination.
+describe('PanZoomView on React: zoom steps without a flight', () => {
+    it('zoom, center and target written together go straight to the target\'s step', () => {
+        mount({ flyToMs: 0 });
+        const sent = stepsDuring(() => {
+            scriptWrite((t) => ({ ...t, state: { zoom: 3, center: { x: 1800, y: 1100 }, target: 'Mixer 1' } }));
+            advance(1000);
+        });
+        expect(sent).toEqual([0, 1]);
+        expect((tree.state as Tree).zoom).toBe(1.2);
+    });
+
+    it('a POI picked while a wheel write is still waiting goes straight to the POI\'s step', () => {
+        mount({ flyToMs: 0 });
+        wheelIn(8);   // about 199%: step 2, its write waits 200 ms
+        expect(steps()[steps().length - 1]).toBe(2);
+        const sent = stepsDuring(() => {
+            pickPoi('Tank 101');
+            advance(1000);
+        });
+        expect(sent).toEqual([2, 1]);
+        expect((tree.state as Tree).zoom).toBe(1.2);
+    });
+
+    it('leaves no draft behind once the write is back', () => {
+        mount({ flyToMs: 0 });
+        pickPoi('Tank 101');
+        expect(draft()).not.toBeNull();
+        advance(100);
+        expect(draft()).toBeNull();
+    });
+
+    it('leaves no draft behind on a jump to where the state already is, which brings no new props', () => {
+        mount({ flyToMs: 0 }, { state: { zoom: 1.2, center: { x: 1150, y: 360 }, target: '' } });
+        const before = writes.length;
+        pickPoi('Mixer 1');
+        expect(writes.length).toBeGreaterThan(before);
+        expect(draft()).toBeNull();
+        expect(steps()).toEqual([undefined, 1]);
+    });
+
+    it('leaves no draft behind when config.viewPath changes before the write is back', () => {
+        mount({ flyToMs: 0 });
+        pickPoi('Tank 101');
+        scriptWrite((t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Warehouse' } }));
+        advance(100);
+        expect(draft()).toBeNull();
+    });
+
+    it('leaves no draft behind when a script moves the view before the write is back', () => {
+        mount({ flyToMs: 0 });
+        pickPoi('Tank 101');
+        scriptWrite((t) => ({ ...t, state: { zoom: 3, center: { x: 1800, y: 1100 }, target: '' } }));
+        advance(100);
+        expect(draft()).toBeNull();
+        expect(steps()[steps().length - 1]).toBe(2);
+    });
+
+    it('leaves no draft behind when a script writes zoom 0 (fit), which never matches a resolved zoom', () => {
+        mount({ flyToMs: 0 });
+        pickPoi('Tank 101');
+        advance(100);
+        scriptWrite((t) => ({ ...t, state: { zoom: 0, center: { x: 0, y: 0 }, target: '' } }));
+        advance(100);
+        expect(draft()).toBeNull();
+        expect(steps()[steps().length - 1]).toBe(0);
     });
 });
 
