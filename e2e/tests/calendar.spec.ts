@@ -386,6 +386,8 @@ test('calendar: dragging empty time in week view still creates', async ({ page }
 
 test('calendar: the .ics button downloads a calendar file', async ({ page }) => {
     await openRoute(page, '/calendar', '.mustry-calendar');
+    // The demo data arrives after mount; exporting before it lands gives an empty file.
+    await expect(page.locator('.mustry-cal-tg-event').first()).toBeVisible();
     const button = page.locator('.mustry-cal-export-ics-btn');
     await expect(button.locator('svg')).toBeVisible();
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
@@ -517,6 +519,9 @@ async function openGap(page: Page) {
     await page.clock.setFixedTime(GAP_NOW);
     const root = await openRoute(page, '/calendar-gap-drag', '.mustry-calendar');
     await expect(root.locator('.mustry-cal-tg-col')).toHaveCount(1);
+    // The day view fades up 6 px as it mounts. A box measured before that ends is
+    // up to 6 px low: enough to miss a 6 px resize handle, or land on one.
+    await root.locator('.mustry-cal-tg').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     return root;
 }
 const gapLog = (page: Page) => page.locator('#gap-log');
