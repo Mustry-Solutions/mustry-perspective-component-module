@@ -42,6 +42,10 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
     protected abstract deriveOutputs(doc: string): Record<string, unknown>;
     /** The payload for the save event. */
     protected abstract buildSavePayload(doc: string): object;
+    /** Whether the draft holds no unsaved work against `doc`. Override when
+     *  the editor rewrites parts of its document on its own (rich text:
+     *  mention labels), so such a rewrite is not taken for an edit. */
+    protected draftMatches(draft: string, doc: string): boolean { return draft === doc; }
     /** Optional hook after the base sets dirty=false (e.g. re-validate a draft). */
     protected onAfterCommit(_doc: string): void { /* default no-op */ }
 
@@ -97,7 +101,7 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
             // The operator may have kept typing after Save: only a draft that
             // still matches the landed save is clean. Otherwise it stays dirty,
             // or the next bound-doc change would overwrite the typing.
-            const dirty = draft !== cur;
+            const dirty = !this.draftMatches(draft, cur);
             if (this.state.dirty !== dirty) {
                 this.setState({ dirty } as Pick<S, 'dirty'>);
             }

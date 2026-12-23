@@ -8,7 +8,9 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { ControlledDraftHost } from '../../shared/controlledDraftHost';
 import { RichTextController } from './richTextController';
-import { Mentionable, filterMentionables, plainTextOf, schemaFeaturesKey, textOutputsOf, wordCountOf } from './richTextLogic';
+import {
+    Mentionable, filterMentionables, plainTextOf, sameIgnoringMentionLabels, schemaFeaturesKey, textOutputsOf, wordCountOf
+} from './richTextLogic';
 import { MentionSuggestionHooks } from './richTextExtensions';
 import { RichTextProps, mapRteProps } from './richTextProps';
 import { RteToolbar } from './RteToolbar';
@@ -97,6 +99,11 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     protected getDraftDoc(): string { return this.ctrl ? this.ctrl.getHTML() : ''; }
     protected hasEditor(): boolean { return this.ctrl !== null; }
     protected setEditorDoc(doc: string): void { this.ctrl?.setContent(doc); }
+    /** A rename in data.mentionables between Save and the write-back relabels
+     *  the draft's chips; that alone is not unsaved work. */
+    protected draftMatches(draft: string, doc: string): boolean {
+        return sameIgnoringMentionLabels(draft, doc, this.props.props.features.mention);
+    }
 
     protected deriveOutputs(html: string): Record<string, unknown> {
         // charCount from the same HTML as plainText/wordCount, not TipTap's

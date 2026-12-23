@@ -10,7 +10,7 @@ import { EditorState } from '@tiptap/pm/state';
 import { MENTION_LABEL_KEY, RteSchemaOpts, mentionLabelPlugin, rteExtensions } from '../richtext/richTextExtensions';
 import {
     ALL_FEATURES, MENTION_RESULTS, Mentionable, charCountOfHtml, filterMentionables, mentionIdsOf, mentionKey,
-    mentionRelabels, plainTextOf, readMentionables, textOutputsOf
+    mentionRelabels, plainTextOf, readMentionables, sameIgnoringMentionLabels, textOutputsOf
 } from '../richtext/richTextLogic';
 
 const people: Mentionable[] = [
@@ -258,6 +258,16 @@ describe('a mention in the text outputs', () => {
         expect(textOutputsOf(stale, true, () => 'A <b> & C').plainText).toBe('Ask @A <b> & C and @A <b> & C');
         // Feature off: the editor shows the span's own text.
         expect(textOutputsOf(stale, false, labelFor).plainText).toBe('Ask @Mia Vermeer and @The Boss');
+    });
+
+    it('sameIgnoringMentionLabels: only a mention label may differ', () => {
+        const m = (id: string, label: string): string =>
+            `<span data-type="mention" data-id="${id}" data-label="${label}">@${label}</span>`;
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('x', 'New')}</p>`, true)).toBe(true);
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>a ${m('y', 'Old')}</p>`, true)).toBe(false);
+        expect(sameIgnoringMentionLabels(`<p>a ${m('x', 'Old')}</p>`, `<p>b ${m('x', 'New')}</p>`, true)).toBe(false);
+        // Feature off: the span is text the operator sees, compared as is.
+        expect(sameIgnoringMentionLabels(`<p>${m('x', 'Old')}</p>`, `<p>${m('x', 'New')}</p>`, false)).toBe(false);
     });
 
     it('counts every mention as its text with config.features.mention off', () => {

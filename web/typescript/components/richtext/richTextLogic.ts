@@ -311,6 +311,24 @@ export function textOutputsOf(html: string, mentionOn: boolean, labelFor: (id: s
     return { plainText, wordCount: wordCountOf(plainText), charCount: charCountOfHtml(html, mentionOn) };
 }
 
+/**
+ * Whether two documents differ at most in mention labels. The editor
+ * rewrites a listed mention's label on its own (mentionLabelPlugin) when
+ * data.mentionables changes, so a draft that differs from the saved
+ * document only there holds no unsaved work. The operator cannot change a
+ * label: a chip is one node, inserted with the current label.
+ */
+export function sameIgnoringMentionLabels(a: string, b: string, mentionOn: boolean): boolean {
+    if (a === b || !mentionOn) {
+        return a === b;
+    }
+    const strip = (html: string): string => html.replace(TEXT_SPAN, (span, attrs: string) => {
+        const id = mentionSpanId(attrs);
+        return id ? `<span data-type="mention" data-id="${escapeText(id).replace(/"/g, '&quot;')}"></span>` : span;
+    });
+    return strip(a) === strip(b);
+}
+
 const escapeText = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export function wordCountOf(text: string): number {

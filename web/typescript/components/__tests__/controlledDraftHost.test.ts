@@ -5,6 +5,7 @@
 // ControlledDraftHost.
 import { ComponentProps } from '@inductiveautomation/perspective-client';
 import { ControlledDraftHost, DraftHostState } from '../../shared/controlledDraftHost';
+import { sameIgnoringMentionLabels } from '../richtext/richTextLogic';
 
 jest.mock('@inductiveautomation/perspective-client', () => ({
     Component: class {
@@ -118,5 +119,50 @@ describe('ControlledDraftHost bound-document round-trip', () => {
         host.bind('b');
         expect(host.editorDoc).toBe('b');
         expect(host.state.dirty).toBe(false);
+    });
+});
+
+// The rich text editor relabels a listed mention on its own (no user edit)
+// when data.mentionables changes. Its draft then differs from the landed save
+// in that label only, which must not count as unsaved work.
+class MentionHost extends FakeEditorHost {
+    protected draftMatches(draft: string, doc: string): boolean {
+        return sameIgnoringMentionLabels(draft, doc, true);
+    }
+
+    /** The label sync: the editor rewrites its own document, no update event. */
+    relabel(doc: string): void {
+        this.editorDoc = doc;
+    }
+}
+
+describe('a mention relabel between Save and the write-back', () => {
+    const chip = (label: string): string =>
+        `<span data-type="mention" data-id="mvermeer" data-label="${label}">@${label}</span>`;
+    const before = `<p>Ask ${chip('Mia Vermeer')}</p>`;
+    const saved = `<p>Ask ${chip('Mia Vermeer')} today</p>`;
+    const renamed = `<p>Ask ${chip('Mia Vermeer-Smit')} today</p>`;
+
+    it('the landed save counts as clean, and the next bound content is followed', () => {
+        const host = new MentionHost(before);
+        host.type(saved);
+        host.save();
+        host.relabel(renamed);
+        host.bind(saved);
+        expect(host.state.dirty).toBe(false);
+        expect(host.written['output.isDirty']).toBe(false);
+        host.bind('<p>from the script</p>');
+        expect(host.editorDoc).toBe('<p>from the script</p>');
+    });
+
+    it('typing since the save still counts as unsaved', () => {
+        const host = new MentionHost(before);
+        host.type(saved);
+        host.save();
+        host.type(`<p>Ask ${chip('Mia Vermeer')} today!</p>`);
+        host.relabel(`<p>Ask ${chip('Mia Vermeer-Smit')} today!</p>`);
+        host.bind(saved);
+        expect(host.state.dirty).toBe(true);
+        expect(host.written['output.isDirty']).toBe(true);
     });
 });
