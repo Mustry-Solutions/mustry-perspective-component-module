@@ -238,6 +238,15 @@ describe('a mention in the text outputs', () => {
         expect(charCountOfHtml('<p><span data-type="mention" data-id="  ">@x</span></p>', true)).toBe(2);
     });
 
+    it('reads the span the way the browser does: either quotes, a > in a value, no id hidden in another value', () => {
+        expect(charCountOfHtml("<p><span data-type='mention' data-id='jpeeters'>@Jan</span></p>", true)).toBe(1);
+        expect(charCountOfHtml('<p><span data-type="mention" data-id = jpeeters>@Jan</span></p>', true)).toBe(1);
+        expect(charCountOfHtml('<p><span data-type="mention" data-id="ops" data-label="A > B">@A &gt; B</span></p>', true)).toBe(1);
+        // The only data-id here is inside data-label's value: plain text in the editor.
+        expect(charCountOfHtml('<p><span data-type="mention" data-label=" data-id=\'x\'">@x</span></p>', true)).toBe(2);
+        expect(charCountOfHtml('<p><span data-kind="x" title=\'data-type="mention"\' data-id="x">@x</span></p>', true)).toBe(2);
+    });
+
     it('counts every mention as its text with config.features.mention off', () => {
         expect(charCountOfHtml(html, false)).toBe('Ask @Jan Peeters now'.length);
     });

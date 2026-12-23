@@ -251,10 +251,35 @@ export function charCountOf(plain: string): number {
     return countChars(plain.replace(/\n/g, ''));
 }
 
-// A mention span as getHTML writes it: no markup inside, the label is escaped text.
-const MENTION_SPAN = /<span\b[^>]*\bdata-type="mention"[^>]*>[^<]*<\/span>/gi;
-// Only a span with a non-blank data-id parses as a mention (mentionNode).
-const HAS_ID = /\bdata-id="\s*[^"\s][^"]*"/i;
+// A span with no markup inside, as getHTML writes a mention (the label is
+// escaped text). Group 1 is its attributes, group 2 its text.
+const TEXT_SPAN = new RegExp(`<span(?=[\\s>/])(${TAG_PART}*)>([^<]*)<\\/span>`, 'gi');
+// One attribute: name, then a double-quoted, single-quoted or bare value.
+const ATTR = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+
+/** The attributes of an opening tag, read one after another as a browser does,
+ *  so text inside one value never passes for another attribute. */
+function attrsOf(tagBody: string): { [name: string]: string } {
+    const out: { [name: string]: string } = {};
+    let m: RegExpExecArray | null;
+    ATTR.lastIndex = 0;
+    while ((m = ATTR.exec(tagBody)) !== null) {
+        const name = m[1].toLowerCase();
+        if (!(name in out)) {
+            const raw = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4];
+            out[name] = raw !== undefined ? decodeEntities(raw) : '';
+        }
+    }
+    return out;
+}
+
+/** The id of a span that parses as a mention (mentionNode: data-type
+ *  "mention" and a non-blank data-id, trimmed), else null. */
+function mentionSpanId(tagBody: string): string | null {
+    const a = attrsOf(tagBody);
+    const id = a['data-type'] === 'mention' && a['data-id'] !== undefined ? a['data-id'].trim() : '';
+    return id || null;
+}
 
 /**
  * output.charCount of an HTML document. A mention is a single node, and the
@@ -265,7 +290,7 @@ const HAS_ID = /\bdata-id="\s*[^"\s][^"]*"/i;
  * config.features.mention is off) counts as that text.
  */
 export function charCountOfHtml(html: string, mentionOn: boolean): number {
-    const collapsed = mentionOn ? html.replace(MENTION_SPAN, (span) => (HAS_ID.test(span) ? '@' : span)) : html;
+    const collapsed = mentionOn ? html.replace(TEXT_SPAN, (span, attrs: string) => (mentionSpanId(attrs) ? '@' : span)) : html;
     return charCountOf(plainTextOf(collapsed));
 }
 
