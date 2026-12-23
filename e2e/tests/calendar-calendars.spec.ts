@@ -59,6 +59,18 @@ async function readProp(page: Page, path: string): Promise<any> {
     }, path);
 }
 
+/** Write a view custom prop from the client. */
+async function writeViewCustom(page: Page, name: string, value: unknown) {
+    await page.locator('.mustry-calendar').first().evaluate((el: any, [n, v]: any) => {
+        const key = Object.keys(el).find((k) => k.startsWith('__reactInternalInstance') || k.startsWith('__reactFiber'))!;
+        let fiber = el[key];
+        while (fiber && !fiber.memoizedProps?.store) {
+            fiber = fiber.return;
+        }
+        fiber.memoizedProps.store.view.custom.write(n, v);
+    }, [name, value] as const);
+}
+
 /** Empty the script's log, so each verdict is read on its own. */
 async function clearLog(page: Page) {
     await page.locator('.mustry-calendar').first().evaluate((el: any) => {
@@ -236,6 +248,27 @@ test('calendars: client writes to data, a row or a field of data.events never re
         await expect.soft(log(page), shape).toHaveText(/^refused move hol-prep /);
         await expect.soft(stored, shape).toHaveText(original);
     }
+});
+
+test('calendars: a drag released after a binding moved its event to a read-only calendar is a click (#272)', async ({ page }) => {
+    await openCalendars(page);
+    await clearLog(page);
+    const box = (await chip(page, 'Run A').boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + HOUR_PX / 2, { steps: 4 });
+    // The view's test hook moves Run A to Holidays on the gateway, as a data.events
+    // binding would, while the button is still down.
+    await writeViewCustom(page, 'runAToHolidays', true);
+    await expect.poll(async () => (await readProp(page, 'data.events')).find((e: { id: string }) => e.id === 'run-a').calendarId)
+        .toBe('holidays');
+    await page.mouse.move(x, y + HOUR_PX, { steps: 4 });
+    await page.mouse.up();
+    // Released on a read-only event: a click, never a move.
+    await expect(log(page)).toHaveText(/^click run-a cal=\w*;$/);
+    expect(await evColor(page, 'Run A')).toBe('#27ae60');
 });
 
 test('calendars: the open editor blocks Save once a binding makes its calendar read-only (#272)', async ({ page }) => {

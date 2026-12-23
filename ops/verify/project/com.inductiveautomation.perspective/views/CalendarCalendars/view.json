@@ -1,6 +1,7 @@
 {
   "custom": {
-    "log": ""
+    "log": "",
+    "runAToHolidays": false
   },
   "params": {},
   "props": {
@@ -341,7 +342,22 @@
         "propConfig": {
           "props.data.events": {
             "access": "PROTECTED"
+          },
+          "custom.runAToHolidays": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "view.custom.runAToHolidays"
+              }
+            },
+            "onChange": {
+              "enabled": true,
+              "script": "\tif currentValue and currentValue.value:\n\t\tevents = [dict(e) for e in self.props.data.events]\n\t\tfor e in events:\n\t\t\tif e.get(\"id\") == \"run-a\":\n\t\t\t\te[\"calendarId\"] = \"holidays\"\n\t\tself.props.data.events = events\n"
+            }
           }
+        },
+        "custom": {
+          "runAToHolidays": false
         },
         "meta": {
           "name": "calendar",
