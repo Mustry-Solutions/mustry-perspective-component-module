@@ -3,7 +3,10 @@
 // tree for Element.closest(), and listener maps so a test can fire the native
 // events attach() subscribes to.
 import { PanZoomGestureController, PzGestureEnv } from '../panzoom/panZoomGestureController';
-import { PzRect, PzViewport } from '../panzoom/panZoomLogic';
+import { PzPoi, PzRect, PzViewport } from '../panzoom/panZoomLogic';
+import * as React from 'react';
+import { PoiOverlays } from '../panzoom/PoiOverlays';
+import { EN_PZ_LABELS } from '../../shared/labels/panzoom';
 
 class FakeEl {
     constructor(readonly className: string, readonly parentElement: FakeEl | null = null) {}
@@ -199,6 +202,36 @@ describe('PanZoomGestureController: a press during a flight', () => {
         const { gestures, applied, viewport } = setup({}, true);
         press(gestures, new FakeEl('', new FakeEl('mustry-pz-indicator', viewport)));
         expect(applied).toHaveLength(0);
+    });
+
+    it('on any part of a grouped edge indicator (arrow, name, count) leaves the flight running', () => {
+        // the fake DOM comes from what PoiOverlays renders, so new chip markup is covered
+        const lead: PzPoi = { name: 'Pump 4', x: 0, y: 0, zoom: 0, flagged: true, priority: 4, color: '' };
+        const overlays = PoiOverlays({
+            pulses: [],
+            edges: [{ poi: lead, index: 0, x: 0, y: 0, angle: 0, count: 3, paint: { fill: 'red', ink: 'black' } }],
+            labels: EN_PZ_LABELS,
+            onFly: () => {}
+        });
+        // every element of the chip, as [tag, class names from the chip down to it]
+        const parts: Array<[string, string[]]> = [];
+        const visit = (node: React.ReactNode, chain: string[]): void => {
+            React.Children.forEach(node, (child) => {
+                if (React.isValidElement(child)) {
+                    const props = child.props as { className?: string; children?: React.ReactNode };
+                    const own = [...chain, props.className || ''];
+                    parts.push([String(child.type), own]);
+                    visit(props.children, own);
+                }
+            });
+        };
+        visit((overlays.props as { children: React.ReactNode }).children, []);   // inside the fragment
+        expect(parts.map(([tag]) => tag)).toEqual(['button', 'svg', 'path', 'span', 'b']);
+        for (const [tag, chain] of parts) {
+            const { gestures, applied, viewport } = setup({}, true);
+            press(gestures, chain.reduce((parent, c) => new FakeEl(c, parent), viewport));
+            expect([tag, applied]).toEqual([tag, []]);
+        }
     });
 
     it("on a nested Pan & Zoom's controls is a press on this one's content", () => {
