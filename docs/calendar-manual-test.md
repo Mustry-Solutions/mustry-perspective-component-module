@@ -155,7 +155,6 @@ def idx_of(eid):
 def row_from(e):
     row = {"id": e.id, "title": e.title, "start": e.start, "end": e.end,
            "allDay": e.allDay, "category": e.category,
-           "calendarId": getattr(e, "calendarId", ""),
            "description": e.description, "rrule": getattr(e, "rrule", None)}
     # the payload carries the styling fields too — keep them on write-back
     for k in ("color", "status", "display", "location", "url"):
@@ -165,11 +164,17 @@ def row_from(e):
     busy = getattr(e, "busy", None)   # False is a value here, not "unset"
     if busy is not None:
         row["busy"] = busy
+    # Without data.calendars the payload has no calendarId: upsert keeps the stored one.
+    if getattr(e, "calendarId", None) is not None:
+        row["calendarId"] = e.calendarId
     return row
 
 def upsert(row):
     i = idx_of(row.get("id"))
-    if i >= 0: events[i] = row
+    if i >= 0:
+        if "calendarId" not in row and events[i].get("calendarId"):
+            row["calendarId"] = events[i]["calendarId"]
+        events[i] = row
     else: events.append(row)
 
 def add_exdate(sid, d):

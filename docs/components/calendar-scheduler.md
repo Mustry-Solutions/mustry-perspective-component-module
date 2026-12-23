@@ -49,12 +49,14 @@ So if you drag on the calendar and "nothing happens", that's expected: the gestu
 ev = event.event
 row = {"id": ev.id, "title": ev.title, "start": ev.start, "end": ev.end,
        "allDay": ev.allDay, "category": ev.category, "color": ev.color,
-       "calendarId": getattr(ev, "calendarId", ""),
        "status": getattr(ev, "status", ""), "display": getattr(ev, "display", ""),
        "location": getattr(ev, "location", ""), "url": getattr(ev, "url", ""),
        "description": ev.description}
 if getattr(ev, "busy", None) is not None:
     row["busy"] = ev.busy
+# Without data.calendars the payload has no calendarId: keep the stored one then.
+if getattr(ev, "calendarId", None) is not None:
+    row["calendarId"] = ev.calendarId
 events, found = [], False
 for e in self.props.data.events:
     cur = dict(e)
@@ -62,7 +64,7 @@ for e in self.props.data.events:
         found = True
         if event.action == "delete":
             continue
-        cur = row
+        cur = dict(row, calendarId=row.get("calendarId", cur.get("calendarId", "")))
     events.append(cur)
 if event.action != "delete" and not found:
     events.append(row)
