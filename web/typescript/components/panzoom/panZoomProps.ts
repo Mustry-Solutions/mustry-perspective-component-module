@@ -35,7 +35,51 @@ export interface PanZoomProps {
     target: string;      // state.target (two-way) — write a POI name to fly there; cleared by the component
 }
 
-export function mapPanZoomProps(tree: PropReader): PanZoomProps {
+/** A reader that never runs a path through a value that is not an object.
+ *  PropertyTree logs an error and throws there, and a two-way binding whose
+ *  source is missing or bad quality writes null into the prop it is bound to
+ *  (state.center bound to a session property that does not exist yet, say).
+ *  Such a path reads as missing instead, so it gets its default. So does a
+ *  null string, which PropertyTree's readString would turn into "null". Each
+ *  top-level section is read once; reading a root key never throws. */
+function guarded(tree: PropReader): PropReader {
+    const sections = new Map<string, unknown>();
+    const blocked = Symbol('blocked');
+    // The value at path, undefined when missing, or `blocked` when a parent
+    // on the way is null or not an object.
+    const at = (path: string): unknown => {
+        const keys = path.split('.');
+        const top = keys[0];
+        if (!sections.has(top)) {
+            sections.set(top, tree.read(top));
+        }
+        let cur = sections.get(top);
+        for (let i = 1; i < keys.length; i++) {
+            if (cur === undefined) {
+                return undefined;   // missing: PropertyTree gives the default
+            }
+            if (cur === null || typeof cur !== 'object' || Array.isArray(cur)) {
+                return blocked;
+            }
+            cur = (cur as Record<string, unknown>)[keys[i]];
+        }
+        return cur;
+    };
+    const ok = (path: string): boolean => at(path) !== blocked;
+    return {
+        readString: (path, dflt = '') => {
+            const v = at(path);
+            return v === blocked || v === null ? dflt : tree.readString(path, dflt);
+        },
+        readBoolean: (path, dflt = false) => (ok(path) ? tree.readBoolean(path, dflt) : dflt),
+        readNumber: <T>(path: string, dflt: T): T => (ok(path) ? tree.readNumber(path, dflt) : dflt),
+        readArray: (path, dflt = []) => (ok(path) ? tree.readArray(path, dflt) : dflt),
+        read: (path, dflt) => (path === undefined || ok(path) ? tree.read(path, dflt) : dflt)
+    };
+}
+
+export function mapPanZoomProps(raw: PropReader): PanZoomProps {
+    const tree = guarded(raw);
     const num = (path: string, dflt: number): number => {
         const n = tree.readNumber(path, dflt);
         return Number.isFinite(n) ? n : dflt;

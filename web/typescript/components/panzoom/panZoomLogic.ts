@@ -518,3 +518,85 @@ export function canStep(h: PzHistory, here: PzViewport, dir: -1 | 1,
                         clamp?: (v: PzViewport) => PzViewport): boolean {
     return historyStep(h, here, dir, clamp) !== null;
 }
+
+/** What writePzState needs of the component's props tree (PropertyTree). */
+export interface PzStateStore {
+    read(path?: string, defaultValue?: any): any;
+    write(path: string, value: any): void;
+}
+
+/** Write zoom and center as their own keys, the way they are bound and the
+ *  way the other components write state; `target` is left alone. When
+ *  `state` itself is not an object (a binding on the whole of it gave null),
+ *  a per-key write has nothing to write into and PropertyTree throws, so the
+ *  whole object is written instead. */
+export function writePzState(store: PzStateStore, vp: PzViewport): void {
+    const center = { x: Math.round(vp.center.x), y: Math.round(vp.center.y) };
+    const state = store.read('state');
+    if (state === null || typeof state !== 'object' || Array.isArray(state)) {
+        store.write('state', { zoom: vp.zoom, center, target: '' });
+        return;
+    }
+    store.write('state.zoom', vp.zoom);
+    store.write('state.center', center);
+}
+
+/** The viewport's two-way state write. Gestures write through it, debounced
+ *  while they last, and it tells the echo of our own write apart from a change
+ *  made elsewhere (a script, or another view bound to the same property), so
+ *  only the latter animates. The signature rounds like the write does. */
+export class PzStateWriter {
+    private last = '';
+    private pending: ReturnType<typeof setTimeout> | null = null;
+
+    constructor(private readonly send: (vp: PzViewport) => void) {}
+
+    private static sig(vp: PzViewport): string {
+        return `${vp.zoom.toFixed(4)}|${Math.round(vp.center.x)}|${Math.round(vp.center.y)}`;
+    }
+
+    /** Write `vp` after `delayMs` (0 = now). A newer write replaces a pending
+     *  one, and a write of what we wrote last is skipped. */
+    write(vp: PzViewport, delayMs: number = 0): void {
+        this.cancel();
+        const flush = (): void => {
+            this.pending = null;
+            const sig = PzStateWriter.sig(vp);
+            if (sig !== this.last) {
+                this.last = sig;
+                this.send(vp);
+            }
+        };
+        if (delayMs > 0) {
+            this.pending = setTimeout(flush, delayMs);
+        } else {
+            flush();
+        }
+    }
+
+    /** A state change arrived: true when it is the echo of our own last write.
+     *  Anything else came from elsewhere and wins: a pending write is dropped,
+     *  because it was aimed from the old state, and the next write always goes
+     *  out, because the state no longer holds what we wrote last. */
+    received(vp: PzViewport): boolean {
+        if (PzStateWriter.sig(vp) === this.last) {
+            return true;
+        }
+        this.cancel();
+        this.last = '';
+        return false;
+    }
+
+    /** Make the next write go out even if it repeats the last one. */
+    forget(): void {
+        this.last = '';
+    }
+
+    /** Drop a pending write. */
+    cancel(): void {
+        if (this.pending !== null) {
+            clearTimeout(this.pending);
+            this.pending = null;
+        }
+    }
+}

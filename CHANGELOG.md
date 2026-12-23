@@ -62,6 +62,14 @@ deliberate decision, never an accident.
   each write. `onChange` and `onEventClick` carry `calendarId` when the event has
   one. New labels `calendar`, `calendars`, `readOnly` and `calendarReadOnly`
   (#272).
+- Pan & Zoom View docs: two recipes, both with a reference route in the verify
+  project. **Sync groups**: bind `state.zoom` and `state.center` of several
+  views bidirectionally to one session property, and they show the same
+  position without feeding each other (`/panzoom-sync`); memory tags do the
+  same across sessions (`/panzoom-tag-sync`). **Opens where you
+  left it**: save the viewport per user from a change script and restore it on
+  startup (`/panzoom-restore`, with a `pzViewport` library script that keeps
+  one memory tag per user). e2e tests cover both (#319).
 
 ### Changed
 - The component reference moved out of the README into one page per component
@@ -70,6 +78,25 @@ deliberate decision, never an accident.
   `docs/components/admin-family.md` instead of the README.
 
 ### Fixed
+- Pan & Zoom View: a view could not go back to a position it had written
+  before, once something else had moved the state in between. With two views
+  in a sync group, zooming in on one, then on the other, then back out on the
+  first left the first view on its own: its write was dropped as a repeat, so
+  the shared state and the other view stayed zoomed in. A change from a script
+  or another view now counts as the current state, and the write goes out.
+  It also drops the view's own write that is still waiting out the 200 ms
+  debounce (a wheel or a drag pause), which used to land afterwards and undo
+  the other change. The view now writes `state.zoom` and `state.center` as
+  their own keys instead of replacing the whole `state` object, like the other
+  components do; only when a binding left `state` itself null does it write
+  the whole object (#319).
+- Pan & Zoom View: a binding that writes null into `state`, `state.center` or
+  a `config` group, because its source is missing or bad quality, made the
+  props reader throw and log "Unexpected type while operating on path" on
+  every change. Values below such a null now take their defaults, so a view
+  bound to a session property that does not exist yet opens at home. A null
+  `config.viewPath`, `config.locale` or `state.target` now reads as empty
+  instead of the text "null" (#319).
 - Data Grid: quick key presses on a column's resize handle could get lost, so
   the column ended narrower than asked, sometimes at the width of the first
   press. The first press adds the column to `state.columnLayout.widths`, and

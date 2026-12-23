@@ -64,6 +64,18 @@
    "viewPath": "PanZoomLocked",
    "viewParams": {}
   },
+  "/panzoom-sync": {
+   "viewPath": "PanZoomSync",
+   "viewParams": {}
+  },
+  "/panzoom-tag-sync": {
+   "viewPath": "PanZoomTagSync",
+   "viewParams": {}
+  },
+  "/panzoom-restore": {
+   "viewPath": "PanZoomRestore",
+   "viewParams": {}
+  },
   "/picker": {
    "viewPath": "Main",
    "viewParams": {}

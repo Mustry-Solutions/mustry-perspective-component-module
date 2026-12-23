@@ -11,10 +11,10 @@ import {
 } from '@inductiveautomation/perspective-client';
 import { PzLabels, pzLabelBase } from '../../shared/labelPacks';
 import {
-    PzHistory, PzPoi, PzPoint, PzRect, PzViewport, canStep, clampCenter, clampZoom,
+    PzHistory, PzPoi, PzPoint, PzRect, PzStateWriter, PzViewport, canStep, clampCenter, clampZoom,
     contentFullyVisible, contentToViewportPt, edgeIndicator, emptyHistory, fitZoom,
     flyStep, gestureAllowed, glideFrame, historyFor, historyRecord, historyStep, homeViewport, minimapAnchor, minimapGrabOffset,
-    minimapLayout, minimapMaxBox, minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, zoomAt
+    minimapLayout, minimapMaxBox, minimapViewRect, panBy, resolveViewport, rubberBandCenter, viewTransform, writePzState, zoomAt
 } from './panZoomLogic';
 import { PanZoomGestureController } from './panZoomGestureController';
 import { Minimap } from './Minimap';
@@ -52,8 +52,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     private viewportRef = React.createRef<HTMLDivElement>();
     private resizeObs: ResizeObserver | null = null;
-    private writeTimer = 0;
-    private lastWritten = '';
+    // Debounced two-way write of zoom/center, and echo detection for it.
+    private writer = new PzStateWriter((vpt) => writePzState(this.props.store.props, vpt));
     // fly-to animation (visual only — the target is already in props)
     private flyRaf = 0;
     private flyTimeout = 0;
@@ -141,11 +141,8 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         const changed = Math.abs(p.zoom - q.zoom) > 1e-6
             || Math.abs(p.center.x - q.center.x) > 0.5
             || Math.abs(p.center.y - q.center.y) > 0.5;
-        if (changed) {
-            const sig = `${p.zoom.toFixed(4)}|${Math.round(p.center.x)}|${Math.round(p.center.y)}`;
-            if (sig !== this.lastWritten) {
-                this.startFly(q);
-            }
+        if (changed && !this.writer.received({ zoom: p.zoom, center: p.center })) {
+            this.startFly(q);
         }
         // A name written to state.target flies to that POI (and clears the target
         // so the same name can be written again).
@@ -168,9 +165,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
         if (this.resizeObs) {
             this.resizeObs.disconnect();
         }
-        if (this.writeTimer) {
-            window.clearTimeout(this.writeTimer);
-        }
+        this.writer.cancel();
     }
 
     private measure(): void {
@@ -340,7 +335,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
             this.setState({ draft: next });
             if (Math.hypot(vx, vy) < 0.02) {
                 this.glideRaf = 0;
-                this.writeState(next);
+                this.writer.write(next);
                 return;
             }
             this.glideRaf = window.requestAnimationFrame(step);
@@ -365,30 +360,7 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
                 ? { zoom, center: rubberBandCenter(next.center, zoom, c.w, c.h, s.viewportW, s.viewportH) }
                 : clamped
         }));
-        if (this.writeTimer) {
-            window.clearTimeout(this.writeTimer);
-        }
-        const write = (): void => this.writeState(clamped);
-        if (immediate) {
-            write();
-        } else {
-            this.writeTimer = window.setTimeout(write, 200);
-        }
-    }
-
-    /** Write a viewport to the two-way state (sig-guarded so its echo never
-     *  re-animates). Always writes the WHOLE state object — including a cleared
-     *  target — because an object write replaces the subtree. */
-    private writeState(vpt: PzViewport): void {
-        const sig = `${vpt.zoom.toFixed(4)}|${Math.round(vpt.center.x)}|${Math.round(vpt.center.y)}`;
-        if (sig !== this.lastWritten) {
-            this.lastWritten = sig;
-            this.props.store.props.write('state', {
-                zoom: vpt.zoom,
-                center: { x: Math.round(vpt.center.x), y: Math.round(vpt.center.y) },
-                target: ''
-            });
-        }
+        this.writer.write(clamped, immediate ? 0 : 200);
     }
 
     /** Where a POI flies to (zoom 0 keeps the current zoom). */
@@ -447,22 +419,23 @@ export class PanZoomView extends Component<ComponentProps<PanZoomProps>, PanZoom
 
     /** Fly to a destination the component picked itself (a POI, a box zoom, a
      *  history step): write it (our own write, so its echo doesn't fly again),
-     *  clear the target in the same write, and play the flight locally. */
+     *  clear the target in the same batch, and play the flight locally. */
     private flyTo(dest: PzViewport): void {
-        // a gesture's pending write (a wheel tick just before Back) would land
-        // after this one and pull the view back to where the gesture left it
-        if (this.writeTimer) {
-            window.clearTimeout(this.writeTimer);
-            this.writeTimer = 0;
-        }
         const cur = this.vp();
         const target = this.clampVp(dest);
         // pin the draft to the current position BEFORE the write: the props go to
         // the target synchronously, and without a draft that render would paint
         // the destination for a frame (flash) before the animation starts
         this.setState({ draft: cur });
-        this.lastWritten = '';   // force the write even if we're already there
-        this.writeState(target);
+        this.writer.forget();   // force the write even if we're already there
+        // write() also drops a gesture's pending write (a wheel tick just before
+        // Back), which would land after this one and pull the view back
+        this.writer.write(target);
+        if (this.props.props.target) {
+            // so the same name can fly again; the writes above and this one leave
+            // in one sync message
+            this.props.store.props.write('state.target', '');
+        }
         this.animateTo(cur, target);
     }
 

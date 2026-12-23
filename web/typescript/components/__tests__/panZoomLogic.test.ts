@@ -3,8 +3,9 @@ import {
     canStep, edgeIndicator, emptyHistory, fitZoom, flyStep, gestureAllowed, glideFrame, historyFor, historyPush, historyRecord, historyStep, homeViewport, minimapAnchor,
     minimapGrabOffset, minimapLayout, minimapMaxBox,
     minimapViewRect, panBy, panRelease, pinchViewport, resolveViewport,
-    rubberBandCenter, viewTransform, wheelZoomFactor, zoomAt
+    PzStateWriter, rubberBandCenter, viewTransform, wheelZoomFactor, writePzState, zoomAt
 } from '../panzoom/panZoomLogic';
+import { propertyTreeStore } from './_stubReader';
 
 // content 2000x1200, viewport 800x600 throughout
 const CW = 2000, CH = 1200, VW = 800, VH = 600;
@@ -344,6 +345,115 @@ describe('panRelease (drag release decision)', () => {
     it('clamps a wild zoom into hard', () => {
         const un = { zoom: 100, center: { x: 1000, y: 600 } };
         expect(panRelease(un, still, CW, CH, VW, VH, 0.1, 4).hard.zoom).toBe(4);
+    });
+});
+
+describe('PzStateWriter', () => {
+    const at = (zoom: number, x: number, y: number) => ({ zoom, center: { x, y } });
+    let sent: { zoom: number; x: number; y: number }[];
+    const writer = (): PzStateWriter => new PzStateWriter((vp) => sent.push({ zoom: vp.zoom, ...vp.center }));
+
+    beforeEach(() => {
+        sent = [];
+        jest.useFakeTimers();
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it('recognises the echo of its own write, so it does not re-animate', () => {
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(1);
+        expect(w.received(at(1.25, 1200, 750))).toBe(true);
+    });
+
+    it('skips a repeat of its own last write', () => {
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(1);
+    });
+
+    it('treats a change from elsewhere as external', () => {
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        expect(w.received(at(1.5625, 1200, 750))).toBe(false);
+    });
+
+    it('writes its previous position again after someone else moved the state', () => {
+        // Two views in a sync group: A zooms in, B zooms in further, A zooms
+        // back out to the zoom it wrote first. That write must go out, or A
+        // shows one zoom while the shared state and B hold another.
+        const w = writer();
+        w.write(at(1.25, 1200, 750));
+        w.received(at(1.5625, 1200, 750));
+        w.write(at(1.25, 1200, 750));
+        expect(sent).toHaveLength(2);
+    });
+
+    it('writes after an external change even when it rounds to the same value', () => {
+        // The signature rounds, so a write a hair away from the external value
+        // looks the same as it. Remembering the external value as "already
+        // held" would skip that write and leave this view on its own draft.
+        const w = writer();
+        w.write(at(0.32409, 1200, 750));
+        w.received(at(0.259271, 1200, 750));
+        w.write(at(0.259284, 1200, 750));
+        expect(sent).toEqual([{ zoom: 0.32409, x: 1200, y: 750 }, { zoom: 0.259284, x: 1200, y: 750 }]);
+    });
+
+    it('debounces: only the newest pending write goes out, after the delay', () => {
+        const w = writer();
+        w.write(at(1, 100, 100), 200);
+        w.write(at(1, 150, 100), 200);
+        expect(sent).toHaveLength(0);
+        jest.advanceTimersByTime(200);
+        expect(sent).toEqual([{ zoom: 1, x: 150, y: 100 }]);
+    });
+
+    it('drops a pending write when another view or a script moves the state', () => {
+        // A wheel on A is still debouncing when B's write arrives. A's stale
+        // write must not land afterwards and override B.
+        const w = writer();
+        w.write(at(1.25, 1200, 750), 200);
+        expect(w.received(at(2, 300, 300))).toBe(false);
+        jest.advanceTimersByTime(500);
+        expect(sent).toHaveLength(0);
+    });
+
+    it('forget() forces the next write', () => {
+        const w = writer();
+        w.write(at(1, 10, 10));
+        w.forget();
+        w.write(at(1, 10, 10));
+        expect(sent).toHaveLength(2);
+    });
+});
+
+describe('writePzState', () => {
+    const vp = { zoom: 1.5, center: { x: 2030.4, y: 989.6 } };
+
+    test('writes zoom and center as their own keys and leaves the rest of state alone', () => {
+        const store = propertyTreeStore({ state: { zoom: 0.5, center: { x: 1, y: 2 }, target: 'Pump 3' } });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: 'Pump 3' });
+    });
+
+    test('writes the whole state when a binding left state null', () => {
+        const store = propertyTreeStore({ state: null });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+
+    test('writes the whole state when there is none', () => {
+        const store = propertyTreeStore({ config: {} });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
+    });
+
+    test('replaces a null center', () => {
+        const store = propertyTreeStore({ state: { zoom: 0, center: null, target: '' } });
+        writePzState(store, vp);
+        expect(store.data.state).toEqual({ zoom: 1.5, center: { x: 2030, y: 990 }, target: '' });
     });
 });
 

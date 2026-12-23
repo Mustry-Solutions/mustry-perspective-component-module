@@ -3,8 +3,9 @@
 // componentDidUpdate, a viewPath round trip). perspective-client ships only a
 // hashed browser bundle, so it is a virtual mock: a bare Component with a
 // synchronous setState, and a View that renders nothing. Timers and animation
-// frames run on a fake clock; every state write echoes back as a prop update,
-// the way the gateway sends it. What the operator sees is read from the
+// frames run on a fake clock. A state write lands in the prop tree at once, the
+// way PropertyTree applies it (and throws below a null), and the component sees
+// it a moment later as a prop update, the way PropertyTree notifies. What the operator sees is read from the
 // server-rendered markup: the content transform and the Back button.
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -13,6 +14,7 @@ import { PanZoomView } from '../panzoom/PanZoomView';
 import { PanZoomProps, mapPanZoomProps } from '../panzoom/panZoomProps';
 import { PropReader } from '../../shared/propReader';
 import { PzViewport } from '../panzoom/panZoomLogic';
+import { propertyTreeStore } from './_stubReader';
 
 jest.mock('@inductiveautomation/perspective-client', () => ({
     Component: class {
@@ -38,18 +40,31 @@ let nextId = 1;
 const timers = new Map<number, { at: number; fn: () => void }>();
 const frames = new Map<number, (t: number) => void>();
 
+const fakeSetTimeout = (fn: () => void, ms: number): number => {
+    const id = nextId++;
+    timers.set(id, { at: now + ms, fn });
+    return id;
+};
+const fakeClearTimeout = (id: number): void => {
+    timers.delete(id);
+};
+
 beforeAll(() => {
     (globalThis as { window?: unknown }).window = {
-        setTimeout: (fn: () => void, ms: number) => { const id = nextId++; timers.set(id, { at: now + ms, fn }); return id; },
-        clearTimeout: (id: number) => { timers.delete(id); },
+        setTimeout: fakeSetTimeout,
+        clearTimeout: fakeClearTimeout,
         requestAnimationFrame: (fn: (t: number) => void) => { const id = nextId++; frames.set(id, fn); return id; },
         cancelAnimationFrame: (id: number) => { frames.delete(id); }
     };
+    // PzStateWriter debounces with the global timers, not window's
+    jest.spyOn(globalThis, 'setTimeout').mockImplementation(fakeSetTimeout as unknown as typeof setTimeout);
+    jest.spyOn(globalThis, 'clearTimeout').mockImplementation(fakeClearTimeout as unknown as typeof clearTimeout);
     (globalThis as { document?: unknown }).document = { hidden: false };
     jest.spyOn(performance, 'now').mockImplementation(() => now);
 });
 
 afterAll(() => {
+    jest.restoreAllMocks();
     delete (globalThis as { window?: unknown }).window;
     delete (globalThis as { document?: unknown }).document;
 });
@@ -80,10 +95,10 @@ interface Harness {
     tree: Tree;
 }
 
-function props(h: { tree: Tree; write: (k: string, v: unknown) => void }): ComponentProps<PanZoomProps> {
+function props(h: Harness): ComponentProps<PanZoomProps> {
     return {
         props: mapPanZoomProps(reader(h.tree)),
-        store: { props: { write: h.write }, view: { mountPath: 'v' }, addressPath: [0], clientStore: null },
+        store: { props: store(h), view: { mountPath: 'v' }, addressPath: [0], clientStore: null },
         emit: (o: { classes: string[] }) => ({ className: o.classes.join(' ') })
     } as unknown as ComponentProps<PanZoomProps>;
 }
@@ -93,7 +108,7 @@ function props(h: { tree: Tree; write: (k: string, v: unknown) => void }): Compo
 function update(h: Harness, patch: (tree: Tree) => Tree): void {
     h.tree = patch(h.tree);
     const prev = h.c.props;
-    const next = props({ tree: h.tree, write: write(h) });
+    const next = props(h);
     const derive = (PanZoomView as unknown as {
         getDerivedStateFromProps?: (p: unknown, s: unknown) => object | null
     }).getDerivedStateFromProps;
@@ -106,13 +121,23 @@ function update(h: Harness, patch: (tree: Tree) => Tree): void {
 }
 
 const echoes: Array<() => void> = [];
+/** Every props write, in order: [path, value]. */
+let writes: Array<[string, unknown]> = [];
 
-function write(h: Harness) {
-    return (key: string, value: unknown): void => {
-        // the gateway sends the write back a moment later
-        echoes.push(() => update(h, (t) => (key === 'state'
-            ? { ...t, state: value }
-            : { ...t, state: { ...(t.state as Tree), [key.split('.')[1]]: value } })));
+/** The component's props tree: reads see writes at once, and the component
+ *  gets one prop update for each batch of writes, a moment later. */
+function store(h: Harness): { read(path?: string, d?: unknown): unknown; write(key: string, value: unknown): void } {
+    return {
+        read: (path?: string, d?: unknown) => propertyTreeStore(h.tree).read(path, d),
+        write: (key: string, value: unknown): void => {
+            const next = JSON.parse(JSON.stringify(h.tree)) as Tree;
+            propertyTreeStore(next).write(key, value);
+            h.tree = next;
+            writes.push([key, value]);
+            if (echoes.length === 0) {
+                echoes.push(() => update(h, (t) => t));
+            }
+        }
     };
 }
 
@@ -129,15 +154,20 @@ function advance(ms: number): void {
     }
 }
 
-function mount(): Harness {
+function mount(extra: Tree = {}, config: Tree = {}): Harness {
     now = 0;
     timers.clear();
     frames.clear();
     echoes.length = 0;
+    writes = [];
     const h = {
-        tree: { config: { viewPath: 'Plant', contentWidth: 2400, contentHeight: 1500 }, data: { pois: POIS } } as Tree
+        tree: {
+            config: { viewPath: 'Plant', contentWidth: 2400, contentHeight: 1500, ...config },
+            data: { pois: POIS },
+            ...extra
+        } as Tree
     } as Harness;
-    h.c = new PanZoomView(props({ tree: h.tree, write: write(h) }));
+    h.c = new PanZoomView(props(h));
     h.c.state = { ...h.c.state, viewportW: 1000, viewportH: 500 };
     return h;
 }
@@ -222,6 +252,76 @@ describe('PanZoomView history', () => {
         update(h, (t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Warehouse' } }));
         expect(backDisabled(h)).toBe(true);
         update(h, (t) => ({ ...t, config: { ...(t.config as Tree), viewPath: 'Plant' } }));
+        expect(backDisabled(h)).toBe(true);
+    });
+});
+
+// How the history and the two-way state writes work together: the writes go
+// per key through PzStateWriter, and a sync group's partner writes zoom/center.
+describe('PanZoomView state writes', () => {
+    const state = (h: Harness) => h.tree.state as Tree;
+
+    it('a target from a script flies there and is cleared, zoom and center written per key', () => {
+        const h = mount({ state: { zoom: 0, center: { x: 0, y: 0 }, target: '' } });
+        update(h, (t) => ({ ...t, state: { ...state(h), target: 'Mixer 1' } }));
+        advance(1000);
+        expect(state(h).target).toBe('');
+        expect(state(h).zoom).toBe(1.2);
+        expect(writes.map(([k]) => k).sort()).toEqual(['state.center', 'state.target', 'state.zoom']);
+    });
+
+    it('a binding that left state null: a POI pick writes the whole state, then Back works per key', () => {
+        const h = mount({ state: null });
+        const start = onScreen(h);
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        expect(state(h)).toEqual({ zoom: 1.2, center: expect.any(Object), target: '' });
+        expect(writes.map(([k]) => k)).toEqual(['state']);
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(true);
+        expect(writes.map(([k]) => k).slice(1)).toEqual(['state.zoom', 'state.center']);
+    });
+
+    it('the echo of a wheel tick adds no history and does not reset the writer', () => {
+        const h = mount({ state: { zoom: 0, center: { x: 0, y: 0 }, target: '' } });
+        op(h).applyViewport({ zoom: 1.5, center: { x: 900, y: 700 } });
+        advance(1000);
+        expect(backDisabled(h)).toBe(true);
+        expect(writes.map(([k]) => k)).toEqual(['state.zoom', 'state.center']);
+        // the same tick again (at the zoom limit, say): its echo counted as an
+        // external change would make the writer send it a second time
+        op(h).applyViewport({ zoom: 1.5, center: { x: 900, y: 700 } });
+        advance(1000);
+        expect(writes).toHaveLength(2);
+    });
+
+    it('a sync partner moving the shared state adds no history entry and gets no write back', () => {
+        const h = mount();
+        const start = onScreen(h);
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        const atTank = onScreen(h);
+        const before = writes.length;
+        update(h, (t) => ({ ...t, state: { ...state(h), zoom: 2, center: { x: 1800, y: 1100 } } }));
+        advance(1000);
+        expect(same(onScreen(h), atTank)).toBe(false);
+        expect(writes).toHaveLength(before);
+        // Back skips the partner's position: it was never a jump of this view
+        op(h).step(-1);
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(true);
+    });
+
+    it('locked: a POI pick still flies, and a script tour records nothing', () => {
+        const h = mount({}, { locked: true });
+        const start = onScreen(h);
+        op(h).pickPoi(poi('Tank 101'));
+        advance(1000);
+        expect(same(onScreen(h), start)).toBe(false);
+        update(h, (t) => ({ ...t, state: { ...state(h), target: 'Mixer 1' } }));
+        advance(1000);
+        update(h, (t) => ({ ...t, config: { ...(t.config as Tree), locked: false } }));
         expect(backDisabled(h)).toBe(true);
     });
 });

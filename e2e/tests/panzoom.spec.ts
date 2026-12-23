@@ -1,3 +1,4 @@
+import { Page } from '@playwright/test';
 import { test, expect, openRoute } from './helpers';
 
 test('panzoom: embeds the synoptic and shows the zoom badge', async ({ page }) => {
@@ -73,4 +74,304 @@ test('panzoom: double-clicking zoom out zooms out twice', async ({ page }) => {
     // fix the dblclick bubbled to the viewport and zoomed back in to 150%.
     await page.getByRole('button', { name: 'Zoom out' }).dblclick();
     await expect(badge).toHaveText('96%', { timeout: 10_000 });
+});
+
+// --- sync group (/panzoom-sync): two views bind state.zoom/center to one
+// session property. The view's counters split each view's state changes by
+// origin: "writes" come from the component, "in" from the binding.
+
+type Counts = { aWrites: number; bWrites: number };
+
+async function counts(page: Page): Promise<Counts> {
+    const n = async (side: string): Promise<number> => {
+        const text = await page.getByText(new RegExp(`^${side} writes=`)).textContent();
+        return Number(/writes=(\d+)/.exec(text ?? '')![1]);
+    };
+    return { aWrites: await n('A'), bWrites: await n('B') };
+}
+
+/** Both viewports show the same transform, and it has stopped moving. */
+async function expectSynced(page: Page): Promise<string> {
+    const transforms = () => page.$$eval('.mustry-pz-content', (els) =>
+        els.map((e) => (e as HTMLElement).style.transform));
+    let settled = '';
+    await expect.poll(async () => {
+        const first = await transforms();
+        await page.waitForTimeout(300);
+        const second = await transforms();
+        const ok = first[0] === first[1] && second[0] === second[1] && first[0] === second[0];
+        settled = ok ? second[0] : '';
+        return ok;
+    }, { timeout: 10_000 }).toBe(true);
+    return settled;
+}
+
+/** Nothing keeps writing once both views have settled: no feedback loop.
+ *  Only a loop that changes the value shows here. Perspective does not count
+ *  a write of the value a property already holds, so a follower re-sending
+ *  exactly what it received would not show in these counters. */
+async function expectQuiet(page: Page): Promise<Counts> {
+    const before = await counts(page);
+    await page.waitForTimeout(2_000);
+    expect(await counts(page)).toEqual(before);
+    return before;
+}
+
+async function openSync(page: Page): Promise<Counts> {
+    await openRoute(page, '/panzoom-sync', '.mustry-panzoom');
+    await expect(page.locator('.mustry-panzoom')).toHaveCount(2);
+    await expectSynced(page);
+    await page.getByRole('button', { name: 'Reset counters' }).click();
+    await expect(page.getByText(/^A writes=0 in=0/)).toBeVisible();
+    await expect(page.getByText(/^B writes=0 in=0/)).toBeVisible();
+    return counts(page);
+}
+
+test('panzoom sync: the follower mirrors every navigation and never writes back', async ({ page }) => {
+    let c = await openSync(page);
+    const a = page.locator('.mustry-panzoom').nth(0);
+    const b = page.locator('.mustry-panzoom').nth(1);
+    const home = await expectSynced(page);
+
+    // controls on A: B follows, B writes nothing
+    await a.getByRole('button', { name: 'Zoom in' }).click();
+    expect(await expectSynced(page)).not.toBe(home);
+    let next = await expectQuiet(page);
+    expect(next.aWrites).toBeGreaterThan(c.aWrites);
+    expect(next.bWrites).toBe(c.bWrites);
+    c = next;
+
+    // wheel on B: A follows, A writes nothing
+    const bb = (await b.locator('.mustry-pz-viewport').boundingBox())!;
+    await page.mouse.move(bb.x + 200, bb.y + 150);
+    for (let i = 0; i < 3; i++) {
+        await page.mouse.wheel(0, -100);
+    }
+    await expectSynced(page);
+    next = await expectQuiet(page);
+    expect(next.bWrites).toBeGreaterThan(c.bWrites);
+    expect(next.aWrites).toBe(c.aWrites);
+    c = next;
+
+    // a flick on B glides out with inertia; A follows the resting position
+    const bContent = b.locator('.mustry-pz-content');
+    await page.mouse.move(bb.x + 260, bb.y + 200);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) {
+        await page.mouse.move(bb.x + 260 + i * 25, bb.y + 200 + i * 10);
+    }
+    const atRelease = await bContent.evaluate((e) => (e as HTMLElement).style.transform);
+    await page.mouse.up();
+    // the glide carried B on past where the pointer let go
+    expect(await expectSynced(page)).not.toBe(atRelease);
+    next = await expectQuiet(page);
+    expect(next.bWrites).toBeGreaterThan(c.bWrites);
+    expect(next.aWrites).toBe(c.aWrites);
+    c = next;
+
+    // a POI fly-to on A animates both; B writes nothing
+    await a.locator('select.mustry-pz-poi-select').selectOption('Warehouse');
+    await expect(a.locator('.mustry-pz-zoom-badge')).toHaveText('100%');
+    await expect(b.locator('.mustry-pz-zoom-badge')).toHaveText('100%');
+    await expectSynced(page);
+    next = await expectQuiet(page);
+    expect(next.bWrites).toBe(c.bWrites);
+    c = next;
+
+    // a script writing the shared property flies both; neither writes back
+    await page.getByRole('button', { name: 'Shared: fly to Pump 3' }).click();
+    await expect(a.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await expect(b.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await expectSynced(page);
+    expect(await expectQuiet(page)).toEqual(c);
+
+    // a script writing only the shared zoom (0 = home) flies both home
+    await page.getByRole('button', { name: 'Shared: home' }).click();
+    expect(await expectSynced(page)).toBe(home);
+    expect(await expectQuiet(page)).toEqual(c);
+
+    // state.target on A (not bound): A flies and writes, B follows. Twice, with
+    // a trip home between: the second only flies if A cleared the target.
+    for (let round = 0; round < 2; round++) {
+        await page.getByRole('button', { name: 'A: target Mixer 1' }).click();
+        await expect(a.locator('.mustry-pz-zoom-badge')).toHaveText('120%');
+        await expect(b.locator('.mustry-pz-zoom-badge')).toHaveText('120%');
+        await expectSynced(page);
+        next = await expectQuiet(page);
+        expect(next.aWrites).toBeGreaterThan(c.aWrites);
+        expect(next.bWrites).toBe(c.bWrites);
+        c = next;
+        await page.getByRole('button', { name: 'Shared: home' }).click();
+        expect(await expectSynced(page)).toBe(home);
+    }
+});
+
+test('panzoom sync: both views writing in quick turns stay error-free', async ({ page }) => {
+    // B and A zoom in turns, a few milliseconds apart, so each write lands
+    // while the binding is still pushing the other view's write in. The page
+    // fixture fails the test on any client error.
+    await openSync(page);
+    for (const gap of [0, 10, 25, 50, 100]) {
+        await page.evaluate((gap) => new Promise<void>((resolve) => {
+            const zoom = (i: number, label: string): void => (document.querySelectorAll('.mustry-panzoom')[i]
+                .querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement).click();
+            zoom(1, 'Zoom in');
+            setTimeout(() => {
+                zoom(0, 'Zoom in');
+                setTimeout(() => {
+                    zoom(1, 'Zoom out');
+                    setTimeout(() => {
+                        zoom(0, 'Zoom out');
+                        resolve();
+                    }, gap);
+                }, gap);
+            }, gap);
+        }), gap);
+        await page.waitForTimeout(800);
+    }
+    // Writes from both views that leave in the same sync message can end with
+    // each view on its own value and nothing left to correct it (main does the
+    // same; documented under Sync groups). The next write from one view joins
+    // them again.
+    await page.locator('.mustry-panzoom').nth(0).getByRole('button', { name: 'Zoom in' }).click();
+    await expectSynced(page);
+    await expectQuiet(page);
+});
+
+test('panzoom sync: a view can go back to a position it wrote before', async ({ page }) => {
+    await openSync(page);
+    const a = page.locator('.mustry-panzoom').nth(0);
+    const b = page.locator('.mustry-panzoom').nth(1);
+    await a.getByRole('button', { name: 'Zoom in' }).click();
+    const first = await expectSynced(page);
+    await b.getByRole('button', { name: 'Zoom in' }).click();
+    expect(await expectSynced(page)).not.toBe(first);
+    // A zooms back out to the zoom it wrote first. That write used to be
+    // swallowed as a duplicate, leaving A on its own while B and the shared
+    // property stayed zoomed in.
+    await a.getByRole('button', { name: 'Zoom out' }).click();
+    expect(await expectSynced(page)).toBe(first);
+    await expectQuiet(page);
+});
+
+// --- sync group across sessions (/panzoom-tag-sync): one view per session,
+// state.zoom, state.center.x and state.center.y bound to memory tags.
+
+test('panzoom sync across sessions: a tag-backed group follows each other, and a late session joins it', async ({ browser }) => {
+    const errors: string[] = [];
+    const open = async () => {
+        const ctx = await browser.newContext();
+        const page = await ctx.newPage();
+        page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+        page.on('console', (msg) => {
+            if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+        });
+        await openRoute(page, '/panzoom-tag-sync', '.mustry-panzoom');
+        return { ctx, page };
+    };
+    const transform = (page: Page) => page.locator('.mustry-pz-content').evaluate((e) =>
+        (e as HTMLElement).style.transform);
+    const writes = async (page: Page): Promise<number> =>
+        Number(/writes=(\d+)/.exec((await page.getByText(/^writes=/).textContent()) ?? '')![1]);
+    const one = await open();
+    const two = await open();
+    // the tags are gateway-wide: start both from home
+    await one.page.getByRole('button', { name: 'Tags: home' }).click();
+    const synced = async (): Promise<string> => {
+        let t = '';
+        await expect.poll(async () => {
+            const [x, y] = [await transform(one.page), await transform(two.page)];
+            await one.page.waitForTimeout(300);
+            const ok = x === y && x === await transform(one.page) && y === await transform(two.page);
+            t = ok ? x : '';
+            return ok;
+        }, { timeout: 10_000 }).toBe(true);
+        return t;
+    };
+    const home = await synced();
+    const before = await writes(two.page);
+
+    // session one zooms in three times, 40 ms apart: session two follows, and
+    // writes nothing
+    await one.page.evaluate(() => new Promise<void>((resolve) => {
+        const plus = document.querySelector('button[aria-label="Zoom in"]') as HTMLButtonElement;
+        let n = 0;
+        const id = setInterval(() => {
+            plus.click();
+            if (++n === 3) {
+                clearInterval(id);
+                resolve();
+            }
+        }, 40);
+    }));
+    expect(await synced()).not.toBe(home);
+    expect(await writes(two.page)).toBe(before);
+
+    // a script writing the tags flies both
+    await two.page.getByRole('button', { name: 'Tags: fly to Pump 3' }).click();
+    await expect(one.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await expect(two.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    const flown = await synced();
+
+    // a session that opens later joins at the group's position, and its
+    // startup does not send the running group home
+    const three = await open();
+    await expect(three.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await expect.poll(() => transform(three.page), { timeout: 10_000 }).toBe(flown);
+    await one.page.waitForTimeout(1000);
+    expect(await synced()).toBe(flown);
+    await expect(one.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await three.ctx.close();
+
+    await one.page.getByRole('button', { name: 'Tags: home' }).click();
+    expect(await synced()).toBe(home);
+    await one.ctx.close();
+    await two.ctx.close();
+    expect(errors, 'the sessions must not log errors').toEqual([]);
+});
+
+// --- per-user restore (/panzoom-restore): the project script pzViewport saves
+// each browser change to a memory tag per user and restores it on startup.
+
+// The verify project has no login, so this covers the anonymous user only;
+// pzViewport keys the store by user name, which this test cannot vary.
+test('panzoom restore: a new session opens where the user left it', async ({ browser }) => {
+    // two sessions need two contexts, so the page fixture's error check is
+    // repeated here
+    const errors: string[] = [];
+    const open = async () => {
+        const ctx = await browser.newContext();
+        const page = await ctx.newPage();
+        page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+        page.on('console', (msg) => {
+            if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+        });
+        await openRoute(page, '/panzoom-restore', '.mustry-panzoom');
+        return { ctx, page };
+    };
+    const transform = (page: Page) => page.locator('.mustry-pz-content').evaluate((e) =>
+        (e as HTMLElement).style.transform);
+    const first = await open();
+    const badge = first.page.locator('.mustry-pz-zoom-badge');
+    // start clean (a failed earlier run may have left a saved view)
+    await first.page.getByRole('button', { name: 'Forget my view' }).click();
+    await expect(first.page.getByText(/forgets=1$/)).toBeVisible();
+    await first.page.locator('select.mustry-pz-poi-select').selectOption('Pump 3');
+    await expect(badge).toHaveText('150%');
+    await expect(first.page.getByText(/^saves=1 /)).toBeVisible();
+    const left = await transform(first.page);
+    await first.ctx.close();
+
+    const second = await open();
+    await expect(second.page.locator('.mustry-pz-zoom-badge')).toHaveText('150%');
+    await expect.poll(() => transform(second.page)).toBe(left);
+    // forgetting clears the gateway-wide store: the next session opens at home
+    await second.page.getByRole('button', { name: 'Forget my view' }).click();
+    await expect(second.page.getByText(/forgets=1$/)).toBeVisible();
+    await second.ctx.close();
+    const third = await open();
+    await expect(third.page.locator('.mustry-pz-zoom-badge')).not.toHaveText('150%');
+    await expect.poll(() => transform(third.page)).not.toBe(left);
+    await third.ctx.close();
+    expect(errors, 'the sessions must not log errors').toEqual([]);
 });
