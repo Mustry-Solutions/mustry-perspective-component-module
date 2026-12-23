@@ -85,7 +85,7 @@ skill). See [`ops/verify/README.md`](ops/verify/README.md).
 1. Branch off `main` (`feature/…`, `fix/…`, `docs/…`).
 2. Make your change **with tests** (jest for pure logic, Playwright for
    rendered behavior) and a `CHANGELOG.md` entry under `## [Unreleased]`.
-3. Open a PR. The two required checks, **Build & test** and
+3. Open a PR. The three required checks, **Lint**, **Build & test** and
    **E2E smoke (Playwright)**, must pass.
 4. A maintainer squash-merges. `main` is always releasable.
 
