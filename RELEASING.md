@@ -5,11 +5,12 @@ This repo follows **GitHub Flow** with tag-driven releases.
 ## Day-to-day flow
 
 1. Branch off `main` for any change (`git switch -c feature/…`).
-2. Open a pull request. CI (**Build & test** + **E2E smoke**) must pass.
+2. Open a pull request. CI (**Lint**, **Build & test** and
+   **E2E smoke (Playwright)**) must pass.
 3. Squash-merge into `main`. `main` is always releasable.
 
 Direct pushes to `main` are blocked by branch protection — everything goes
-through a PR, and the two CI checks are required to merge.
+through a PR, and the three required CI checks must pass to merge.
 
 ## Cutting a release
 
@@ -33,6 +34,8 @@ Releases are driven entirely by an annotated git tag `vX.Y.Z`.
      **plain `x.y.z` tags only** (apart from the beta builds below): other
      prerelease suffixes are rejected because Ignition's `module.xml` version
      parser is numeric-only,
+   - checks that the changelog has a non-empty `[0.2.0]` section and stops
+     before it builds anything if not, so do step 1 before tagging,
    - builds and **signs** the `.modl` (which carries `license.html`, the
      install-time EULA) and verifies the signature landed,
    - builds the branded **user-manual PDF** (`scripts/build_manual_pdf.sh`
@@ -41,8 +44,7 @@ Releases are driven entirely by an annotated git tag `vX.Y.Z`.
      signed `.modl` and the manual PDF, then flips it public — using the
      changelog's `[0.2.0]` section as the notes (`ops/changelog-notes.py`
      folds each `###` entry into a collapsible block titled with its
-     heading). If that section is missing or empty, the workflow stops
-     before creating the release, so do step 1 before tagging.
+     heading).
 
 4. **Bump the dev version.** In a follow-up PR, set the fallback version in
    `build.gradle.kts` to the next patch as a SNAPSHOT (after `v0.2.0`:
@@ -50,8 +52,9 @@ Releases are driven entirely by an annotated git tag `vX.Y.Z`.
    left on the old number would claim to be the release it follows and
    install as a downgrade.
 
-The tag should point at a commit already on `main` (hence already green — the
-release build signs the artifact rather than re-running the e2e gateway).
+The tag must point at a commit already on `main` (hence already green: the
+release build signs the artifact rather than re-running the e2e gateway). The
+workflow stops before it builds anything if the commit isn't on `main`.
 
 Versioning is semver; pre-1.0 the prop schemas may still change (the CI schema
 guard flags removed/renamed keys — see `CHANGELOG.md`).

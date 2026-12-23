@@ -21,6 +21,8 @@ export interface PanZoomProps {
     zoomStep: number;
     wheelZoom: boolean;
     doubleClickZoom: boolean;
+    boxZoom: boolean;    // config.zoom.box: shift + mouse drag zooms to fit a rectangle
+    locked: boolean;     // config.locked: no user gesture moves the viewport; scripts still do
     showControls: boolean;
     locale: string;
     flyToMs: number;     // externally-written state.zoom/center animate over this; 0 = snap
@@ -61,6 +63,8 @@ export function mapPanZoomProps(tree: PropReader): PanZoomProps {
         zoomStep: Math.min(3, Math.max(1.05, num('config.zoom.step', 1.25))),
         wheelZoom: tree.readBoolean('config.zoom.wheel', true),
         doubleClickZoom: tree.readBoolean('config.zoom.doubleClick', true),
+        boxZoom: tree.readBoolean('config.zoom.box', true),
+        locked: tree.readBoolean('config.locked', false),
         showControls: tree.readBoolean('config.showControls', true),
         locale: tree.readString('config.locale', ''),
         flyToMs: Math.min(5000, Math.max(0, num('config.flyToMs', 350))),

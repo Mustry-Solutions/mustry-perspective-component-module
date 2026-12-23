@@ -60,6 +60,10 @@
    "viewPath": "PanZoomDemo",
    "viewParams": {}
   },
+  "/panzoom-locked": {
+   "viewPath": "PanZoomLocked",
+   "viewParams": {}
+  },
   "/picker": {
    "viewPath": "Main",
    "viewParams": {}
