@@ -4,7 +4,8 @@
 // for where a shortcode may stand are in emojiLogic.ts.
 import { Extension, InputRule } from '@tiptap/core';
 import { closeHistory, isHistoryTransaction } from '@tiptap/pm/history';
-import { PluginKey } from '@tiptap/pm/state';
+import { PluginKey, Transaction } from '@tiptap/pm/state';
+import { ReplaceStep } from '@tiptap/pm/transform';
 import { Suggestion } from '@tiptap/suggestion';
 import { completeShortcode, partialShortcode } from './emojiLogic';
 import { BOUND_CONTENT_KEY, SuggestionHooks, popupRender } from './richTextExtensions';
@@ -19,6 +20,14 @@ export interface EmojiHooks extends SuggestionHooks {
     find: (shortcode: string) => string | null;
 }
 
+/** Whether `tr` put text right before the cursor, as typing does. A list
+ *  button, an indent or a join changes the document around older text. */
+function insertsAtCursor(tr: Transaction): boolean {
+    return tr.steps.some((step, i) => step instanceof ReplaceStep
+        && step.slice.content.textBetween(0, step.slice.content.size) !== ''
+        && tr.mapping.slice(i + 1).map(step.from + step.slice.size) === tr.selection.from);
+}
+
 /**
  * Emoji by shortcode: typing the closing colon of a known `:shortcode:`
  * replaces it with the emoji, and `:` plus two characters opens the popup.
@@ -30,7 +39,7 @@ export interface EmojiHooks extends SuggestionHooks {
 export function emojiShortcodes(hooks: EmojiHooks): Extension {
     return Extension.create({
         name: 'emojiShortcodes',
-        priority: 101, // ahead of the keymaps (100): Enter picks, not splits
+        priority: 101, // ahead of the keymaps (100), for the popup's keys
         addInputRules() {
             return [new InputRule({
                 find: (before) => {
@@ -62,15 +71,20 @@ export function emojiShortcodes(hooks: EmojiHooks): Extension {
                     };
                 },
                 allow: ({ editor }) => hooks.active() && editor.view.hasFocus(),
-                // Opens only for text being typed: not when the cursor lands
-                // behind older text, nor for a paste, a bound note or what an
-                // undo gave back, where Enter would replace that text. And no
-                // "No matches" box: a colon is mostly just a colon.
-                shouldShow: ({ editor, query, transaction: tr }) => {
-                    const typedOrOpen = tr.docChanged
-                        ? !isHistoryTransaction(tr) && !tr.getMeta('paste') && !tr.getMeta(BOUND_CONTENT_KEY)
-                        : !!EMOJI_SUGGESTION_KEY.getState(editor.state)?.active;
-                    return typedOrOpen && hooks.items(query).length > 0;
+                // Opens only for text being typed, not when the cursor lands
+                // behind older text or something other than typing changes the
+                // note around it, and then stays with that query. No "No
+                // matches" box either: a colon is mostly just a colon.
+                shouldShow: ({ editor, range, query, transaction }) => {
+                    // A plugin's follow-up belongs to the change it follows.
+                    const tr: Transaction = transaction.getMeta('appendedTransaction') || transaction;
+                    if (isHistoryTransaction(tr) || tr.getMeta('paste') || tr.getMeta(BOUND_CONTENT_KEY)) {
+                        return false;
+                    }
+                    // The state before this change.
+                    const open = EMOJI_SUGGESTION_KEY.getState(editor.state);
+                    const sameQuery = !!open?.active && tr.mapping.map(open.range.from) === range.from;
+                    return (sameQuery || insertsAtCursor(tr)) && hooks.items(query).length > 0;
                 },
                 items: ({ query }) => hooks.items(query),
                 command: ({ editor, range, props }) => {

@@ -195,6 +195,66 @@ describe('text that merely contains colons stays as typed', () => {
     });
 });
 
+describe('older text ending in a partial shortcode opens no popup', () => {
+    /** The position right after the first `text` in the note. */
+    const after = (text: string): number => {
+        let at = -1;
+        editor().state.doc.descendants((n, pos) => {
+            if (at < 0 && n.isText && n.text!.includes(text)) {
+                at = pos + n.text!.indexOf(text) + text.length;
+            }
+        });
+        return at;
+    };
+
+    it('the Bulleted list button', async () => {
+        start('<p>old :wa</p>');
+        press('Bulleted list');
+        expect(editor().getHTML()).toBe('<ul><li><p>old :wa</p></li></ul>');
+        expect(await options()).toEqual([]);
+    });
+
+    it('Tab to indent a list item', async () => {
+        start('<ul><li><p>a</p></li><li><p>old :wa</p></li></ul>');
+        editor().commands.setTextSelection(after(':wa'));
+        expect(key('Tab')).toBe(true);
+        expect(editor().getHTML()).toBe('<ul><li><p>a</p><ul><li><p>old :wa</p></li></ul></li></ul>');
+        expect(await options()).toEqual([]);
+    });
+
+    it.each([
+        ['paragraphs', '<p>old :wa</p><p>next</p>'],
+        ['list items', '<ul><li><p>old :wa</p></li><li><p>next</p></li></ul>'],
+        ['a list and a paragraph', '<ul><li><p>old :wa</p></li></ul><p>next</p>']
+    ])('Backspace joining %s', async (_name, content) => {
+        start(content);
+        editor().commands.setTextSelection(after('next') - 4);
+        for (let i = 0; i < 3 && !shown().includes(':wanext'); i++) {
+            key('Backspace');
+            expect(await options()).toEqual([]);
+        }
+        expect(shown()).toContain(':wanext');
+    });
+
+    it('moving there from a query that has the popup open', async () => {
+        start('<p>old :wa and</p>');
+        type(' :fir');
+        expect(await options()).toEqual(['🔥fire']);
+        editor().commands.setTextSelection(after(':wa'));
+        expect(await options()).toEqual([]);
+        expect(popups()).toBe(0);
+    });
+
+    it('typing on there does open it, and Backspace in an open query keeps it open', async () => {
+        start('<p>old :wa</p>');
+        type('r');
+        expect(await options()).toEqual(['⚠️warning']);
+        editor().commands.deleteRange({ from: 8, to: 9 });
+        expect(shown()).toBe('old :wa');
+        expect(await options()).toEqual(['⚠️warning']);
+    });
+});
+
 describe('the : popup', () => {
     it('opens at two characters and narrows as you type', async () => {
         start();
