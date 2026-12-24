@@ -65,10 +65,8 @@ export function mapRteProps(tree: PropertyTree): RichTextProps {
                 return { label: String(o.label ?? ''), src: String(o.src ?? '') };
             })
             .filter((e: { label: string; src: string }) => e.src.length > 0),
-        symbolGroups: resolveSymbolGroups(readSymbolConfig({
-            mode: tree.readString('config.symbols.mode', 'extend'),
-            groups: tree.readArray('config.symbols.groups', [])
-        }), symbolGroupNames(locale)),
+        // Read whole: a path through it throws when a bad-quality binding made it null.
+        symbolGroups: resolveSymbolGroups(readSymbolConfig(tree.read('config.symbols')), symbolGroupNames(locale)),
         mentionables: readMentionables(tree.readArray('data.mentionables', [])),
         palette: {
             color: resolvePalette('color', tree.readArray('config.palette.color', []), rtePaletteNames(locale)),
