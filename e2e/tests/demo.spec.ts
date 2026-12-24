@@ -92,9 +92,9 @@ test('demo handover: saving a note with a mention keeps it and lists who was not
 
     // The seeded note: its one mention is the one person on the list, and its
     // colour, highlight and symbols survive the editor's schema.
-    await expect(chips).toHaveText(['@Jane Doe']);
+    await expect(chips).toHaveText(['@Quality team']);
     await expect(notified).toHaveCount(1);
-    await expect(notified).toContainText('Maintenance on call');
+    await expect(notified).toContainText('QA lab');
     await expect(display.locator('span[style*="color"]')).toHaveText('vibration trending up');
     await expect(display.locator('mark')).toHaveText('PM planned 13:00');
     await expect(display).toContainText('68 °C');
@@ -115,15 +115,17 @@ test('demo handover: saving a note with a mention keeps it and lists who was not
     await addMention(' Late shift lead:', 'mia', 'Mia Vermeer');
     await expect(notified).toHaveCount(2);
     await expect(notified.first()).toContainText('Mia Vermeer');
+    // The save script stamped the row: a date and a time, not an empty cell.
+    await expect(notified.first().locator('.mustry-dg-cell').first()).toHaveText(/\d{1,2}:\d{2}/);
 
-    // The second save still mentions Mia and Jane: only Kiran is new.
-    await addMention(' Planning:', 'kir', 'Kiran Patel');
+    // The second save still mentions Mia and the Quality team: only Jane is new.
+    await addMention(' Maintenance:', 'jane', 'Jane Doe');
     await expect(notified).toHaveCount(3);
-    await expect(notified).toContainText(['Kiran Patel', 'Mia Vermeer', 'Jane Doe']);
+    await expect(notified).toContainText(['Jane Doe', 'Mia Vermeer', 'Quality team']);
 
     // Both live in the session store, so they are still there after a reload.
     await openDemo(page, '/handover', '.mustry-rte');
-    await expect(chips).toHaveText(['@Mia Vermeer', '@Kiran Patel', '@Jane Doe']);
+    await expect(chips).toHaveText(['@Mia Vermeer', '@Jane Doe', '@Quality team']);
     await expect(notified).toHaveCount(3);
 });
 

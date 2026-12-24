@@ -290,17 +290,17 @@
             "field": "ts",
             "header": "Notified at",
             "type": "datetime",
-            "width": 180
+            "width": 200
           },
           {
             "field": "name",
             "header": "Name",
-            "width": 220
+            "width": 240
           },
           {
             "field": "role",
             "header": "Role",
-            "width": 300
+            "width": 438
           }
         ]
       }
