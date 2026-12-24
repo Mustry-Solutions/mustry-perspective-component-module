@@ -74,11 +74,13 @@ describe('undo after another document is bound', () => {
     });
 
     it('starts over on Discard too', () => {
-        show('first');
-        view().dispatch({ changes: { from: 0, insert: 'x' } });
+        show('first\nline');
+        view().dispatch({ changes: { from: 0, to: 6 } });
         (container.querySelector('.mustry-commit-discard') as HTMLElement).click();
-        expect(shown()).toBe('first');
+        expect(shown()).toBe('first\nline');
         expect(button('Undo').disabled).toBe(true);
+        button('Undo').click();
+        expect(shown()).toBe('first\nline');
     });
 
     // CodeMirror holds some mobile keystrokes back for a frame.
