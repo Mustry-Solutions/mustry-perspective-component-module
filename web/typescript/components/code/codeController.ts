@@ -85,6 +85,7 @@ export class CodeController {
     private tabComp = new Compartment();
     private placeholderComp = new Compartment();
     private langComp = new Compartment();
+    private historyComp = new Compartment();
 
     constructor(opts: CodeControllerOpts) {
         this.view = new EditorView({
@@ -94,7 +95,7 @@ export class CodeController {
                 extensions: [
                     this.gutterComp.of(opts.lineNumbers ? [lineNumbers(), highlightActiveLineGutter(), foldGutter()] : []),
                     this.wrapComp.of(opts.lineWrapping ? [EditorView.lineWrapping] : []),
-                    history(),
+                    this.historyComp.of(history()),
                     bracketMatching(),
                     indentOnInput(),
                     highlightActiveLine(),
@@ -153,10 +154,14 @@ export class CodeController {
 
     /** Replace the document (external/bound content — NOT undoable: without the
      *  history opt-out, the binding's arrival becomes an undo step and Ctrl-Z
-     *  could blank the document). */
+     *  could blank the document). The history of the document it replaces goes
+     *  too, or undo would bring that one's text into this one: taking the
+     *  extension out and putting it back is CodeMirror's way to clear it. */
     setCode(code: string): void {
+        this.view.dispatch({ effects: this.historyComp.reconfigure([]) });
         this.view.dispatch({
             changes: { from: 0, to: this.view.state.doc.length, insert: code },
+            effects: this.historyComp.reconfigure(history()),
             annotations: Transaction.addToHistory.of(false)
         });
     }

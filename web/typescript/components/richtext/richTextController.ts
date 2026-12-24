@@ -7,7 +7,7 @@
 // the schema) in richTextExtensions.ts.
 import { Editor } from '@tiptap/core';
 import { Node as PMNode } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
+import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { Mentionable, imageSrcWithinPolicy, mentionIdsOf, sanitizeUrl } from './richTextLogic';
 import { exitSuggestion } from '@tiptap/suggestion';
 import {
@@ -148,9 +148,14 @@ export class RichTextController {
 
     /** Replace the document (external/bound content — no user-update event, and
      *  NOT undoable: without the history opt-out, the binding's arrival becomes
-     *  an undo step and Ctrl-Z could blank the document). Marked as bound, so
-     *  charLimit lets it through. */
+     *  an undo step and Ctrl-Z could blank the document). The history of the
+     *  document it replaces goes too, or undo would bring that one's text into
+     *  this one. Marked as bound, so charLimit lets it through. */
     setContent(html: string): void {
+        // A new state is ProseMirror's way to clear the history. Before the
+        // new content, so the toolbar follows from that transaction.
+        const { state, view } = this.editor;
+        view.updateState(EditorState.create({ doc: state.doc, selection: state.selection, plugins: state.plugins }));
         this.editor.chain()
             .command(({ tr }) => {
                 tr.setMeta('addToHistory', false).setMeta(BOUND_CONTENT_KEY, true);

@@ -159,6 +159,44 @@ describe('undo in a bound note over config.charLimit (#372)', () => {
     });
 });
 
+describe('undo after another note is bound', () => {
+    const undoButton = (): HTMLButtonElement => container.querySelector('button[aria-label="Undo"]') as HTMLButtonElement;
+
+    it('does not bring text of the saved note into the next one', () => {
+        show('<p>first paragraph</p><p>rest</p>');
+        deleteRange(0, 17);
+        expect(shown()).toBe('rest');
+        (container.querySelector('.mustry-commit-save') as HTMLElement).click();
+        show(SHORT);
+        expect(undoButton().disabled).toBe(true);
+        press('Undo');
+        expect(shown()).toBe('short');
+        expect(markedChanged()).toBe(false);
+    });
+
+    it('still undoes what was typed since, and stops at the bound note', () => {
+        show(LONG);
+        typeAtEnd(' (seen)');
+        (container.querySelector('.mustry-commit-save') as HTMLElement).click();
+        show(SHORT);
+        typeAtEnd('!');
+        expect(shown()).toBe('short!');
+        press('Undo');
+        expect(shown()).toBe('short');
+        press('Undo');
+        expect(shown()).toBe('short');
+    });
+
+    it('keeps the history when the binding returns the saved note', () => {
+        show(SHORT);
+        typeAtEnd('!');
+        (container.querySelector('.mustry-commit-save') as HTMLElement).click();
+        show('<p>short!</p>');
+        press('Undo');
+        expect(shown()).toBe('short');
+    });
+});
+
 describe('switching config.enabled (#366)', () => {
     it('leaves an untouched note unchanged, and the next note is followed', () => {
         show(SHORT, { enabled: true });
