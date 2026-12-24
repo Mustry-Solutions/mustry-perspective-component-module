@@ -50,6 +50,26 @@ function typeAtEnd(text: string): void {
     editor.commands.insertContentAt(editor.state.doc.content.size - 1, text);
 }
 
+/** The paste event a browser fires (jsdom has no ClipboardEvent). */
+function pasteAtEnd(text: string): void {
+    const dom = container.querySelector('.ProseMirror')!;
+    const { editor } = dom as unknown as
+        { editor: { state: { doc: { content: { size: number } } }; commands: { setTextSelection(pos: number): void } } };
+    editor.commands.setTextSelection(editor.state.doc.content.size - 1);
+    const clipboardData = { items: [], files: [], getData: (type: string) => (type === 'text/plain' ? text : '') };
+    dom.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData }));
+}
+
+function deleteRange(from: number, to: number): void {
+    const { editor } = container.querySelector('.ProseMirror') as unknown as
+        { editor: { commands: { deleteRange(range: { from: number; to: number }): void } } };
+    editor.commands.deleteRange({ from, to });
+}
+
+function press(label: 'Undo' | 'Redo'): void {
+    (container.querySelector(`button[aria-label="${label}"]`) as HTMLElement).click();
+}
+
 beforeEach(() => {
     container = document.body.appendChild(document.createElement('div'));
     outputs = {};
@@ -86,6 +106,56 @@ describe('bound content over config.charLimit (#365)', () => {
         show(LONG, limit);
         typeAtEnd('!');
         expect(shown()).toBe('this one is much longer');
+    });
+});
+
+describe('undo in a bound note over config.charLimit (#372)', () => {
+    const limit = { charLimit: 10 };
+
+    it('restores what the operator deleted, and redo deletes it again', () => {
+        show(LONG, limit);
+        deleteRange(1, 6);
+        expect(shown()).toBe('one is much longer');
+        press('Undo');
+        expect(shown()).toBe('this one is much longer');
+        press('Redo');
+        expect(shown()).toBe('one is much longer');
+    });
+
+    it('restores the note after it was cleared and typed over', () => {
+        show(SHORT, limit);
+        show(LONG, limit);
+        clearNote();
+        typeAtEnd('new');
+        expect(shown()).toBe('new');
+        press('Undo');
+        expect(shown()).toBe('this one is much longer');
+    });
+
+    it('typing and pasting stay refused after the undo', () => {
+        show(LONG, limit);
+        deleteRange(1, 6);
+        press('Undo');
+        typeAtEnd('!');
+        expect(shown()).toBe('this one is much longer');
+        pasteAtEnd('!');
+        expect(shown()).toBe('this one is much longer');
+        // A paste that fits does go in, so the one above was refused.
+        clearNote();
+        pasteAtEnd('fits');
+        expect(shown()).toBe('fits');
+    });
+
+    // The history outlives a bound note: a paragraph deleted from the start
+    // of the previous one still maps to the start of the next.
+    it('does not push the next note over the limit with text from the previous one', () => {
+        show('<p>a long first paragraph</p><p>rest</p>', limit);
+        deleteRange(0, 24);
+        expect(shown()).toBe('rest');
+        (container.querySelector('.mustry-commit-save') as HTMLElement).click();
+        show(SHORT, limit);
+        press('Undo');
+        expect(shown()).toBe('short');
     });
 });
 

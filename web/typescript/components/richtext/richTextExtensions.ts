@@ -12,6 +12,7 @@ import Highlight from '@tiptap/extension-highlight';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import Mention from '@tiptap/extension-mention';
 import { Node as PMNode, TagParseRule } from '@tiptap/pm/model';
+import { isHistoryTransaction } from '@tiptap/pm/history';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { SuggestionKeyDownProps, SuggestionProps } from '@tiptap/suggestion';
 import {
@@ -409,15 +410,28 @@ export function mentionLabelPlugin(labelFor: (id: string) => string | null): Plu
 // CharacterCount refuses any transaction that takes the document over the
 // limit, so an over-limit note bound while another was open never reached the
 // editor (#365). Bound content is always shown; the limit is for the operator.
+// It refused undo in such a note too, since undo makes it longer again (#372).
+// Undo and redo may go up to the size of the bound note: that covers all they
+// can restore of it. Not further, because the history outlives a bound note,
+// and text deleted from the previous one could be put back into this one.
 const TypingLimit = CharacterCount.extend({
     addProseMirrorPlugins() {
         const { parent } = this as unknown as { parent?: () => Plugin[] };
-        return (parent?.() || []).map((plugin) => new Plugin({
-            ...plugin.spec,
-            filterTransaction: (tr, state) => tr.getMeta(BOUND_CONTENT_KEY) === true
-                || !plugin.spec.filterTransaction
-                || plugin.spec.filterTransaction.call(plugin, tr, state)
-        }));
+        return (parent?.() || []).map((plugin) => {
+            const limited: Plugin<number> = new Plugin<number>({
+                ...plugin.spec,
+                /** The size of the note as it was bound. */
+                state: {
+                    init: (_config, state) => docChars(state.doc),
+                    apply: (tr, size) => (tr.getMeta(BOUND_CONTENT_KEY) === true ? docChars(tr.doc) : size)
+                },
+                filterTransaction: (tr, state) => tr.getMeta(BOUND_CONTENT_KEY) === true
+                    || !plugin.spec.filterTransaction
+                    || plugin.spec.filterTransaction.call(plugin, tr, state)
+                    || (isHistoryTransaction(tr) && docChars(tr.doc) <= (limited.getState(state) ?? 0))
+            });
+            return limited;
+        });
     }
 });
 

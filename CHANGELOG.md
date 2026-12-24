@@ -127,6 +127,9 @@ deliberate decision, never an accident.
   editor already held a note within the limit. The previous note stayed on
   screen, so an edit and a Save could write it over the new one. Discard had
   the same problem. The limit now applies to the operator's edits only (#365).
+- Rich Text Editor: undo did nothing after deleting part of a bound note that
+  was still over `config.charLimit`. Undo and redo now restore it; typing and
+  pasting over the limit stay refused (#372).
 - Rich Text Editor: switching `config.enabled` marked an untouched note as
   changed, after which the next bound note was not shown. In display mode it
   fired `onTaskToggle` without a toggle (#366).
