@@ -130,3 +130,59 @@ test('popover: tapping the field opens the keyboard; Enter commits and closes', 
     await expect(page.locator('.mustry-kbd-trigger .mustry-kbd-trigger-text')).toContainText('ab');
     await expect(page.getByText(/popover onCommit value="[^"]*ab"/)).toBeVisible();
 });
+
+test('text: the symbols layer types units whole and returns to the letters (#286)', async ({ page }) => {
+    await openRoute(page, '/keyboard', '.mustry-keyboard');
+    await txtKey(page, '?123').click();
+    await txtKey(page, '4').click();
+    await txtKey(page, 'Symbols').click();
+    await txtKey(page, 'Resistance').click();
+    await txtKey(page, 'kΩ').click();
+    await expect(txtValue(page)).toHaveText('4kΩ');
+
+    // Backspace takes one character, the arrows step through the groups.
+    await txtKey(page, '⌫').click();
+    await expect(txtValue(page)).toHaveText('4k');
+    await txtKey(page, 'Next group').click();
+    await expect(txtKey(page, 'Capacitance')).toHaveAttribute('aria-pressed', 'true');
+    await txtKey(page, 'µF').click();
+
+    await txtKey(page, 'ABC').click();
+    await expect(txtKey(page, 'q')).toBeVisible();
+    await txtKey(page, 'Enter').click();
+    await expect(page.getByText('text: "4kµF"')).toBeVisible();
+    await expect(page.getByText(/text onCommit value="4kµF"/)).toBeVisible();
+});
+
+test('text: the symbols layer keeps the keyboard inside its box, with full-height keys (#286)', async ({ page }) => {
+    await openRoute(page, '/keyboard', '.mustry-keyboard');
+    await txtKey(page, 'Symbols').click();
+    // Stepping back from the first group wraps to the last, scrolled into view.
+    await txtKey(page, 'Previous group').click();
+    await expect(txtKey(page, 'Flow')).toHaveAttribute('aria-pressed', 'true');
+    await expect(txtKey(page, 'Flow')).toBeInViewport({ ratio: 0.9 });
+
+    const board = (await page.locator('.mustry-kbd--text').boundingBox())!;
+    for (const name of ['m³/h', 'Enter', 'Next group']) {
+        const key = (await txtKey(page, name).boundingBox())!;
+        expect(key.height).toBeGreaterThanOrEqual(44);
+        expect(key.width).toBeGreaterThanOrEqual(43);
+        expect(key.y + key.height).toBeLessThanOrEqual(board.y + board.height);
+        expect(key.x + key.width).toBeLessThanOrEqual(board.x + board.width);
+    }
+});
+
+test('popover: the symbols layer works in the panel and keeps its height (#286)', async ({ page }) => {
+    await openRoute(page, '/keyboard', '.mustry-keyboard');
+    await page.locator('.mustry-kbd-trigger').click();
+    const panel = page.locator('.mustry-kbd-popover');
+    const key = (name: string) => panel.getByRole('button', { name, exact: true });
+    const before = (await panel.boundingBox())!;
+    await key('Symbols').click();
+    await key('Temperature').click();
+    await key('°C').click();
+    expect((await panel.boundingBox())!.height).toBeCloseTo(before.height, 0);
+    await key('Enter').click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator('.mustry-kbd-trigger .mustry-kbd-trigger-text')).toContainText('°C');
+});
