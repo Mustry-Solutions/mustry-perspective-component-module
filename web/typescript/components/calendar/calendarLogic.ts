@@ -148,6 +148,9 @@ export function isOccurrence(ev: CalEvent): boolean {
     return occurrenceOf(ev) !== null;
 }
 
+/** A background band takes nobody's time, so both exports count it as free. */
+const isFree = (ev: CalEvent): boolean => ev.display === 'background' || ev.busy === false;
+
 /** Serialise events to CSV text (one row per event, CRLF line endings). Recurring
  *  series definitions ride along as-is (not expanded into occurrences); a series
  *  bound via both sources exports once (dedupe by id). Imports may read by
@@ -181,7 +184,7 @@ export function eventsToCsv(events: CalEvent[], recurringEvents: CalEvent[] = []
             ev.calendarId || '',
             ev.location || '',
             ev.url || '',
-            ev.busy === false ? 'false' : 'true'   // unset = busy
+            isFree(ev) ? 'false' : 'true'   // unset = busy
         ].map((c) => csvCell(String(c))).join(','));
     }
     return rows.join('\r\n');
@@ -204,7 +207,7 @@ export function eventsToIcs(
         category: ev.category ? labelOf.get(ev.category) || ev.category : undefined,
         location: ev.location,
         url: safeEventUrl(ev.url) || undefined,
-        transparent: ev.display === 'background' || ev.busy === false,
+        transparent: isFree(ev),
         rrule: ev.rrule
     }));
     return buildIcs(items, opts);

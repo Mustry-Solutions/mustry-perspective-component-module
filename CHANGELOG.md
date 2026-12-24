@@ -117,7 +117,7 @@ deliberate decision, never an accident.
   bound or pasted. Adds the TipTap Highlight extension to the bundle (#287).
 - Calendar: the CSV export has four new columns at the end of each row:
   `calendarId`, `location`, `url` and `busy` (`true` unless the event is marked
-  free) (#368).
+  free or is a background band) (#368).
 
 ### Changed
 - The component reference moved out of the README into one page per component

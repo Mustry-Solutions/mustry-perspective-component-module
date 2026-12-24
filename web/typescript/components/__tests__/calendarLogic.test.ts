@@ -558,6 +558,11 @@ describe('eventsToCsv', () => {
         expect(lines[3]).toBe('r1,Handover,2026-06-01,,false,,,,,"{""freq"":""daily""}",line-2,,,true');
     });
 
+    it('exports a background band as free, like the .ics (#368)', () => {
+        const csv = eventsToCsv([{ id: '1', title: 'Shift', start: '2026-06-24T06:00', display: 'background' }]);
+        expect(csv.split('\r\n')[1]).toMatch(/,false$/);
+    });
+
     it('quotes and formula-guards the calendar, location and link (#368)', () => {
         const csv = eventsToCsv([{ id: '1', title: 'A', start: 's', calendarId: '@cal', location: '=1+1, "Hall"', url: '-x' }]);
         expect(csv.split('\r\n')[1]).toBe(`1,A,s,,false,,,,,,'@cal,"'=1+1, ""Hall""",'-x,true`);
