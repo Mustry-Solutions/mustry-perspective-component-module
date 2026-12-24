@@ -65,7 +65,7 @@ export class RichTextController {
                 // Pasted image FILES embed as size-capped data URIs; oversized
                 // or non-image pastes fall through to default handling.
                 handlePaste: (_view, e: ClipboardEvent) => {
-                    if (!f.image || !opts.editable || !e.clipboardData) {
+                    if (!f.image || !this.editor.isEditable || !e.clipboardData) {
                         return false;
                     }
                     const items = Array.from(e.clipboardData.items).filter((i) => i.type.startsWith('image/'));
@@ -79,7 +79,8 @@ export class RichTextController {
                     const reader = new FileReader();
                     reader.onload = () => {
                         const src = imageSrcWithinPolicy(String(reader.result || ''), opts.maxImageKb);
-                        if (src) {
+                        // The editor may have been disabled during the read.
+                        if (src && this.editor.isEditable) {
                             this.editor.chain().focus().setImage({ src }).run();
                         }
                     };
