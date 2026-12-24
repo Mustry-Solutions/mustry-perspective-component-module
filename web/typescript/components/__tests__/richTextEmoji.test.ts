@@ -376,6 +376,13 @@ describe('config', () => {
         expect(shown()).toBe('<b>x</b>');
     });
 
+    it.each([[null], ['x'], [5], [[]], [{ mode: null, items: null }], [{ items: 'x' }], [{ items: { 0: 'x' } }]])(
+        'a config.emoji of %j, as a bad-quality binding gives, leaves the built-in set', (emoji) => {
+            start('<p>note</p>', { emoji });
+            type(' :fire:');
+            expect(shown()).toBe('note 🔥');
+        });
+
     it('config.locale and config.labels name the list', async () => {
         start('', { locale: 'nl' });
         type(':fir');
@@ -387,17 +394,17 @@ describe('config', () => {
 });
 
 describe('resolveEmoji: config.emoji merged into the built-in table', () => {
-    const codes = (mode: string, items: unknown[]): string[] => resolveEmoji(mode, items).map((e) => e.shortcode);
+    const codes = (mode: string, items: unknown[]): string[] => resolveEmoji({ mode, items }).map((e) => e.shortcode);
 
     it('nothing configured: the built-in table', () => {
-        expect(resolveEmoji('extend', [])).toEqual(DEFAULT_EMOJI);
-        expect(resolveEmoji('extend', undefined)).toEqual(DEFAULT_EMOJI);
+        expect(resolveEmoji({ mode: 'extend', items: [] })).toEqual(DEFAULT_EMOJI);
+        expect(resolveEmoji(undefined)).toEqual(DEFAULT_EMOJI);
     });
 
     it('extend updates in place, adds at the end, and an empty emoji removes', () => {
-        const out = resolveEmoji('extend', [
+        const out = resolveEmoji({ mode: 'extend', items: [
             { shortcode: ':Warning:', emoji: '🔺' }, { shortcode: 'pump', emoji: '⛽' }, { shortcode: 'fire', emoji: '' }
-        ]);
+        ] });
         expect(out[0]).toEqual({ shortcode: 'warning', emoji: '🔺' });
         expect(out[out.length - 1]).toEqual({ shortcode: 'pump', emoji: '⛽' });
         expect(out.some((e) => e.shortcode === 'fire')).toBe(false);
@@ -405,9 +412,14 @@ describe('resolveEmoji: config.emoji merged into the built-in table', () => {
     });
 
     it('replace keeps only the entries; a built-in shortcode alone brings its emoji back', () => {
-        expect(resolveEmoji('replace', [{ shortcode: 'pump', emoji: '⛽' }, { shortcode: 'fire' }, { shortcode: 'nosuch' }]))
+        expect(resolveEmoji({ mode: 'replace', items: [{ shortcode: 'pump', emoji: '⛽' }, { shortcode: 'fire' }, { shortcode: 'nosuch' }] }))
             .toEqual([{ shortcode: 'pump', emoji: '⛽' }, { shortcode: 'fire', emoji: '🔥' }]);
         expect(codes('replace', [])).toEqual([]);
+    });
+
+    it('an emoji that is not a string counts as left out', () => {
+        expect(resolveEmoji({ mode: 'replace', items: [{ shortcode: 'pump', emoji: { a: 1 } }, { shortcode: 'five', emoji: 5 }, { shortcode: 'fire', emoji: {} }] }))
+            .toEqual([{ shortcode: 'fire', emoji: '🔥' }]);
     });
 
     it('drops an entry that could never be typed, or is not an entry', () => {

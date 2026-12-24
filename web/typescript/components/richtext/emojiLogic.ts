@@ -39,22 +39,25 @@ function cleanShortcode(raw: unknown): string {
  * by the rules of config.symbols (shared/symbols.ts). 'extend' starts from
  * the built-in table, 'replace' from an empty one. An entry whose shortcode
  * is already there updates it in place, any other is added at the end. An
- * empty `emoji` removes the entry; one left out keeps the emoji it has, so
- * in 'replace' a built-in shortcode alone brings that emoji back.
+ * empty `emoji` removes the entry; one left out (or not a string) keeps the
+ * emoji it has, so in 'replace' a built-in shortcode alone brings that emoji
+ * back. `raw` is what the prop tree holds; anything but an object counts as
+ * nothing configured.
  */
-export function resolveEmoji(mode: string, items: unknown[] | null | undefined): EmojiEntry[] {
+export function resolveEmoji(raw: unknown): EmojiEntry[] {
+    const cfg = (raw && typeof raw === 'object' ? raw : {}) as { mode?: unknown; items?: unknown };
     const list = new Map<string, string>();
-    if (mode !== 'replace') {
+    if (cfg.mode !== 'replace') {
         DEFAULT_EMOJI.forEach((e) => list.set(e.shortcode, e.emoji));
     }
-    (items || []).forEach((raw) => {
-        const o = (raw && typeof raw === 'object' ? raw : {}) as { shortcode?: unknown; emoji?: unknown };
+    (Array.isArray(cfg.items) ? cfg.items : []).forEach((item: unknown) => {
+        const o = (item && typeof item === 'object' ? item : {}) as { shortcode?: unknown; emoji?: unknown };
         const code = cleanShortcode(o.shortcode);
         if (!code) {
             return;
         }
-        if (o.emoji !== null && o.emoji !== undefined) {
-            list.set(code, String(o.emoji).trim());
+        if (typeof o.emoji === 'string') {
+            list.set(code, o.emoji.trim());
         } else if (!list.has(code)) {
             list.set(code, DEFAULT_EMOJI.find((e) => e.shortcode === code)?.emoji || '');
         }
@@ -72,8 +75,8 @@ export function findEmoji(list: EmojiEntry[], shortcode: string): string | null 
  * The popup's suggestions for what was typed after `:`, in the shape the
  * @mention popup shows. Shortcodes that start with the query come first, then
  * those with a later word that does ('check' finds white_check_mark). Unlike
- * a mention, no match in the middle of a word: Enter picks a suggestion, so
- * each loose match is ordinary text (' :on') that Enter would replace.
+ * a mention, no match in the middle of a word: most colons are ordinary text
+ * (' :on'), and each loose match would open the popup over it.
  */
 export function filterEmoji(list: EmojiEntry[], query: string, limit: number = MENTION_RESULTS): Mentionable[] {
     const words = (s: string): string => `_${fold(s).replace(/-/g, '_')}`;

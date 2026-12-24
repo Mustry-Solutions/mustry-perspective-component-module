@@ -73,7 +73,8 @@ export function mapRteProps(tree: PropertyTree): RichTextProps {
             groups: tree.readArray('config.symbols.groups', [])
         }), symbolGroupNames(locale)),
         mentionables: readMentionables(tree.readArray('data.mentionables', [])),
-        emojis: resolveEmoji(tree.readString('config.emoji.mode', 'extend'), tree.readArray('config.emoji.items', [])),
+        // Read whole: a path through it throws when a bad-quality binding made it null.
+        emojis: resolveEmoji(tree.read('config.emoji')),
         palette: {
             color: resolvePalette('color', tree.readArray('config.palette.color', []), rtePaletteNames(locale)),
             highlight: resolvePalette('highlight', tree.readArray('config.palette.highlight', []), rtePaletteNames(locale))
