@@ -118,6 +118,10 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
             }
             this.emitOutputs(cur, dirty);
         } else if (!this.state.dirty) {
+            // The saved draft has left the editor. Were it still remembered,
+            // its document coming back would pass for the write-back landing,
+            // and the editor would keep showing this one as a draft over it.
+            this.lastSaved = null;
             this.setEditorDoc(cur);
             this.emitOutputs(cur, false);
         } else {

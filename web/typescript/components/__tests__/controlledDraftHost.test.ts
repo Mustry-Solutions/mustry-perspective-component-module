@@ -120,6 +120,18 @@ describe('ControlledDraftHost bound-document round-trip', () => {
         expect(host.editorDoc).toBe('b');
         expect(host.state.dirty).toBe(false);
     });
+
+    it('going back to a note saved before, after showing another, follows it', () => {
+        const host = new FakeEditorHost('note A');
+        host.type('note A, edited');
+        host.save();
+        host.bind('note B');   // the operator moves on before the save is written back
+        host.bind('note A, edited');
+        expect(host.editorDoc).toBe('note A, edited');
+        expect(host.state.dirty).toBe(false);
+        expect(host.written['output.isDirty']).toBe(false);
+        expect(host.written['output.length']).toBe('note A, edited'.length);
+    });
 });
 
 // The rich text editor relabels a listed mention on its own (no user edit)
