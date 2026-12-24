@@ -71,15 +71,7 @@ export class MentionMenu extends React.Component<MentionMenuProps, MentionMenuSt
     show(p: Suggestion): void {
         const prev = this.suggestion;
         this.suggestion = p;
-        const next: Partial<MentionMenuState> = {
-            open: true,
-            items: p.items,
-            loading: p.loading,
-            // A new query starts over; the same query's results arriving
-            // keep the highlight where the arrows put it.
-            active: prev && prev.query === p.query ? Math.min(this.state.active, Math.max(0, p.items.length - 1))
-                : this.props.startUnselected ? -1 : 0
-        };
+        const next: Partial<MentionMenuState> = { open: true, items: p.items, loading: p.loading };
         if (!prev) {
             const src = this.props.themeSource();
             const at = p.clientRect ? p.clientRect() : null;
@@ -89,7 +81,14 @@ export class MentionMenu extends React.Component<MentionMenuProps, MentionMenuSt
                 next.left = at.left;
             }
         }
-        this.setState(next as MentionMenuState, () => {
+        this.setState((state) => ({
+            ...next as MentionMenuState,
+            // A new query starts over; the same query's results arriving
+            // keep the highlight where the arrows put it. Read from `state`:
+            // the previous call's update may not be in this.state yet.
+            active: prev && prev.query === p.query ? Math.min(state.active, Math.max(0, p.items.length - 1))
+                : this.props.startUnselected ? -1 : 0
+        }), () => {
             if (!this.unmountPopup && this.popEl && this.suggestion) {
                 this.unmountPopup = this.suggestion.mount(this.popEl, { onPosition: this.place });
             }

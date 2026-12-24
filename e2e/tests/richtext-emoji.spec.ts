@@ -56,6 +56,7 @@ test('richtext emoji: Enter with no row selected is a new line, Tab takes the fi
     await openEmpty(page);
     await page.keyboard.type('Valve open :no');
     await expect(options(page)).toHaveText([/no_entry/]);
+    await expect(options(page)).toHaveAttribute('aria-selected', 'false');
     await page.keyboard.press('Enter');
     await expect(popup(page)).toHaveCount(0);
     await expect(empty(page).locator('p')).toHaveText(['Valve open :no', '']);
@@ -76,7 +77,7 @@ test('richtext emoji: a mouse pick keeps the focus, next to an @mention', async 
     await expect(options(page)).toHaveText([/Kiran Patel/]);
     await page.keyboard.press('Enter');
     await page.keyboard.type(':wre');
-    await expect(options(page)).toHaveText([/wrench/]);
+    await expect(options(page)).toHaveText([/🔧\s*wrench/, /hammer_and_wrench/]);
     await options(page).first().click();
     await page.keyboard.type(' done');
     await expect(editor).toContainText('@Kiran Patel 🔧 done');

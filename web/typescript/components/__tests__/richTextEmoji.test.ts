@@ -304,6 +304,18 @@ describe('the : popup', () => {
         expect(popups()).toBe(0);
     });
 
+    // A Perspective session applies the popup's state later than plain React
+    // does, and TipTap reports a new query twice before that.
+    it('no row starts selected when React batches the updates', async () => {
+        start();
+        type('Valve open :n');
+        ReactDOM.unstable_batchedUpdates(() => type('o'));
+        expect(await options()).toEqual(['⛔no_entry']);
+        expect(selected()).toEqual(['false']);
+        key('Enter');
+        expect(shown()).toBe('Valve open :no\n');
+    });
+
     it.each(['Enter', 'Tab'])('arrows move and %s picks', async (pick) => {
         start();
         type('Lamp :ci');
