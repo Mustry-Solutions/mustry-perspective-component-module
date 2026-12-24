@@ -11,7 +11,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { Mentionable, imageSrcWithinPolicy, mentionIdsOf, sanitizeUrl } from './richTextLogic';
 import { exitSuggestion } from '@tiptap/suggestion';
 import {
-    MENTION_LABEL_KEY, MENTION_SUGGESTION_KEY, MentionSuggestionHooks, RteSchemaOpts, rteExtensions
+    BOUND_CONTENT_KEY, MENTION_LABEL_KEY, MENTION_SUGGESTION_KEY, MentionSuggestionHooks, RteSchemaOpts, rteExtensions
 } from './richTextExtensions';
 
 export interface RteControllerOpts extends RteSchemaOpts {
@@ -148,11 +148,12 @@ export class RichTextController {
 
     /** Replace the document (external/bound content — no user-update event, and
      *  NOT undoable: without the history opt-out, the binding's arrival becomes
-     *  an undo step and Ctrl-Z could blank the document). */
+     *  an undo step and Ctrl-Z could blank the document). Marked as bound, so
+     *  charLimit lets it through. */
     setContent(html: string): void {
         this.editor.chain()
             .command(({ tr }) => {
-                tr.setMeta('addToHistory', false);
+                tr.setMeta('addToHistory', false).setMeta(BOUND_CONTENT_KEY, true);
                 return true;
             })
             .setContent(html, { emitUpdate: false })
@@ -162,12 +163,13 @@ export class RichTextController {
     /** Disabling closes the `@` popup first: left open, a pick from it would
      *  still insert a chip into the disabled editor. (Chromium blurs a
      *  focused editor that stops being editable, which also closes it; this
-     *  does not rely on that.) */
+     *  does not rely on that.) No update event: TipTap sends one by default,
+     *  which would pass for a user edit (#366). */
     setEditable(editable: boolean): void {
         if (!editable) {
             this.closeMentionPopup();
         }
-        this.editor.setEditable(editable);
+        this.editor.setEditable(editable, false);
     }
 
     private closeMentionPopup(): void {

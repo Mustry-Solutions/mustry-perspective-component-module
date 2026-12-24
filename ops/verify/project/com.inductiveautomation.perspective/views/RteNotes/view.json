@@ -1,0 +1,256 @@
+{
+ "custom": {
+  "doc": "<p>Pump A is fine</p>",
+  "enabled": true,
+  "stored": "",
+  "notes": {
+   "a": "<p>Pump A is fine</p>",
+   "b": "<p>Pump B leaks</p>",
+   "long": "<p>Pump C was stopped at noon because the seal failed again</p>"
+  }
+ },
+ "propConfig": {
+  "custom.doc": {
+   "persistent": true
+  },
+  "custom.enabled": {
+   "persistent": true
+  },
+  "custom.stored": {
+   "persistent": true
+  },
+  "custom.notes": {
+   "persistent": true
+  }
+ },
+ "params": {},
+ "props": {
+  "defaultSize": {
+   "width": 800,
+   "height": 440
+  }
+ },
+ "root": {
+  "type": "ia.container.coord",
+  "version": 0,
+  "props": {},
+  "meta": {
+   "name": "root"
+  },
+  "children": [
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "style": {
+      "fontSize": "13px"
+     },
+     "text": "Rich Text Editor, switching between stored notes (charLimit 30). Save only stores the note as A; it is not written back until a button shows a note. The long note is over the limit and must still be shown."
+    },
+    "meta": {
+     "name": "help"
+    },
+    "position": {
+     "x": 16,
+     "y": 10,
+     "width": 760,
+     "height": 40
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Note A"
+    },
+    "meta": {
+     "name": "noteA"
+    },
+    "position": {
+     "x": 16,
+     "y": 56,
+     "width": 130,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# The next note comes from the stored ones, as from a database row.\n\tself.view.custom.doc = self.view.custom.notes['a']"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Note B"
+    },
+    "meta": {
+     "name": "noteB"
+    },
+    "position": {
+     "x": 156,
+     "y": 56,
+     "width": 130,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# The next note comes from the stored ones, as from a database row.\n\tself.view.custom.doc = self.view.custom.notes['b']"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Long note"
+    },
+    "meta": {
+     "name": "noteLong"
+    },
+    "position": {
+     "x": 296,
+     "y": 56,
+     "width": 130,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# The next note comes from the stored ones, as from a database row.\n\tself.view.custom.doc = self.view.custom.notes['long']"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "ia.input.button",
+    "version": 0,
+    "props": {
+     "text": "Toggle enabled"
+    },
+    "meta": {
+     "name": "toggle"
+    },
+    "position": {
+     "x": 436,
+     "y": 56,
+     "width": 130,
+     "height": 32
+    },
+    "events": {
+     "component": {
+      "onActionPerformed": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\tself.view.custom.enabled = not self.view.custom.enabled"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "mustrysolutions.perspective.input.richtexteditor",
+    "version": 0,
+    "props": {
+     "config": {
+      "mode": "edit",
+      "charLimit": 30
+     }
+    },
+    "meta": {
+     "name": "editor"
+    },
+    "position": {
+     "x": 16,
+     "y": 100,
+     "width": 760,
+     "height": 260
+    },
+    "propConfig": {
+     "props.data.content": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.doc"
+       }
+      }
+     },
+     "props.config.enabled": {
+      "binding": {
+       "type": "property",
+       "config": {
+        "path": "view.custom.enabled"
+       }
+      }
+     }
+    },
+    "events": {
+     "component": {
+      "onSave": [
+       {
+        "type": "script",
+        "scope": "G",
+        "config": {
+         "script": "\t# Stored, but not written back to the bound document yet.\n\tself.view.custom.notes['a'] = event.content\n\tself.view.custom.stored = event.content"
+        }
+       }
+      ]
+     }
+    }
+   },
+   {
+    "type": "ia.display.label",
+    "version": 0,
+    "props": {
+     "style": {
+      "fontSize": "13px"
+     }
+    },
+    "meta": {
+     "name": "stored"
+    },
+    "position": {
+     "x": 16,
+     "y": 376,
+     "width": 760,
+     "height": 24
+    },
+    "propConfig": {
+     "props.text": {
+      "binding": {
+       "type": "expr",
+       "config": {
+        "expression": "'stored: ' + {view.custom.stored}"
+       }
+      }
+     }
+    }
+   }
+  ]
+ }
+}
