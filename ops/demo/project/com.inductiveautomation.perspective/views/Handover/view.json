@@ -107,7 +107,7 @@
           "x": 16,
           "y": 64,
           "width": 880,
-          "height": 800
+          "height": 616
         },
         "props": {
           "config": {
@@ -123,6 +123,14 @@
               "type": "property",
               "config": {
                 "path": "session.custom.demo.handover"
+              }
+            }
+          },
+          "props.data.mentionables": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.demo.people"
               }
             }
           },
@@ -142,10 +150,110 @@
                 "type": "script",
                 "scope": "G",
                 "config": {
-                  "script": "\t# Persist; the binding round-trips it into both instances and\n\t# clears the editor's dirty state.\n\tself.session.custom.demo.handover = event.content\n"
+                  "script": "\t# Persist; the binding round-trips it into both instances and\n\t# clears the editor's dirty state.\n\td = self.session.custom.demo\n\td.handover = event.content\n\t# Notify the people the saved note mentions, each once per note: the list\n\t# doubles as the record of who already heard, so saving again adds only new\n\t# mentions. Dropping a mention later keeps its row, that person was notified.\n\t# The ids are user input (a pasted mention can carry any id), so only ids in\n\t# the people list count.\n\trows = [dict(r) for r in d.notified]\n\tdone = [r['id'] for r in rows]\n\tpeople = dict([(p['id'], p) for p in d.people])\n\tnow = system.date.format(system.date.now(), \"yyyy-MM-dd'T'HH:mm:ss\")\n\tnew = []\n\tfor i in event.mentions:\n\t\tif i in people and i not in done:\n\t\t\t# A real project sends the message here (system.net.sendEmail, a\n\t\t\t# notification pipeline). The demo only lists it.\n\t\t\tnew.append({'id': i, 'ts': now, 'name': people[i]['label'], 'role': people[i]['role']})\n\tif new:\n\t\td.notified = new + rows\n"
                 }
               }
             ]
+          }
+        }
+      },
+      {
+        "type": "ia.display.label",
+        "version": 0,
+        "props": {
+          "text": "NOTIFIED ON SAVE (type @ in the note to mention someone)",
+          "style": {
+            "fontSize": "10px",
+            "letterSpacing": "0.16em",
+            "color": "#64748b",
+            "fontWeight": "700"
+          }
+        },
+        "meta": {
+          "name": "not_cap"
+        },
+        "position": {
+          "x": 16,
+          "y": 696,
+          "width": 880,
+          "height": 16
+        },
+        "propConfig": {
+          "props.text": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.demo.i18n.hNotified"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "mustrysolutions.perspective.input.datagrid",
+        "version": 0,
+        "meta": {
+          "name": "Notified"
+        },
+        "position": {
+          "x": 16,
+          "y": 716,
+          "width": 880,
+          "height": 148
+        },
+        "props": {
+          "config": {
+            "rowHeight": 28,
+            "idField": "id",
+            "showToolbar": false,
+            "columns": [
+              {
+                "field": "ts",
+                "header": "Notified at",
+                "type": "datetime",
+                "width": 180
+              },
+              {
+                "field": "name",
+                "header": "Name",
+                "width": 220
+              },
+              {
+                "field": "role",
+                "header": "Role",
+                "width": 300
+              }
+            ]
+          },
+          "data": {
+            "rows": []
+          }
+        },
+        "custom": {},
+        "propConfig": {
+          "props.config.columns": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.demo.i18n.notifiedCols"
+              }
+            }
+          },
+          "props.data.rows": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.demo.notified"
+              }
+            }
+          },
+          "props.config.locale": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.demo.locale"
+              }
+            }
           }
         }
       },
@@ -206,6 +314,14 @@
               "type": "property",
               "config": {
                 "path": "session.custom.demo.handover"
+              }
+            }
+          },
+          "props.data.mentionables": {
+            "binding": {
+              "type": "property",
+              "config": {
+                "path": "session.custom.demo.people"
               }
             }
           },

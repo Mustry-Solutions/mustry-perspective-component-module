@@ -82,6 +82,51 @@ test('demo handover: editor and display instance share the seeded note', async (
     await expect(page.locator('.mustry-kbd--numpad').first()).toBeVisible();
 });
 
+test('demo handover: saving a note with a mention keeps it and lists who was notified, once', async ({ page }) => {
+    await openDemo(page, '/handover', '.mustry-rte');
+    const editRoot = page.locator('.mustry-rte:not(.mustry-rte--display)');
+    const editor = editRoot.locator('.ProseMirror');
+    const display = page.locator('.mustry-rte--display .ProseMirror');
+    const notified = page.locator('.mustry-datagrid .mustry-dg-row');
+    const chips = display.locator('span[data-type="mention"]');
+
+    // The seeded note: its one mention is the one person on the list, and its
+    // colour, highlight and symbols survive the editor's schema.
+    await expect(chips).toHaveText(['@Jane Doe']);
+    await expect(notified).toHaveCount(1);
+    await expect(notified).toContainText('Maintenance on call');
+    await expect(display.locator('span[style*="color"]')).toHaveText('vibration trending up');
+    await expect(display.locator('mark')).toHaveText('PM planned 13:00');
+    await expect(display).toContainText('68 °C');
+
+    // Type at the end of the first paragraph: a click right of its last line.
+    const addMention = async (text: string, query: string, name: string) => {
+        const first = editor.locator('p').first();
+        const box = (await first.boundingBox())!;
+        await first.click({ position: { x: box.width - 4, y: box.height - 4 } });
+        await page.keyboard.press('End');
+        await page.keyboard.type(`${text} @${query}`);
+        await expect(page.locator('body > .mustry-rte-mention-pop').getByRole('option')).toHaveText([new RegExp(name)]);
+        await page.keyboard.press('Enter');
+        await editRoot.getByRole('button', { name: 'Save' }).click();
+        await expect(editRoot.getByText('Unsaved changes')).toHaveCount(0);
+        await expect(display).toContainText(`${text} @${name}`);
+    };
+    await addMention(' Late shift lead:', 'mia', 'Mia Vermeer');
+    await expect(notified).toHaveCount(2);
+    await expect(notified.first()).toContainText('Mia Vermeer');
+
+    // The second save still mentions Mia and Jane: only Kiran is new.
+    await addMention(' Planning:', 'kir', 'Kiran Patel');
+    await expect(notified).toHaveCount(3);
+    await expect(notified).toContainText(['Kiran Patel', 'Mia Vermeer', 'Jane Doe']);
+
+    // Both live in the session store, so they are still there after a reload.
+    await openDemo(page, '/handover', '.mustry-rte');
+    await expect(chips).toHaveText(['@Mia Vermeer', '@Kiran Patel', '@Jane Doe']);
+    await expect(notified).toHaveCount(3);
+});
+
 // The escalate script dates the WO on the gateway's clock, so the board must show
 // the gateway's day, whatever the browser's (#259). The browser runs once at
 // UTC+14 and once at UTC-11: at any hour, one of them is on another date than a
