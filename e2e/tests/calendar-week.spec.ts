@@ -219,6 +219,34 @@ test('toolbar: at 600 px the plain toolbar keeps every button inside the calenda
     await expectToolbarInside(cal);
 });
 
+test('toolbar: at 480 px the plain toolbar wraps and keeps every button inside the calendar (#367)', async ({ page }) => {
+    // The day view's title, and so its layout, depends on the date.
+    await page.clock.setFixedTime(NOW);
+    const cal = await openRoute(page, '/calendar', '.mustry-calendar');
+    const setWidth = async (px: number) => {
+        await cal.evaluate((el, w) => { (el as HTMLElement).style.width = `${w}px`; }, px);
+        await expect.poll(async () => (await cal.boundingBox())!.width).toBe(px);
+    };
+    // How far the nav buttons sit below the title: 0 on one shared row.
+    const navDrop = async () => {
+        const title = (await cal.locator('.mustry-cal-title').boundingBox())!;
+        const nav = (await cal.locator('.mustry-cal-nav').boundingBox())!;
+        return (nav.y + nav.height / 2) - (title.y + title.height / 2);
+    };
+    await setWidth(480);
+    // Each view's title differs in length.
+    for (const name of ['Month', 'Week', 'Day', 'List']) {
+        await cal.getByRole('button', { name, exact: true }).click();
+        await expect(cal.getByRole('button', { name, exact: true })).toHaveClass(/mustry-cal-view-btn--active/);
+        await expect.poll(navDrop).toBeGreaterThan(20);
+        await expectToolbarInside(cal);
+    }
+    // Given the room again, the buttons go back to one row.
+    await setWidth(600);
+    await expect.poll(navDrop).toBeLessThan(1);
+    await expectToolbarInside(cal);
+});
+
 test('toolbar: a 600 px calendar with search, work week and week numbers keeps every control inside (#271)', async ({ page }) => {
     const cal = await openShortWeek(page);
     await expectToolbarInside(cal);

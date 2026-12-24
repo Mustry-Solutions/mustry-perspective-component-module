@@ -159,6 +159,9 @@ deliberate decision, never an accident.
   arrived. The grid now writes a width only once the previous one is confirmed,
   each press builds on the width the one before asked for, and the last width
   is the one stored. A mouse resize goes the same way (#91).
+- Calendar: in a calendar under 600 px wide the toolbar buttons ran past the
+  edge and Next was cut off. They now wrap onto a second row, as they already
+  did with a search box (#367).
 
 ## [0.10.0] - 2026-11-18
 
