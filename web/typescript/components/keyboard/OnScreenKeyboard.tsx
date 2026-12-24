@@ -198,7 +198,24 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
         this.setState({ symbolPage });
     };
 
-    private onTextKey = (k: KeyDef): void => {
+    /** Switching layers replaces the keys. From the keyboard (a click without a
+     *  click count) that would drop focus, or leave it on a key that types, so
+     *  it goes to the key that switches back. A tap or mouse click leaves focus
+     *  where it is. */
+    private switchLayer(layer: KeyLayer, e: React.MouseEvent<HTMLElement>): void {
+        const from = this.state.layer;
+        const keys = e.detail === 0 ? e.currentTarget.closest('.mustry-kbd-keys') : null;
+        this.setState({ layer, shift: false }, () => {
+            // `from` can be a symbols layer that is no longer offered; then ABC is the only way back.
+            const back = keys && (keys.querySelector<HTMLElement>(`[data-layer="${from}"]`)
+                || keys.querySelector<HTMLElement>('[data-layer]'));
+            if (back) {
+                back.focus();
+            }
+        });
+    }
+
+    private onTextKey = (k: KeyDef, e: React.MouseEvent<HTMLElement>): void => {
         if (!this.editable()) {
             return;
         }
@@ -207,7 +224,7 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
             return;
         }
         if (k.action === 'layer') {
-            this.setState({ layer: k.layer || 'letters', shift: false });
+            this.switchLayer(k.layer || 'letters', e);
             return;
         }
         if (k.action === 'enter') {

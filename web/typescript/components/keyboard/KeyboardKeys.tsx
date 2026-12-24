@@ -5,7 +5,7 @@ export interface KeyboardKeysProps {
     rows: KeyDef[][];
     shiftActive: boolean;
     enabled: boolean;
-    onKey: (k: KeyDef) => void;
+    onKey: (k: KeyDef, e: React.MouseEvent<HTMLElement>) => void;
     /** Shown above the rows (the symbols layer's group selector). */
     header?: React.ReactNode;
 }
@@ -33,7 +33,8 @@ export function KeyboardKeys(props: KeyboardKeysProps): JSX.Element {
                 aria-label={k.name || k.label}
                 // In a right-to-left page '°C' would show as 'C°' and '≤' as '≥'.
                 dir={k.kind === 'symbol' ? 'auto' : undefined}
-                onClick={() => onKey(k)}
+                data-layer={k.layer}
+                onClick={(e) => onKey(k, e)}
             >
                 {k.label}
             </button>

@@ -69,10 +69,9 @@ export function mapKeyboardProps(tree: PropReader): KeyboardProps {
         max: tree.readNumber('config.max', 100),
         units: tree.readString('config.units', ''),
         maxLength: Math.max(0, tree.readNumber('config.maxLength', 0)),
-        symbolPages: layout !== 'text' ? [] : symbolPages(resolveSymbolGroups(readSymbolConfig({
-            mode: tree.readString('config.symbols.mode', 'extend'),
-            groups: tree.readArray('config.symbols.groups', [])
-        }), symbolGroupNames(locale))),
+        // Read whole: a path through it throws when a bad-quality binding made it null.
+        symbolPages: layout !== 'text' ? []
+            : symbolPages(resolveSymbolGroups(readSymbolConfig(tree.read('config.symbols')), symbolGroupNames(locale))),
         showValue: tree.readBoolean('config.showValue', true),
         liveUpdate: tree.readBoolean('config.liveUpdate', false),
         locale,

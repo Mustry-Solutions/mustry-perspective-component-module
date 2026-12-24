@@ -69,7 +69,7 @@ const TO_LETTERS: KeyDef = { label: 'ABC', action: 'layer', layer: 'letters', fl
 
 const TO_ENGINEERING = (name: string): KeyDef =>
     ({ label: 'Ω', name, action: 'layer', layer: 'engineering', flex: 1.2, kind: 'control' });
-const SPACE: KeyDef = { label: 'space', value: ' ', action: 'space', flex: 4 };
+const SPACE = (flex: number): KeyDef => ({ label: 'space', value: ' ', action: 'space', flex });
 
 const NO_SYMBOLS: SymbolLayer = { label: '', pages: [], page: 0 };
 
@@ -134,17 +134,20 @@ export function getRows(
         return [
             ...symbols.pages[page].rows.map((row) => row.map((s): KeyDef => ({ ...c(s), kind: 'symbol' }))),
             // ABC sits where the letters layer has the key that opens this one.
-            [TO_SYMBOLS, TO_LETTERS, SPACE, BACKSPACE, ENTER(enterLabel)]
+            [TO_SYMBOLS, TO_LETTERS, SPACE(2), BACKSPACE, ENTER(enterLabel)]
         ];
     }
-    const toEngineering = symbols.pages.length > 0 ? [TO_ENGINEERING(symbols.label)] : [];
+    // The space key gives up the width of the Ω key, so that a translated Enter
+    // ('Eingabe') still fits on a narrow panel.
+    const offered = symbols.pages.length > 0;
+    const toEngineering = offered ? [TO_ENGINEERING(symbols.label)] : [];
     if (layer === 'symbols') {
         const [extraA, extraB] = bottomExtras(layout);
         return [
             SYMBOL_ROWS[0].map(c),
             SYMBOL_ROWS[1].map(c),
             [TO_LETTERS, ...SYMBOL_ROWS[2].map(c), BACKSPACE],
-            [...toEngineering, extraA, SPACE, extraB, ENTER(enterLabel)]
+            [...toEngineering, extraA, SPACE(offered ? 3 : 4), extraB, ENTER(enterLabel)]
         ];
     }
     // letters
@@ -154,7 +157,7 @@ export function getRows(
         LETTER_ROWS[0].map(up),
         LETTER_ROWS[1].map(up),
         [SHIFT, ...LETTER_ROWS[2].map(up), BACKSPACE],
-        [TO_SYMBOLS, ...toEngineering, extraA, SPACE, extraB, ENTER(enterLabel)]
+        [TO_SYMBOLS, ...toEngineering, extraA, SPACE(offered ? 2 : 4), extraB, ENTER(enterLabel)]
     ];
 }
 

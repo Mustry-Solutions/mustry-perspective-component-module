@@ -133,8 +133,6 @@
 
     &--util {
         font-size: 15px;
-        // On a narrow panel '?123' would break after the '?'.
-        white-space: nowrap;
         color: var(--kbd-muted);
 
         &.is-active {
@@ -172,6 +170,22 @@
             background: color-mix(in srgb, #000 16%, var(--kbd-accent));
         }
     }
+}
+
+// On a narrow panel '?123' would break after the '?'. Not on the numeric keypad,
+// where a long configured Clear label has to wrap.
+.mustry-kbd-keys--text .mustry-kbd-key--util {
+    white-space: nowrap;
+}
+
+// Read by screen readers, not shown (the symbol group the arrows stepped to).
+.mustry-kbd-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 // Symbols layer: the group names, scrolling sideways between two arrows.

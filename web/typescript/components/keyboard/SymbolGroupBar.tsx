@@ -85,6 +85,8 @@ export class SymbolGroupBar extends React.Component<SymbolGroupBarProps> {
                     ))}
                 </div>
                 {this.renderArrow('›', labels.nextGroup, 1)}
+                {/* The arrows keep focus, so a screen reader hears the new group from here. */}
+                <span className="mustry-kbd-visually-hidden" aria-live="polite">{names[active]}</span>
             </div>
         );
     }

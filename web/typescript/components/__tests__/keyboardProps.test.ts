@@ -1,5 +1,5 @@
 import { mapKeyboardProps } from '../keyboard/keyboardProps';
-import { stubReader } from './_stubReader';
+import { propertyTreeReader, stubReader } from './_stubReader';
 
 describe('mapKeyboardProps: placeholder (#153)', () => {
     it('follows config.locale when unset', () => {
@@ -47,6 +47,13 @@ describe('mapKeyboardProps: symbols layer (#286)', () => {
         expect(extended[extended.length - 1]).toBe('Line 3');
         expect(names({ layout: 'text', symbols: { mode: 'replace', groups } })).toEqual(['Pressure', 'Line 3']);
         expect(names({ layout: 'text', symbols: { mode: 'replace' } })).toEqual([]);
+    });
+    it('a config.symbols that is not an object gives the built-in groups, as a bad-quality binding does', () => {
+        const builtIn = names({ layout: 'text' });
+        [null, 'text', [], 5, { mode: null, groups: null }].forEach((symbols) => {
+            const p = mapKeyboardProps(propertyTreeReader({ config: { layout: 'text', symbols } }));
+            expect(p.symbolPages.map((s) => s.name)).toEqual(builtIn);
+        });
     });
     it('the new key names are translated and can be overridden', () => {
         const p = mapKeyboardProps(stubReader({ config: { locale: 'fr', labels: { nextGroup: 'Suivant' } } }));
