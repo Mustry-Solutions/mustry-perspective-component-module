@@ -508,9 +508,9 @@ describe('eventsToCsv', () => {
             { id: '2', title: 'Lunch', start: '2026-06-24T12:00', allDay: false, status: 'done' }
         ]);
         const lines = csv.split('\r\n');
-        expect(lines[0]).toBe('id,title,start,end,allDay,category,status,color,description,rrule');
-        expect(lines[1]).toBe('1,Standup,2026-06-24T09:00,2026-06-24T09:30,false,meeting,,,,');
-        expect(lines[2]).toBe('2,Lunch,2026-06-24T12:00,,false,,done,,,');
+        expect(lines[0]).toBe('id,title,start,end,allDay,category,status,color,description,rrule,calendarId,location,url,busy');
+        expect(lines[1]).toBe('1,Standup,2026-06-24T09:00,2026-06-24T09:30,false,meeting,,,,,,,,true');
+        expect(lines[2]).toBe('2,Lunch,2026-06-24T12:00,,false,,done,,,,,,,true');
         expect(lines).toHaveLength(3);
     });
 
@@ -544,7 +544,23 @@ describe('eventsToCsv', () => {
         );
         const lines = csv.split('\r\n');
         expect(lines).toHaveLength(3);   // header + windowed event + series definition
-        expect(lines[2]).toBe('r1,Handover,2026-06-01T06:00:00,,false,,,,,"{""freq"":""daily""}"');
+        expect(lines[2]).toBe('r1,Handover,2026-06-01T06:00:00,,false,,,,,"{""freq"":""daily""}",,,,true');
+    });
+
+    it('exports the calendar, location, link and busy at the end of the row (#368)', () => {
+        const csv = eventsToCsv([
+            { id: '1', title: 'Audit', start: '2026-06-24', calendarId: 'line-1', location: 'Room 2', url: 'https://example.com/join', busy: false },
+            { id: '2', title: 'Run', start: '2026-06-24', busy: true }
+        ], [{ id: 'r1', title: 'Handover', start: '2026-06-01', calendarId: 'line-2', rrule: { freq: 'daily' } }]);
+        const lines = csv.split('\r\n');
+        expect(lines[1]).toBe('1,Audit,2026-06-24,,false,,,,,,line-1,Room 2,https://example.com/join,false');
+        expect(lines[2]).toBe('2,Run,2026-06-24,,false,,,,,,,,,true');
+        expect(lines[3]).toBe('r1,Handover,2026-06-01,,false,,,,,"{""freq"":""daily""}",line-2,,,true');
+    });
+
+    it('quotes and formula-guards the calendar, location and link (#368)', () => {
+        const csv = eventsToCsv([{ id: '1', title: 'A', start: 's', calendarId: '@cal', location: '=1+1, "Hall"', url: '-x' }]);
+        expect(csv.split('\r\n')[1]).toBe(`1,A,s,,false,,,,,,'@cal,"'=1+1, ""Hall""",'-x,true`);
     });
 
     it('dedupes by id when a series is bound via both sources', () => {

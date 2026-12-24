@@ -150,9 +150,11 @@ export function isOccurrence(ev: CalEvent): boolean {
 
 /** Serialise events to CSV text (one row per event, CRLF line endings). Recurring
  *  series definitions ride along as-is (not expanded into occurrences); a series
- *  bound via both sources exports once (dedupe by id). */
+ *  bound via both sources exports once (dedupe by id). Imports may read by
+ *  position, so new columns go at the end. */
 export function eventsToCsv(events: CalEvent[], recurringEvents: CalEvent[] = []): string {
-    const cols = ['id', 'title', 'start', 'end', 'allDay', 'category', 'status', 'color', 'description', 'rrule'];
+    const cols = ['id', 'title', 'start', 'end', 'allDay', 'category', 'status', 'color', 'description', 'rrule',
+        'calendarId', 'location', 'url', 'busy'];
     const rows = [cols.join(',')];
     const seen = new Set<string>();
     for (const ev of [...(events || []), ...(recurringEvents || [])]) {
@@ -175,7 +177,11 @@ export function eventsToCsv(events: CalEvent[], recurringEvents: CalEvent[] = []
             ev.status || '',
             ev.color || '',
             ev.description || '',
-            ev.rrule ? JSON.stringify(ev.rrule) : ''
+            ev.rrule ? JSON.stringify(ev.rrule) : '',
+            ev.calendarId || '',
+            ev.location || '',
+            ev.url || '',
+            ev.busy === false ? 'false' : 'true'   // unset = busy
         ].map((c) => csvCell(String(c))).join(','));
     }
     return rows.join('\r\n');

@@ -115,6 +115,9 @@ deliberate decision, never an accident.
   all six stock themes. `data.content` holds the palette value
   (theme variables as written); any other colour is dropped when content is
   bound or pasted. Adds the TipTap Highlight extension to the bundle (#287).
+- Calendar: the CSV export has four new columns at the end of each row:
+  `calendarId`, `location`, `url` and `busy` (`true` unless the event is marked
+  free) (#368).
 
 ### Changed
 - The component reference moved out of the README into one page per component

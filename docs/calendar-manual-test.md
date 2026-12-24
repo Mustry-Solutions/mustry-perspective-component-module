@@ -352,7 +352,7 @@ Gestures use Pointer Events + `touch-action`, so mouse and touch share one path.
 ## CSV export
 
 - [ ] Set `config.showExport = true` → a download button appears in the toolbar.
-- [ ] Clicking it downloads `calendar-events.csv` with a header row + one row per loaded event (id, title, start, end, allDay, category, status, color, description, rrule).
+- [ ] Clicking it downloads `calendar-events.csv` with a header row + one row per loaded event (id, title, start, end, allDay, category, status, color, description, rrule, calendarId, location, url, busy).
 - [ ] Recurring definitions from `data.recurringEvents` are included **as-is** (one row per series with its `rrule` JSON, not expanded occurrences); a series bound via both sources appears once.
 - [ ] Fields with commas / quotes / newlines are quoted/escaped correctly.
 - [ ] Opens cleanly in Excel (UTF-8 BOM — accents intact); cells starting with `=`, `+`, `-`, `@` are apostrophe-guarded (no formula execution).
