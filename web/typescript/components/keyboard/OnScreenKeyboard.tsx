@@ -200,8 +200,8 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
 
     /** Switching layers replaces the keys. From the keyboard (a click without a
      *  click count) that would drop focus, or leave it on a key that types, so
-     *  it goes to the key that switches back. A tap or mouse click leaves focus
-     *  where it is. */
+     *  it goes to the key that switches back. After a tap or mouse click, focus
+     *  is left to the browser. */
     private switchLayer(layer: KeyLayer, e: React.MouseEvent<HTMLElement>): void {
         const from = this.state.layer;
         const keys = e.detail === 0 ? e.currentTarget.closest('.mustry-kbd-keys') : null;

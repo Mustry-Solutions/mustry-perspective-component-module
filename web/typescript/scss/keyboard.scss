@@ -178,6 +178,12 @@
     white-space: nowrap;
 }
 
+// The hidden text below is positioned in here: against the page, it could make
+// the whole page scroll when the keyboard sits below the fold.
+.mustry-kbd-keys--text {
+    position: relative;
+}
+
 // Read by screen readers, not shown (the symbol group the arrows stepped to).
 .mustry-kbd-visually-hidden {
     position: absolute;
