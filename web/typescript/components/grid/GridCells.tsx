@@ -84,7 +84,7 @@ export function GridCell(p: GridCellProps): React.ReactElement {
     const pinned = p.lc.left >= 0;
     const isEditing = p.editor !== null;
     return (
-        // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- the grid handles the keys for its focused cell
+        // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- the grid handles the keys for its focused cell; known defect for checkbox cells, see #395
         <div
             className={`mustry-dg-cell mustry-dg-cell--${col.align}${pinned ? ' mustry-dg-cell--pinned' : ''}`
                 + `${p.isFocused ? ' mustry-dg-cell--focus' : ''}${p.editable ? ' mustry-dg-cell--editable' : ''}`

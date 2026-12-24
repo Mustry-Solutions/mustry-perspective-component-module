@@ -55,7 +55,7 @@ export function TimelineEditor(props: TimelineEditorProps): React.ReactElement {
     };
     return ReactDOM.createPortal(
         <div className="mustry-cal-editor-backdrop" onPointerDown={onCancel}>
-            {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- a dialog: keeps presses off the backdrop and closes on Escape */}
+            {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- a dialog: keeps presses off the backdrop, and Escape pressed inside closes it */}
             <div
                 className="mustry-cal-editor"
                 role="dialog"
