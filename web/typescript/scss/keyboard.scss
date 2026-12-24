@@ -133,6 +133,8 @@
 
     &--util {
         font-size: 15px;
+        // On a narrow panel '?123' would break after the '?'.
+        white-space: nowrap;
         color: var(--kbd-muted);
 
         &.is-active {
@@ -146,6 +148,14 @@
     &--space {
         font-size: 13px;
         color: var(--kbd-muted);
+    }
+
+    // Symbols layer: a configured entry can be long; cut it off inside its key.
+    &--symbol {
+        padding: 0 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     &--enter {
@@ -162,6 +172,29 @@
             background: color-mix(in srgb, #000 16%, var(--kbd-accent));
         }
     }
+}
+
+// Symbols layer: the group names, scrolling sideways between two arrows.
+.mustry-kbd-groups {
+    display: flex;
+    flex: 1 1 0;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    // The arrows and the cut-off names show there is more; a scrollbar would
+    // take height from the keys.
+    scrollbar-width: none;
+}
+
+.mustry-kbd-group {
+    flex: none;
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+.mustry-kbd-groups-arrow {
+    flex: 0 0 44px;
+    font-size: 20px;
 }
 
 // --- popover mode: a field trigger that opens the keyboard ------------------

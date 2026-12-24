@@ -1,7 +1,9 @@
 // Reads the Perspective PropertyTree into the typed props the component uses.
 import { PropReader } from '../../shared/propReader';
 import { EN_KEYBOARD_LABELS, KeyboardLabels, keyboardLabelBase } from '../../shared/labels/keyboard';
-import { TextLayout } from './keyboardLayouts';
+import { symbolGroupNames } from '../../shared/labels/symbols';
+import { readSymbolConfig, resolveSymbolGroups } from '../../shared/symbols';
+import { SymbolPage, symbolPages, TextLayout } from './keyboardLayouts';
 
 /** 'numpad' is the numeric keypad; the rest are alphanumeric (QWERTY) layouts. */
 export type KeyboardLayout = 'numpad' | TextLayout;
@@ -20,6 +22,9 @@ export interface KeyboardProps {
     units: string;
     // text (qwerty) config
     maxLength: number;
+    /** The symbols layer: config.symbols merged into the built-in table. Empty
+     *  on every layout but 'text', which is the only one that offers it. */
+    symbolPages: SymbolPage[];
     // shared
     showValue: boolean;
     liveUpdate: boolean;
@@ -52,8 +57,9 @@ export function mapKeyboardProps(tree: PropReader): KeyboardProps {
         labels[k] = unset ? base[k] : v;
     });
 
+    const layout = normLayout(tree.readString('config.layout', 'numpad'));
     return {
-        layout: normLayout(tree.readString('config.layout', 'numpad')),
+        layout,
         mode: tree.readString('config.mode', 'inline') === 'popover' ? 'popover' : 'inline',
         enabled: tree.readBoolean('config.enabled', true),
         decimals: Math.max(0, Math.min(10, tree.readNumber('config.decimals', 2))),
@@ -63,6 +69,10 @@ export function mapKeyboardProps(tree: PropReader): KeyboardProps {
         max: tree.readNumber('config.max', 100),
         units: tree.readString('config.units', ''),
         maxLength: Math.max(0, tree.readNumber('config.maxLength', 0)),
+        symbolPages: layout !== 'text' ? [] : symbolPages(resolveSymbolGroups(readSymbolConfig({
+            mode: tree.readString('config.symbols.mode', 'extend'),
+            groups: tree.readArray('config.symbols.groups', [])
+        }), symbolGroupNames(locale))),
         showValue: tree.readBoolean('config.showValue', true),
         liveUpdate: tree.readBoolean('config.liveUpdate', false),
         locale,
