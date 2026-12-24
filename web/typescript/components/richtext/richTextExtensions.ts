@@ -24,7 +24,8 @@ export interface RteSchemaOpts {
     editable: boolean;
     placeholder: string;
     features: RteFeatures;
-    /** 0 = unlimited. Enforced by the CharacterCount extension. */
+    /** 0 = unlimited. Enforced by the CharacterCount extension, for the
+     *  operator's edits only. */
     charLimit: number;
     /** Max embedded (data URI) image size in KB; larger images are dropped
      *  wherever they come from: bound content, paste, or the toolbar. */
@@ -35,6 +36,9 @@ export interface RteSchemaOpts {
      *  features.highlight). Anything else is dropped on parse. */
     palette: RtePalettes;
 }
+
+/** Transaction meta: this replaces the document with bound content. */
+export const BOUND_CONTENT_KEY = 'mustryBoundContent';
 
 /** The `@` suggestion plugin's key: the controller closes it on blur. */
 export const MENTION_SUGGESTION_KEY = new PluginKey('mentionSuggestion');
@@ -148,7 +152,7 @@ export function rteExtensions(
         // the live draft, not the bound/saved doc the outputs track.
         ...(opts.charLimit > 0 ? [
             pasteTrimToLimit(opts.charLimit),
-            CharacterCount.configure({
+            TypingLimit.configure({
                 limit: opts.charLimit,
                 textCounter: countChars,
                 // TipTap 3 default: on the first transaction, delete
@@ -401,6 +405,21 @@ export function mentionLabelPlugin(labelFor: (id: string) => string | null): Plu
         }
     });
 }
+
+// CharacterCount refuses any transaction that takes the document over the
+// limit, so an over-limit note bound while another was open never reached the
+// editor (#365). Bound content is always shown; the limit is for the operator.
+const TypingLimit = CharacterCount.extend({
+    addProseMirrorPlugins() {
+        const { parent } = this as unknown as { parent?: () => Plugin[] };
+        return (parent?.() || []).map((plugin) => new Plugin({
+            ...plugin.spec,
+            filterTransaction: (tr, state) => tr.getMeta(BOUND_CONTENT_KEY) === true
+                || !plugin.spec.filterTransaction
+                || plugin.spec.filterTransaction.call(plugin, tr, state)
+        }));
+    }
+});
 
 const docChars = (doc: PMNode): number => countChars(doc.textBetween(0, doc.content.size, undefined, ' '));
 

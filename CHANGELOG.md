@@ -123,6 +123,13 @@ deliberate decision, never an accident.
   `docs/components/admin-family.md` instead of the README.
 
 ### Fixed
+- Rich Text Editor: a bound note over `config.charLimit` was refused when the
+  editor already held a note within the limit. The previous note stayed on
+  screen, so an edit and a Save could write it over the new one. Discard had
+  the same problem. The limit now applies to the operator's edits only (#365).
+- Rich Text Editor: switching `config.enabled` marked an untouched note as
+  changed, after which the next bound note was not shown. In display mode it
+  fired `onTaskToggle` without a toggle (#366).
 - Rich Text Editor and Code Editor: after saving document A and showing B, going
   back to A could leave B in the editor, marked as changed, so a Save could
   write B over A. The editor now shows A.

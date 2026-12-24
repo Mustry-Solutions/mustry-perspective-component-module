@@ -132,6 +132,10 @@
    "viewPath": "RteColour",
    "viewParams": {}
   },
+  "/rte-notes": {
+   "viewPath": "RteNotes",
+   "viewParams": {}
+  },
   "/code": {
    "viewPath": "CodeDemo",
    "viewParams": {}
