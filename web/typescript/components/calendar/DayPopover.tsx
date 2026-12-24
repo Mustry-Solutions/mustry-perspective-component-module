@@ -24,6 +24,7 @@ export function DayPopover({ dayPop, events, locale, categories, labels, emptyTe
     const left = Math.max(6, Math.min(dayPop.rect.left, window.innerWidth - W - 6));
     const top = Math.max(6, Math.min(dayPop.rect.top, window.innerHeight - 320));
     return ReactDOM.createPortal(
+        // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- only keeps the press from reaching the outside-click handler
         <div className="mustry-cal-daypop" style={{ top, left, width: W }} onMouseDown={(e) => e.stopPropagation()}>
             <div className="mustry-cal-daypop-head">{headFmt.format(d)}</div>
             <div className="mustry-cal-daypop-list">

@@ -252,6 +252,7 @@ export class PaletteMenu extends React.Component<PaletteMenuProps, PaletteMenuSt
                     <span className="mustry-rte-palette-bar" style={current ? { backgroundColor: current } : undefined} />
                 </button>
                 {this.state.open && ReactDOM.createPortal(
+                    // eslint-disable-next-line jsx-a11y-x/interactive-supports-focus -- focus is on the menu items
                     <div
                         ref={this.setPopEl}
                         className={`mustry-rte-palette-pop mustry-rte-palette-pop--${kind}`}

@@ -43,6 +43,7 @@ export function GridHeadCell(p: GridHeadCellProps): React.ReactElement {
                 {col.header || col.field}
                 {dir && <span className="mustry-dg-sort-arrow" aria-hidden="true">{dir === 'asc' ? '▲' : '▼'}</span>}
             </button>
+            {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- a focusable separator with a value is an ARIA widget, the rule does not know that */}
             <span
                 className="mustry-dg-resize"
                 role="separator"
@@ -51,6 +52,7 @@ export function GridHeadCell(p: GridHeadCellProps): React.ReactElement {
                 aria-valuenow={p.lc.width}
                 aria-valuemin={MIN_COL_PX}
                 aria-valuemax={Math.max(p.lc.width, MAX_KEY_COL_PX)}
+                // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- same: the separator takes keys, so it needs focus
                 tabIndex={0}
                 onPointerDown={p.onResizeStart}
                 onKeyDown={p.onResizeKey}
@@ -82,6 +84,7 @@ export function GridCell(p: GridCellProps): React.ReactElement {
     const pinned = p.lc.left >= 0;
     const isEditing = p.editor !== null;
     return (
+        // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- the grid handles the keys for its focused cell
         <div
             className={`mustry-dg-cell mustry-dg-cell--${col.align}${pinned ? ' mustry-dg-cell--pinned' : ''}`
                 + `${p.isFocused ? ' mustry-dg-cell--focus' : ''}${p.editable ? ' mustry-dg-cell--editable' : ''}`

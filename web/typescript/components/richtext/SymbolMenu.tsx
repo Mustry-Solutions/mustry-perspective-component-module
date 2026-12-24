@@ -302,6 +302,7 @@ export class SymbolMenu extends React.Component<SymbolMenuProps, SymbolMenuState
                     Ω
                 </button>
                 {this.state.open && ReactDOM.createPortal(
+                    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- focus is on the menu items, their keys bubble up to here
                     <div
                         ref={this.setPopEl}
                         className="mustry-rte-symbols-pop"

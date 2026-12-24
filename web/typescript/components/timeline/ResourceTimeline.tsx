@@ -959,6 +959,7 @@ export class ResourceTimeline extends Component<ComponentProps<TimelineProps>, R
                                         <span className="mustry-tml-group-count">({row.hiddenCount})</span>
                                     )}
                                 </div>
+                                {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events -- a larger click target for the group label beside it, which has the keyboard path */}
                                 <div
                                     className={row.type === 'group' ? 'mustry-tml-track mustry-tml-track--group' : 'mustry-tml-track'}
                                     data-resource={row.type === 'resource' ? row.resource!.id : undefined}

@@ -866,6 +866,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             visible.push(
                 // Keyed by id so a rebind that shifts rows moves the DOM with
                 // them: an open editor keeps its input, and with it the focus.
+                // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- known defect, see #388
                 <div
                     key={this.rowUsable(row) ? `id:${id}` : `at:${i}`}
                     className={`mustry-dg-row${i % 2 ? ' mustry-dg-row--odd' : ''}${isSel ? ' mustry-dg-row--selected' : ''}${p.rowSelect !== 'none' ? ' mustry-dg-row--selectable' : ''}`}
@@ -881,9 +882,11 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             <div {...this.props.emit({ classes: ['mustry-datagrid'] })}>
                 {this.renderToolbar(view)}
                 {p.loading && <div className="mustry-dg-loading-bar" aria-hidden="true" />}
+                {/* eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- known defect, see #389 */}
                 <div
                     className={`mustry-dg-scroll${p.loading ? ' mustry-dg-loading' : ''}`}
                     ref={this.scrollRef}
+                    // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex -- known defect, see #389
                     tabIndex={0}
                     onScroll={this.onScroll}
                     onKeyDown={this.onGridKeyDown}

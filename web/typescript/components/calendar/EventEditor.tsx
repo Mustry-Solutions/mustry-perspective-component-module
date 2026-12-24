@@ -62,6 +62,7 @@ export function EventEditor(props: EventEditorProps): React.ReactElement {
     };
     return ReactDOM.createPortal(
         <div className="mustry-cal-editor-backdrop" onPointerDown={onCancel}>
+            {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions -- a dialog: keeps presses off the backdrop and closes on Escape */}
             <div
                 className="mustry-cal-editor"
                 role="dialog"

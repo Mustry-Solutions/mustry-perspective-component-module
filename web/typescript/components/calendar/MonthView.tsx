@@ -46,6 +46,7 @@ export function MonthView(props: MonthViewProps): React.ReactElement {
         if (cell.iso === dropDayIso) { cls.push('mustry-cal-day--drop'); }
         const fullDate = fullFmt.format(cell.date);
         return (
+            // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- a larger click target for the DayCreateButton inside, which has the keyboard path
             <div className={cls.join(' ')} key={cell.iso} data-day={cell.iso} onClick={() => onDayClick(cell.iso)}>
                 <DayCreateButton
                     iso={cell.iso} grid={grid} weeksRef={weeksRef} isTabStop={cell.iso === tabStop}
