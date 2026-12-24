@@ -654,8 +654,8 @@ export interface KeyModifiers {
  * A key pressed in the editor while the `@` popup lists `count` suggestions,
  * `active` highlighted (-1 for none). Up and Down wrap; Enter and Tab pick the
  * highlighted one. With none highlighted Tab picks the first and Enter keeps
- * its usual meaning. With nothing listed, or with a modifier held, every key keeps its
- * usual meaning: Enter still starts a new paragraph after '@nobody',
+ * its usual meaning. With nothing listed, or with a modifier held, every key
+ * keeps its usual meaning: Enter still starts a new paragraph after '@nobody',
  * Shift+Tab moves focus back and Shift+Enter breaks the line. Escape is the
  * suggestion plugin's own: it closes the popup.
  */

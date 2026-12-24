@@ -255,6 +255,24 @@ describe('older text ending in a partial shortcode opens no popup', () => {
     });
 });
 
+describe('a deletion before the cursor', () => {
+    it('that corrects a shortcode brings the popup back', async () => {
+        start();
+        type(':firr');
+        expect(await options()).toEqual([]);
+        editor().commands.deleteRange({ from: 5, to: 6 });
+        expect(shown()).toBe(':fir');
+        expect(await options()).toEqual(['🔥fire']);
+    });
+
+    it('that ends behind older text opens no popup', async () => {
+        start('<p>old :wa and more</p>');
+        editor().commands.deleteRange({ from: 8, to: 17 });
+        expect(shown()).toBe('old :wa');
+        expect(await options()).toEqual([]);
+    });
+});
+
 describe('the : popup', () => {
     it('opens at two characters and narrows as you type', async () => {
         start();

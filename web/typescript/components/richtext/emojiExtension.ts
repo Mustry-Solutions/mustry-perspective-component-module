@@ -20,12 +20,21 @@ export interface EmojiHooks extends SuggestionHooks {
     find: (shortcode: string) => string | null;
 }
 
-/** Whether `tr` put text right before the cursor, as typing does. A list
- *  button, an indent or a join changes the document around older text. */
-function insertsAtCursor(tr: Transaction): boolean {
-    return tr.steps.some((step, i) => step instanceof ReplaceStep
-        && step.slice.content.textBetween(0, step.slice.content.size) !== ''
-        && tr.mapping.slice(i + 1).map(step.from + step.slice.size) === tr.selection.from);
+/** Whether `tr` typed right before the cursor, or deleted part of the word
+ *  there (correcting ':firr'). A list button, an indent, a join or a longer
+ *  deletion only changes the document around older text. */
+function typesAtCursor(tr: Transaction): boolean {
+    return tr.steps.some((step, i) => {
+        if (!(step instanceof ReplaceStep)
+            || tr.mapping.slice(i + 1).map(step.from + step.slice.size) !== tr.selection.from) {
+            return false;
+        }
+        const { content, size } = step.slice;
+        // A block boundary counts as a space: a join is not a correction.
+        return size > 0 ? content.textBetween(0, content.size) !== ''
+            : /^\S+$/.test(tr.docs[i].textBetween(step.from, step.to, ' ', ' '))
+                && tr.docs[i].resolve(step.from).sameParent(tr.docs[i].resolve(step.to));
+    });
 }
 
 /**
@@ -84,7 +93,7 @@ export function emojiShortcodes(hooks: EmojiHooks): Extension {
                     // The state before this change.
                     const open = EMOJI_SUGGESTION_KEY.getState(editor.state);
                     const sameQuery = !!open?.active && tr.mapping.map(open.range.from) === range.from;
-                    return (sameQuery || insertsAtCursor(tr)) && hooks.items(query).length > 0;
+                    return (sameQuery || typesAtCursor(tr)) && hooks.items(query).length > 0;
                 },
                 items: ({ query }) => hooks.items(query),
                 command: ({ editor, range, props }) => {
