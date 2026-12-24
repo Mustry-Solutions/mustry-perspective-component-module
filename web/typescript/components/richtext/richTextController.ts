@@ -10,6 +10,7 @@ import { Node as PMNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import { Mentionable, imageSrcWithinPolicy, mentionIdsOf, sanitizeUrl } from './richTextLogic';
 import { exitSuggestion } from '@tiptap/suggestion';
+import { EMOJI_SUGGESTION_KEY, EmojiHooks, emojiShortcodes } from './emojiExtension';
 import {
     BOUND_CONTENT_KEY, MENTION_LABEL_KEY, MENTION_SUGGESTION_KEY, MentionSuggestionHooks, RteSchemaOpts, rteExtensions
 } from './richTextExtensions';
@@ -26,6 +27,8 @@ export interface RteControllerOpts extends RteSchemaOpts {
     onDocChange: () => void;
     /** The `@` suggestion popup (config.features.mention). */
     mention: MentionSuggestionHooks;
+    /** Emoji by shortcode and its `:` popup (config.features.emoji). */
+    emoji: EmojiHooks;
     /** A mention clicked or tapped in a read-only editor (display mode). */
     onMentionClick: (mention: Mentionable) => void;
 }
@@ -41,7 +44,10 @@ export class RichTextController {
             element: opts.element,
             editable: opts.editable,
             content: opts.content,
-            extensions: rteExtensions(opts, (node, checked) => this.applyReadOnlyCheck(node, checked), opts.mention),
+            extensions: [
+                ...rteExtensions(opts, (node, checked) => this.applyReadOnlyCheck(node, checked), opts.mention),
+                emojiShortcodes(opts.emoji)
+            ],
             editorProps: {
                 // A mention chip. Display mode: a button for the author's
                 // script (open a profile, call someone). Editing: the cursor
@@ -88,10 +94,10 @@ export class RichTextController {
                 }
             },
             onUpdate: () => opts.onUpdate(),
-            // Focus left the editor (Tab, another window) with the `@` popup
-            // open: close it, or it would hang over the page with nothing
+            // Focus left the editor (Tab, another window) with a suggestion
+            // popup open: close it, or it would hang over the page with nothing
             // typing into it. A press on the popup itself keeps the focus.
-            onBlur: () => this.closeMentionPopup(),
+            onBlur: () => this.closeSuggestionPopups(),
             onSelectionUpdate: () => opts.onSelectionChange(),
             onTransaction: ({ transaction }) => {
                 opts.onSelectionChange();
@@ -160,23 +166,25 @@ export class RichTextController {
             .run();
     }
 
-    /** Disabling closes the `@` popup first: left open, a pick from it would
-     *  still insert a chip into the disabled editor. (Chromium blurs a
+    /** Disabling closes a suggestion popup first: left open, a pick from it
+     *  would still insert into the disabled editor. (Chromium blurs a
      *  focused editor that stops being editable, which also closes it; this
      *  does not rely on that.) No update event: TipTap sends one by default,
      *  which would pass for a user edit (#366). */
     setEditable(editable: boolean): void {
         if (!editable) {
-            this.closeMentionPopup();
+            this.closeSuggestionPopups();
         }
         this.editor.setEditable(editable, false);
     }
 
-    private closeMentionPopup(): void {
-        const s = MENTION_SUGGESTION_KEY.getState(this.editor.state) as { active?: boolean } | undefined;
-        if (s && s.active) {
-            exitSuggestion(this.editor.view, MENTION_SUGGESTION_KEY);
-        }
+    private closeSuggestionPopups(): void {
+        [MENTION_SUGGESTION_KEY, EMOJI_SUGGESTION_KEY].forEach((key) => {
+            const s = key.getState(this.editor.state) as { active?: boolean } | undefined;
+            if (s && s.active) {
+                exitSuggestion(this.editor.view, key);
+            }
+        });
     }
 
     isActive(name: string, attrs?: Record<string, unknown>): boolean {

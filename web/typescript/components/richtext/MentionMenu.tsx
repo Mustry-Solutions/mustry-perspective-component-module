@@ -2,7 +2,8 @@
 // typed after `@`. TipTap's suggestion plugin (richTextExtensions.ts) drives
 // it through show / hide / keyDown; focus stays in the editor throughout, so
 // typing keeps narrowing the list and a touch panel's keyboard stays up.
-// Filtering and key handling live in richTextLogic.ts, placement in
+// Emoji by `:shortcode:` use the same popup, with the emoji as the label and
+// its shortcode as the id. Filtering and key handling live in richTextLogic.ts, placement in
 // shared/popupPlacement.ts.
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';

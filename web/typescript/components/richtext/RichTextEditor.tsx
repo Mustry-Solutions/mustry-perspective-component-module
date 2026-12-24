@@ -11,7 +11,9 @@ import { RichTextController } from './richTextController';
 import {
     Mentionable, filterMentionables, plainTextOf, sameIgnoringMentionLabels, schemaFeaturesKey, textOutputsOf, wordCountOf
 } from './richTextLogic';
-import { MentionSuggestionHooks } from './richTextExtensions';
+import { MentionSuggestionHooks, SuggestionHooks } from './richTextExtensions';
+import { EmojiHooks } from './emojiExtension';
+import { EmojiEntry, filterEmoji, findEmoji } from './emojiLogic';
 import { RichTextProps, mapRteProps } from './richTextProps';
 import { RteToolbar } from './RteToolbar';
 import { MentionMenu } from './MentionMenu';
@@ -48,9 +50,10 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
     private ctrl: RichTextController | null = null;
     private lastToolbarSig = '';
     private mentionMenu = React.createRef<MentionMenu>();
+    private emojiMenu = React.createRef<MentionMenu>();
     private lastMentionsSig: string | null = null;
-    /** Set while unmounting: the editor's teardown closes the `@` popup,
-     *  which must not update a component on its way out. */
+    /** Set while unmounting: the editor's teardown closes an open
+     *  suggestion popup, which must not update a component on its way out. */
     private unmounting = false;
     /** data.mentionables by id (first entry wins, as in the popup), rebuilt
      *  when the bound list changes. */
@@ -164,6 +167,7 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
             onSelectionChange: this.onSelectionChange,
             onDocChange: this.emitMentions,
             mention: this.mentionHooks,
+            emoji: this.emojiHooks,
             onMentionClick: this.mentionClick
         });
         if (p.features.mention) {
@@ -188,17 +192,32 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
         }
     };
 
+    private popupHooks(menu: React.RefObject<MentionMenu>): Pick<SuggestionHooks, 'show' | 'hide' | 'keyDown'> {
+        return {
+            show: (p) => menu.current?.show(p),
+            hide: () => {
+                if (!this.unmounting) {
+                    menu.current?.hide();
+                }
+            },
+            keyDown: (e) => (menu.current ? menu.current.keyDown(e) : false)
+        };
+    }
+
     private mentionHooks: MentionSuggestionHooks = {
+        ...this.popupHooks(this.mentionMenu),
         active: () => !this.unmounting && this.isEditable() && this.props.props.mentionables.length > 0,
         items: (query) => filterMentionables(this.props.props.mentionables, query),
-        show: (p) => this.mentionMenu.current?.show(p),
-        hide: () => {
-            if (!this.unmounting) {
-                this.mentionMenu.current?.hide();
-            }
-        },
-        keyDown: (e) => (this.mentionMenu.current ? this.mentionMenu.current.keyDown(e) : false),
         labelFor: (id) => this.labelFor(id)
+    };
+
+    private emojis = (): EmojiEntry[] => (this.props.props.features.emoji ? this.props.props.emojis : []);
+
+    private emojiHooks: EmojiHooks = {
+        ...this.popupHooks(this.emojiMenu),
+        active: () => !this.unmounting && this.isEditable(),
+        items: (query) => filterEmoji(this.emojis(), query),
+        find: (shortcode) => findEmoji(this.emojis(), shortcode)
     };
 
     private labelFor = (id: string): string | null => {
@@ -375,6 +394,15 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
                     <MentionMenu
                         ref={this.mentionMenu}
                         listLabel={p.labels.mentionList}
+                        emptyLabel={p.labels.mentionEmpty}
+                        themeSource={() => this.hostRef.current}
+                    />
+                )}
+                {editing && p.features.emoji && (
+                    <MentionMenu
+                        ref={this.emojiMenu}
+                        listLabel={p.labels.emojiList}
+                        // Not shown: the `:` popup closes when nothing matches.
                         emptyLabel={p.labels.mentionEmpty}
                         themeSource={() => this.hostRef.current}
                     />

@@ -158,6 +158,8 @@ units and symbols (°, Ω, µF, ±, ¼) by touch, mouse or keyboard;
 `config.symbols` extends or replaces its groups.
 Typing `@` mentions someone from `data.mentionables`; `output.mentions`
 and the `onSave` payload list who to notify.
+Typing `:warning:` inserts an emoji, and `:` plus two letters lists matching
+ones; `config.emoji` extends or replaces the set.
 Text colour and highlight come from a fixed palette of theme colours
 (`config.palette`), so notes stay readable in light and dark themes.
 

@@ -5,6 +5,7 @@ import { RteLabels, rteLabelBase, rtePaletteNames } from '../../shared/labels/ri
 import { symbolGroupNames } from '../../shared/labels/symbols';
 import { NamedSymbolGroup, readSymbolConfig, resolveSymbolGroups } from '../../shared/symbols';
 import { ALL_FEATURES, Mentionable, RteFeatures, readMentionables } from './richTextLogic';
+import { EmojiEntry, resolveEmoji } from './emojiLogic';
 import { RtePalettes, resolvePalette } from './paletteLogic';
 
 export type RteMode = 'edit' | 'display';
@@ -26,6 +27,8 @@ export interface RichTextProps {
     symbolGroups: NamedSymbolGroup[];
     /** Who the `@` popup offers (data.mentionables). */
     mentionables: Mentionable[];
+    /** What `:shortcode:` can insert: config.emoji merged into the built-in table. */
+    emojis: EmojiEntry[];
     /** The text colour and highlight swatches: config.palette, or the
      *  built-in palettes when a list is empty. */
     palette: RtePalettes;
@@ -70,6 +73,7 @@ export function mapRteProps(tree: PropertyTree): RichTextProps {
             groups: tree.readArray('config.symbols.groups', [])
         }), symbolGroupNames(locale)),
         mentionables: readMentionables(tree.readArray('data.mentionables', [])),
+        emojis: resolveEmoji(tree.readString('config.emoji.mode', 'extend'), tree.readArray('config.emoji.items', [])),
         palette: {
             color: resolvePalette('color', tree.readArray('config.palette.color', []), rtePaletteNames(locale)),
             highlight: resolvePalette('highlight', tree.readArray('config.palette.highlight', []), rtePaletteNames(locale))

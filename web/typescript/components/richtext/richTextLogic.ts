@@ -23,6 +23,9 @@ export interface RteFeatures {
     /** @mentions: a `mention` node in the schema, and the `@` suggestion
      *  popup while editing. */
     mention: boolean;
+    /** Emoji by `:shortcode:`, and the `:` suggestion popup while editing. It
+     *  inserts plain text, so it adds nothing to the document schema. */
+    emoji: boolean;
     /** Text colour from the colour palette (config.palette.color). */
     color: boolean;
     /** Highlight from the highlight palette (config.palette.highlight). */
@@ -32,17 +35,17 @@ export interface RteFeatures {
 export const ALL_FEATURES: RteFeatures = {
     bold: true, italic: true, underline: true, strike: true,
     headings: true, bulletList: true, orderedList: true, link: true,
-    table: true, image: true, checklist: true, symbols: true, mention: true,
+    table: true, image: true, checklist: true, symbols: true, mention: true, emoji: true,
     color: true, highlight: true
 };
 
 /**
  * The features that shape the document schema, as a comparable key: the
- * editor is rebuilt when it changes. `symbols` is left out: the menu only
- * inserts text, and a rebuild would drop the undo history and the cursor.
+ * editor is rebuilt when it changes. `symbols` and `emoji` are left out: they
+ * only insert text, and a rebuild would drop the undo history and the cursor.
  */
 export function schemaFeaturesKey(f: RteFeatures): string {
-    const { symbols: _toolbarOnly, ...schema } = f;
+    const { symbols: _symbols, emoji: _emoji, ...schema } = f;
     return JSON.stringify(schema);
 }
 
@@ -555,7 +558,7 @@ export function readMentionables(raw: unknown[] | null | undefined): Mentionable
 }
 
 /** Lower case without accents, so 'jose' finds 'José'. */
-function fold(s: string): string {
+export function fold(s: string): string {
     return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
