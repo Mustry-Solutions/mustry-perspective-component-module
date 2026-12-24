@@ -53,8 +53,11 @@ test('richtext notes: undo restores what was deleted from a note over charLimit 
     await expect(editor(page)).toHaveText(long);
     await editor(page).click();
     // To the end of the note; End would stop at the end of a wrapped line.
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('ArrowRight');
+    await editor(page).evaluate((el) => {
+        const sel = window.getSelection()!;
+        sel.selectAllChildren(el.lastElementChild!);
+        sel.collapseToEnd();
+    });
     await page.keyboard.press('Backspace');
     await expect(editor(page)).toHaveText(long.slice(0, -1));
     await page.keyboard.press('ControlOrMeta+z');
