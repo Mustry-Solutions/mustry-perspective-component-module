@@ -123,9 +123,9 @@ deliberate decision, never an accident.
   `docs/components/admin-family.md` instead of the README.
 
 ### Fixed
-- Rich Text Editor and Code Editor: after saving document A, showing B before A
-  was written back, then going back to A, the editor kept showing B, marked as
-  changed, so a Save could write B over A. The editor now shows A.
+- Rich Text Editor and Code Editor: after saving document A and showing B, going
+  back to A could leave B in the editor, marked as changed, so a Save could
+  write B over A. The editor now shows A.
 - Pan & Zoom View: a view could not go back to a position it had written
   before, once something else had moved the state in between. With two views
   in a sync group, zooming in on one, then on the other, then back out on the
