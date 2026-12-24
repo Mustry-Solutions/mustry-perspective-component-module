@@ -95,6 +95,13 @@ describe('mentionKey: keys while the popup is open', () => {
         expect(mentionKey('Tab', 1, 3)).toEqual({ kind: 'pick' });
     });
 
+    it('with no row selected, Enter breaks the line, Tab picks, and the arrows start at either end', () => {
+        expect(mentionKey('Enter', -1, 3)).toBeNull();
+        expect(mentionKey('Tab', -1, 3)).toEqual({ kind: 'pick' });
+        expect(mentionKey('ArrowDown', -1, 3)).toEqual({ kind: 'move', index: 0 });
+        expect(mentionKey('ArrowUp', -1, 3)).toEqual({ kind: 'move', index: 2 });
+    });
+
     it('leaves every key alone when nothing is listed, so Enter still breaks the line', () => {
         expect(mentionKey('Enter', 0, 0)).toBeNull();
         expect(mentionKey('ArrowDown', 0, 0)).toBeNull();

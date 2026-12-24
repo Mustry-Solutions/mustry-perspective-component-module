@@ -33,6 +33,8 @@ test('richtext emoji: the popup filters, picks by keyboard, and undo gives the t
     await page.keyboard.type('ir');
     await expect(options(page)).toHaveText([/red_circle/, /yellow_circle/, /green_circle/]);
     await expect(popup(page)).toHaveAttribute('aria-label', 'Emoji suggestions');
+    await expect(popup(page).getByRole('option', { selected: true })).toHaveCount(0);
+    await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
     await expect(options(page).nth(1)).toHaveAttribute('aria-selected', 'true');
     await page.keyboard.press('Enter');
@@ -48,6 +50,19 @@ test('richtext emoji: the popup filters, picks by keyboard, and undo gives the t
     await expect(popup(page)).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(empty(page).locator('p')).toHaveCount(2);
+});
+
+test('richtext emoji: Enter with no row selected is a new line, Tab takes the first row', async ({ page }) => {
+    await openEmpty(page);
+    await page.keyboard.type('Valve open :no');
+    await expect(options(page)).toHaveText([/no_entry/]);
+    await page.keyboard.press('Enter');
+    await expect(popup(page)).toHaveCount(0);
+    await expect(empty(page).locator('p')).toHaveText(['Valve open :no', '']);
+    await page.keyboard.type(':no');
+    await expect(options(page)).toHaveText([/no_entry/]);
+    await page.keyboard.press('Tab');
+    await expect(empty(page).locator('p')).toHaveText(['Valve open :no', '⛔']);
 });
 
 test('richtext emoji: a mouse pick keeps the focus, next to an @mention', async ({ page }) => {

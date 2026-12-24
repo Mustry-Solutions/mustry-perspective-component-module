@@ -652,8 +652,9 @@ export interface KeyModifiers {
 
 /**
  * A key pressed in the editor while the `@` popup lists `count` suggestions,
- * `active` highlighted. Up and Down wrap; Enter and Tab pick the highlighted
- * one. With nothing listed, or with a modifier held, every key keeps its
+ * `active` highlighted (-1 for none). Up and Down wrap; Enter and Tab pick the
+ * highlighted one. With none highlighted Tab picks the first and Enter keeps
+ * its usual meaning. With nothing listed, or with a modifier held, every key keeps its
  * usual meaning: Enter still starts a new paragraph after '@nobody',
  * Shift+Tab moves focus back and Shift+Enter breaks the line. Escape is the
  * suggestion plugin's own: it closes the popup.
@@ -664,8 +665,8 @@ export function mentionKey(key: string, active: number, count: number, mods: Key
     }
     switch (key) {
         case 'ArrowDown': return { kind: 'move', index: (active + 1) % count };
-        case 'ArrowUp': return { kind: 'move', index: (active - 1 + count) % count };
-        case 'Enter':
+        case 'ArrowUp': return { kind: 'move', index: active > 0 ? active - 1 : count - 1 };
+        case 'Enter': return active < 0 ? null : { kind: 'pick' };
         case 'Tab': return { kind: 'pick' };
         default: return null;
     }

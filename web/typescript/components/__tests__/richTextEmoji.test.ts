@@ -272,11 +272,28 @@ describe('the : popup', () => {
         expect(popups()).toBe(0);
     });
 
+    const selected = (): (string | null)[] => Array.from(document.querySelectorAll('.mustry-rte-mention-pop [role="option"]'))
+        .map((el) => el.getAttribute('aria-selected'));
+
+    it.each(['Valve open :no', 'Tank level :lo', 'Etat :en'])('Enter right after "%s" is a new line', async (text) => {
+        start();
+        type(text);
+        expect(await options()).not.toEqual([]);
+        expect(selected()).not.toContain('true');
+        key('Enter');
+        expect(shown()).toBe(`${text}\n`);
+        await options();
+        expect(popups()).toBe(0);
+    });
+
     it.each(['Enter', 'Tab'])('arrows move and %s picks', async (pick) => {
         start();
         type('Lamp :ci');
         await options();
+        expect(selected()).toEqual(['false', 'false', 'false']);
         expect(key('ArrowDown')).toBe(true);
+        expect(selected()).toEqual(['true', 'false', 'false']);
+        key('ArrowDown');
         expect(key(pick)).toBe(true);
         expect(shown()).toBe('Lamp 🟡');
         expect(await options()).toEqual([]);
@@ -284,11 +301,33 @@ describe('the : popup', () => {
         expect(shown()).toBe('Lamp 🟡 on');
     });
 
-    it('Enter picks inside a list item too', async () => {
+    it('ArrowUp starts at the last row, and typing on clears the selection', async () => {
+        start();
+        type('Lamp :ci');
+        await options();
+        key('ArrowUp');
+        expect(selected()).toEqual(['false', 'false', 'true']);
+        type('r');
+        await options();
+        expect(selected()).toEqual(['false', 'false', 'false']);
+    });
+
+    it('Tab takes the first row when none is selected, and keeps its own job without the popup', async () => {
+        start();
+        expect(key('Tab')).toBe(false);
+        type(':ci');
+        await options();
+        expect(key('Tab')).toBe(true);
+        expect(shown()).toBe('🔴');
+        expect(key('Tab')).toBe(false);
+    });
+
+    it('Enter picks a selected row inside a list item, not a new item', async () => {
         start('<ul><li><p>a</p></li></ul>');
         editor().commands.setTextSelection(4);
         type(' :fir');
         await options();
+        key('ArrowDown');
         key('Enter');
         expect(editor().getHTML()).toBe('<ul><li><p>a 🔥</p></li></ul>');
     });
@@ -344,7 +383,7 @@ describe('next to the @mention popup', () => {
         key('Enter');
         type(':war');
         expect(await options()).toEqual(['⚠️warning']);
-        key('Enter');
+        key('Tab');
         expect(shown()).toBe('@Jan ⚠️');
         expect(outputs['output.mentions']).toEqual(['jan']);
     });
@@ -376,7 +415,7 @@ describe('undo', () => {
         start();
         type('a :fir');
         await options();
-        key('Enter');
+        key('Tab');
         expect(shown()).toBe('a 🔥');
         press('Undo');
         expect(shown()).toBe('a :fir');
@@ -399,7 +438,7 @@ describe('config.charLimit', () => {
         type('e:');
         expect(shown()).toBe('12345 :fir');
         await options();
-        key('Enter');
+        key('Tab');
         expect(shown()).toBe('12345 🔥');
         press('Undo');
         expect(shown()).toBe('12345 :fir');

@@ -3,8 +3,8 @@
 // it through show / hide / keyDown; focus stays in the editor throughout, so
 // typing keeps narrowing the list and a touch panel's keyboard stays up.
 // Emoji by `:shortcode:` use the same popup, with the emoji as the label and
-// its shortcode as the id. Filtering and key handling live in richTextLogic.ts, placement in
-// shared/popupPlacement.ts.
+// its shortcode as the id. Filtering and key handling live in
+// richTextLogic.ts, placement in shared/popupPlacement.ts.
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
 import { SuggestionProps } from '@tiptap/suggestion';
@@ -18,6 +18,9 @@ interface MentionMenuProps {
     /** The popup's accessible name, and its text when nothing matches. */
     listLabel: string;
     emptyLabel: string;
+    /** Start with no row selected, so Enter stays a new line until the
+     *  arrow keys select one. */
+    startUnselected?: boolean;
     /** The editor element: the popup takes its --rte-* theme from it. */
     themeSource: () => HTMLElement | null;
 }
@@ -27,6 +30,7 @@ interface MentionMenuState {
     items: Mentionable[];
     /** The suggestions for the current query are not in yet. */
     loading: boolean;
+    /** The selected row, -1 for none. */
     active: number;
     top: number;
     left: number;
@@ -71,9 +75,10 @@ export class MentionMenu extends React.Component<MentionMenuProps, MentionMenuSt
             open: true,
             items: p.items,
             loading: p.loading,
-            // A new query starts at the top; the same query's results arriving
+            // A new query starts over; the same query's results arriving
             // keep the highlight where the arrows put it.
-            active: prev && prev.query === p.query ? Math.min(this.state.active, Math.max(0, p.items.length - 1)) : 0
+            active: prev && prev.query === p.query ? Math.min(this.state.active, Math.max(0, p.items.length - 1))
+                : this.props.startUnselected ? -1 : 0
         };
         if (!prev) {
             const src = this.props.themeSource();
@@ -109,7 +114,8 @@ export class MentionMenu extends React.Component<MentionMenuProps, MentionMenuSt
         if (r.kind === 'move') {
             this.setState({ active: r.index });
         } else {
-            this.pick(this.state.items[this.state.active]);
+            // Tab with no row selected takes the first.
+            this.pick(this.state.items[Math.max(0, this.state.active)]);
         }
         return true;
     }

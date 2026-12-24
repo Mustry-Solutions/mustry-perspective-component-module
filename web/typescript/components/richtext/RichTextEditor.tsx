@@ -404,6 +404,8 @@ export class RichTextEditor extends ControlledDraftHost<RichTextProps, RichTextE
                         listLabel={p.labels.emojiList}
                         // Not shown: the `:` popup closes when nothing matches.
                         emptyLabel={p.labels.mentionEmpty}
+                        // ' :no' can be plain text: Enter must not replace it.
+                        startUnselected
                         themeSource={() => this.hostRef.current}
                     />
                 )}

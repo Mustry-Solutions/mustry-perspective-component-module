@@ -74,7 +74,8 @@ for i in [unicode(i) for i in event.mentions if unicode(i) in known]:
 ## Emoji
 
 - Type a complete shortcode, such as `:fire:`, and it becomes the emoji. An unknown one stays as typed.
-- Type `:` and two or more characters for the popup: shortcodes that start with what you typed, then those with a later word that does (`:check` finds `white_check_mark`). Keyboard, mouse and touch work as in the `@` popup: Up and Down move, Enter or Tab picks, Escape closes, a tap or click picks. It closes when nothing matches.
+- Type `:` and two or more characters for the popup: shortcodes that start with what you typed, then those with a later word that does (`:check` finds `white_check_mark`). It closes when nothing matches.
+- No row starts out selected, so Enter stays a new line: `Valve open :no` and Enter is not changed. Up and Down select a row and Enter then picks it. Tab picks the selected row, or the first one. A tap or click picks, Escape closes.
 - A shortcode starts a word: it works at the start of a line, after a space, an opening bracket or another emoji. So `12:30`, `1:50`, `https://`, `C:\temp` and `Note:ab` are left alone. Pasted and bound text is never converted.
 - Undo right after an insert gives back the text as it was typed.
 - With `config.charLimit`, a shortcode takes its typed length until it becomes an emoji, which counts as one character. If its last colon no longer fits, pick it from the popup.
