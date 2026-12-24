@@ -158,12 +158,14 @@ export class CodeController {
      *  too, or undo would bring that one's text into this one: taking the
      *  extension out and putting it back is CodeMirror's way to clear it. */
     setCode(code: string): void {
-        this.view.dispatch({ effects: this.historyComp.reconfigure([]) });
+        // The content goes first: CodeMirror drops a keystroke it still holds
+        // back only when the document changes, and applies it otherwise.
         this.view.dispatch({
             changes: { from: 0, to: this.view.state.doc.length, insert: code },
-            effects: this.historyComp.reconfigure(history()),
+            effects: this.historyComp.reconfigure([]),
             annotations: Transaction.addToHistory.of(false)
         });
+        this.view.dispatch({ effects: this.historyComp.reconfigure(history()) });
     }
 
     /** Replace the document as a USER edit (undoable; fires onUpdate) — e.g. Format. */

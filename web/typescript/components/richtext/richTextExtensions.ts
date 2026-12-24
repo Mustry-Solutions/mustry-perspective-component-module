@@ -411,27 +411,18 @@ export function mentionLabelPlugin(labelFor: (id: string) => string | null): Plu
 // limit, so an over-limit note bound while another was open never reached the
 // editor (#365). Bound content is always shown; the limit is for the operator.
 // It refused undo in such a note too, since undo makes it longer again (#372).
-// Undo and redo may go up to the size of the bound note: that covers all they
-// can restore of it. Not further, because the history outlives a bound note,
-// and text deleted from the previous one could be put back into this one.
+// Undo and redo only return to what this note already was: the history starts
+// over with every bound note (setContent).
 const TypingLimit = CharacterCount.extend({
     addProseMirrorPlugins() {
         const { parent } = this as unknown as { parent?: () => Plugin[] };
-        return (parent?.() || []).map((plugin) => {
-            const limited: Plugin<number> = new Plugin<number>({
-                ...plugin.spec,
-                /** The size of the note as it was bound. */
-                state: {
-                    init: (_config, state) => docChars(state.doc),
-                    apply: (tr, size) => (tr.getMeta(BOUND_CONTENT_KEY) === true ? docChars(tr.doc) : size)
-                },
-                filterTransaction: (tr, state) => tr.getMeta(BOUND_CONTENT_KEY) === true
-                    || !plugin.spec.filterTransaction
-                    || plugin.spec.filterTransaction.call(plugin, tr, state)
-                    || (isHistoryTransaction(tr) && docChars(tr.doc) <= (limited.getState(state) ?? 0))
-            });
-            return limited;
-        });
+        return (parent?.() || []).map((plugin) => new Plugin({
+            ...plugin.spec,
+            filterTransaction: (tr, state) => tr.getMeta(BOUND_CONTENT_KEY) === true
+                || isHistoryTransaction(tr)
+                || !plugin.spec.filterTransaction
+                || plugin.spec.filterTransaction.call(plugin, tr, state)
+        }));
     }
 });
 

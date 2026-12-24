@@ -35,6 +35,11 @@ const shown = (): string => view().state.doc.toString();
 const button = (label: string): HTMLButtonElement => container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
 const save = (): void => (container.querySelector('.mustry-commit-save') as HTMLElement).click();
 
+// jsdom has no layout, which CodeMirror measures on the next frame.
+beforeAll(() => {
+    Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+});
+
 beforeEach(() => {
     container = document.body.appendChild(document.createElement('div'));
 });
@@ -66,5 +71,25 @@ describe('undo after another document is bound', () => {
         button('Undo').click();
         expect(shown()).toBe('second');
         expect(button('Undo').disabled).toBe(true);
+    });
+
+    it('starts over on Discard too', () => {
+        show('first');
+        view().dispatch({ changes: { from: 0, insert: 'x' } });
+        (container.querySelector('.mustry-commit-discard') as HTMLElement).click();
+        expect(shown()).toBe('first');
+        expect(button('Undo').disabled).toBe(true);
+    });
+
+    // CodeMirror holds some mobile keystrokes back for a frame.
+    it('drops a keystroke of the previous document that was still pending', async () => {
+        show('aaa');
+        container.querySelector('.cm-line')!.firstChild!.nodeValue = 'aaaZ';
+        (view() as unknown as { observer: { flushSoon(): void } }).observer.flushSoon();
+        show('bbb');
+        await new Promise((r) => { setTimeout(r, 50); });
+        expect(shown()).toBe('bbb');
+        show('ccc');
+        expect(shown()).toBe('ccc');
     });
 });

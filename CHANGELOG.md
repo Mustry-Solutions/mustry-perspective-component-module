@@ -132,8 +132,9 @@ deliberate decision, never an accident.
   pasting over the limit stay refused (#372).
 - Rich Text Editor and Code Editor: after saving one document and showing
   another, undo could bring text of the first into the second, and Save would
-  store it. The undo history now starts over with every document the binding
-  delivers, and on Discard.
+  store it. The undo history now starts over when a bound document replaces
+  the one in the editor, and on Discard. A next document equal to the one just
+  saved can't be told apart from the save itself and keeps the history.
 - Rich Text Editor: switching `config.enabled` marked an untouched note as
   changed, after which the next bound note was not shown. In display mode it
   fired `onTaskToggle` without a toggle (#366).
