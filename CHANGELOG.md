@@ -115,6 +115,11 @@ deliberate decision, never an accident.
   all six stock themes. `data.content` holds the palette value
   (theme variables as written); any other colour is dropped when content is
   bound or pasted. Adds the TipTap Highlight extension to the bundle (#287).
+- On-Screen Keyboard: a symbols layer on the `text` layout. The Ω key opens
+  units and symbols (°C, kΩ, µF, ±, ½, Greek letters) by group, from the same
+  table as the Rich Text Editor's symbols menu; `config.symbols` extends or
+  replaces the groups with the same shape. New labels `symbols`,
+  `previousGroup` and `nextGroup` (#286).
 
 ### Changed
 - The component reference moved out of the README into one page per component
