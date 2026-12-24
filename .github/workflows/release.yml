@@ -153,6 +153,12 @@ jobs:
           RELEASE_VERSION: ${{ steps.ver.outputs.release_version }}
         run: ops/check-beta-release.sh "$SDK" "$GITHUB_SHA" "$PUBLISH" "$RELEASE_VERSION"
 
+      # The manual is built with npx, on the same Node as the module.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+
       - name: Build the user-manual PDF
         # Branded manual (docs/user_manual.md -> build/user_manual.pdf) via
         # scripts/build_manual_pdf.sh. Runs on dry runs too so the pipeline
@@ -203,7 +209,7 @@ jobs:
           path: |
             web/.gradle/nodejs
             ~/.npm
-          key: node-build-${{ runner.os }}-${{ hashFiles('web/build.gradle.kts', 'web/package-lock.json') }}
+          key: node-build-${{ runner.os }}-${{ hashFiles('.node-version', 'web/package-lock.json') }}
           restore-keys: node-build-${{ runner.os }}-
 
       - name: Build and test the unsigned module
