@@ -387,7 +387,23 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     };
 
     // --- editing ----------------------------------------------------------------
-    private startEdit(pos: CellPos, initial?: string): void {
+    /** Start editing from the keyboard. The highlight can be scrolled away, or be left
+     *  with a sliver showing: bring the cell into view first, never edit it unseen. Space
+     *  may have been meant to page down, so there it only shows the cell (#400). */
+    private editByKey(pos: CellPos, initial?: string): void {
+        const col = this.effCols()[pos.col];
+        const row = this.viewRows()[pos.row];
+        if (!col || !row || !this.cellEditable(row, col)) {
+            return;
+        }
+        const seen = this.cellShows(pos);
+        this.scrollCellIntoView(pos);
+        if (seen || initial !== ' ') {
+            this.startEdit(pos, initial, true);
+        }
+    }
+
+    private startEdit(pos: CellPos, initial?: string, keepScroll = false): void {
         const col = this.effCols()[pos.col];
         const row = this.viewRows()[pos.row];
         if (!col || !row || col.type === 'boolean' || !this.cellEditable(row, col)) {
@@ -396,8 +412,24 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         const draft = initial !== undefined ? initial : editDraft(this.cellValue(row, col.field), col, this.props.props.locale);
         this.editorOpen = true;
         this.setFocus(pos);
-        this.setState({ editing: { rowId: this.rowId(row), field: col.field, draft, error: null } },
-            () => this.editorRef.current?.focus());
+        // The new scrollTop goes along: the row must be drawn for its editor to take the focus.
+        this.setState((s) => ({
+            scrollTop: this.scrollRef.current?.scrollTop ?? s.scrollTop,
+            editing: { rowId: this.rowId(row), field: col.field, draft, error: null }
+        }), () => this.focusEditor(keepScroll));
+    }
+
+    /** Focusing also scrolls the page to the editor, which a grid taller than the page
+     *  needs. `keepScroll` undoes what that did to the grid itself: the browser doesn't
+     *  know the pinned columns and can put the start of a wide editor under them. */
+    private focusEditor(keepScroll: boolean): void {
+        const el = this.scrollRef.current;
+        const at = el && { left: el.scrollLeft, top: el.scrollTop };
+        this.editorRef.current?.focus();
+        if (keepScroll && el && at) {
+            el.scrollLeft = at.left;
+            el.scrollTop = at.top;
+        }
     }
 
     private closeEditor(then?: () => void): void {
@@ -531,10 +563,28 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         return el.clientHeight - HEAD_PX - (foot ? foot.offsetHeight : 0);
     }
 
-    private rowInView(row: number): boolean {
+    /** Where a scrolling column starts in the content; null for a pinned one, always in view. */
+    private columnX(index: number): { x: number; width: number; pinnedWidth: number } | null {
+        const { pinned, scrolling, pinnedWidth } = columnLayout(this.effCols());
+        const i = index - pinned.length;
+        return scrolling[i]
+            ? { x: scrolling.slice(0, i).reduce((x, lc) => x + lc.width, pinnedWidth), width: scrolling[i].width, pinnedWidth }
+            : null;
+    }
+
+    /** Whether at least half of the cell shows, or of what fits when it is larger than the view. */
+    private cellShows(pos: CellPos): boolean {
         const el = this.scrollRef.current;
+        if (!el) {
+            return false;
+        }
+        const shows = (start: number, size: number, from: number, room: number): boolean =>
+            room <= 0   // pinned columns fill the view: no scrolling can show more
+            || 2 * (Math.min(start + size, from + room) - Math.max(start, from)) >= Math.min(size, room);
         const h = this.props.props.rowHeight;
-        return !!el && (row + 1) * h > el.scrollTop && row * h < el.scrollTop + this.rowsHeight(el);
+        const c = this.columnX(pos.col);
+        return shows(pos.row * h, h, el.scrollTop, this.rowsHeight(el))
+            && (!c || shows(c.x - c.pinnedWidth, c.width, el.scrollLeft, el.clientWidth - c.pinnedWidth));
     }
 
     private scrollCellIntoView(pos: CellPos): void {
@@ -549,21 +599,14 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         } else if (rowTop + p.rowHeight > el.scrollTop + this.rowsHeight(el)) {
             el.scrollTop = rowTop + p.rowHeight - this.rowsHeight(el);
         }
-        const layout = columnLayout(this.effCols());
-        const all = [...layout.pinned, ...layout.scrolling];
-        const col = all[pos.col];
-        if (col && col.left < 0) {   // scrolling columns only (pinned are always visible)
-            let x = layout.pinnedWidth;
-            for (const lc of layout.scrolling) {
-                if (lc === col) {
-                    break;
-                }
-                x += lc.width;
-            }
-            if (x < el.scrollLeft + layout.pinnedWidth) {
-                el.scrollLeft = x - layout.pinnedWidth;
-            } else if (x + col.width > el.scrollLeft + el.clientWidth) {
-                el.scrollLeft = x + col.width - el.clientWidth;
+        const c = this.columnX(pos.col);
+        if (c) {
+            const start = c.x - c.pinnedWidth;
+            if (start < el.scrollLeft) {
+                el.scrollLeft = start;
+            } else if (c.x + c.width > el.scrollLeft + el.clientWidth) {
+                // a column wider than the view shows its start, not its end
+                el.scrollLeft = Math.min(start, c.x + c.width - el.clientWidth);
             }
         }
     }
@@ -600,8 +643,8 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
             if (!e.repeat) {   // a held key ticks once
-                // Never tick a row the user has scrolled away from: show it first.
-                if (this.rowInView(focus.row)) {
+                // Never tick a cell the user has scrolled away from: show it first.
+                if (this.cellShows(focus)) {
                     this.toggleBoolean(row, col);
                 }
                 this.scrollCellIntoView(focus);
@@ -610,13 +653,16 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         }
         if (e.key === 'Enter' || e.key === 'F2') {
             e.preventDefault();
-            this.startEdit(focus);
+            this.editByKey(focus);
             return;
         }
         // type-to-edit: a printable character replaces the value (Excel muscle memory)
         if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
             e.preventDefault();
-            this.startEdit(focus, e.key);
+            if (e.key === ' ' && e.repeat) {
+                return;   // held to page down: the first press only showed the cell
+            }
+            this.editByKey(focus, e.key);
         }
     };
 

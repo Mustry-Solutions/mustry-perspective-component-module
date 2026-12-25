@@ -274,6 +274,57 @@ test('grid: the arrow keys keep the highlight clear of the aggregate footer (#39
     }).toPass({ timeout: 5000 });
 });
 
+test('grid: a key on a cell scrolled out of view shows it before editing (#400)', async ({ page }) => {
+    await openRoute(page, '/grid', '.mustry-datagrid');
+    const qty = gridRow(page, 'WO-10001').locator('.mustry-dg-cell').nth(3);
+    const editor = page.locator('.mustry-dg-editor');
+    const before = await qty.innerText();
+    const scrollAway = async () => {
+        await page.locator('.mustry-dg-scroll').hover();
+        await page.mouse.wheel(0, 6000);
+        await expect(qty).toHaveCount(0);
+    };
+    await qty.click();
+
+    await scrollAway();
+    await page.keyboard.press('Space');
+    await expect(qty).toBeInViewport();
+    await expect(editor).toHaveCount(0);
+    await expect(qty).toHaveText(before);
+
+    await scrollAway();
+    await page.keyboard.type('42');
+    await expect(editor).toBeInViewport();
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveValue('42');
+    await editor.press('Enter');
+    await expect(qty).toHaveText('42');
+});
+
+test('grid: an editor opened by a key scrolls into view in a grid taller than the page (#400)', async ({ page }) => {
+    await openRoute(page, '/grid', '.mustry-datagrid');
+    await page.locator('.mustry-datagrid').evaluate((el: HTMLElement) => {
+        const box = document.createElement('div');
+        box.style.cssText = 'position:fixed;inset:0 0 auto 0;height:300px;overflow:auto;z-index:9999';
+        el.parentElement!.insertBefore(box, el);
+        box.appendChild(el);
+        el.style.cssText += ';position:relative;inset:auto;width:100%;height:1400px';
+    });
+    const row = page.locator('.mustry-dg-row', { hasText: 'WO-10025' });
+    await expect(row).toHaveCount(1);
+    await expect(row).not.toBeInViewport();
+    await gridRow(page, 'WO-10001').locator('.mustry-dg-cell').nth(3).click();
+    for (let i = 0; i < 24; i++) {
+        await page.keyboard.press('ArrowDown');
+    }
+    await expect(row).not.toBeInViewport();
+    await page.keyboard.press('7');
+    const editor = row.locator('.mustry-dg-editor');
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveValue('7');
+    await expect(editor).toBeInViewport();
+});
+
 // #91: the resize handle sits beside the header button, as a focusable separator.
 const headCell = (page: Page, name: string) =>
     page.locator('.mustry-dg-head-cell').filter({ hasText: new RegExp(`^${name}`) });

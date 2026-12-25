@@ -79,6 +79,7 @@ const tick = (rowId: string, newValue: boolean): object => ({ rowId, field: 'on'
 // jsdom has no layout; the grid draws only the rows that fit its height.
 beforeAll(() => {
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, value: 300 });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 400 });
 });
 
 beforeEach(() => {
@@ -260,12 +261,12 @@ describe('the highlight stays with its record (#395)', () => {
     });
 });
 
-describe('a highlighted checkbox that scrolled out of view (#395)', () => {
-    const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, name: `n${i + 1}`, on: false }));
-    const scrollTo = (top: number): void => {
-        act(() => { grid().scrollTop = top; Simulate.scroll(grid()); });
-    };
+const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, name: `n${i + 1}`, on: false }));
+const scrollTo = (top: number): void => {
+    act(() => { grid().scrollTop = top; Simulate.scroll(grid()); });
+};
 
+describe('a highlighted checkbox that scrolled out of view (#395)', () => {
     it('is shown first, and ticked by the next press', () => {
         show({}, many);
         click(checkbox(0));
@@ -299,5 +300,89 @@ describe('a highlighted checkbox that scrolled out of view (#395)', () => {
         click(checkbox(0));
         scrollTo(3200);
         expect(document.activeElement).toBe(grid());
+    });
+});
+
+describe('a highlighted text cell that scrolled out of view (#400)', () => {
+    it('is only shown by Space, which may be meant to page down', () => {
+        show({}, many);
+        click(cell(0, 0));
+        scrollTo(3200);
+        press(' ');
+        expect(editor()).toBeNull();
+        expect(grid().scrollTop).toBe(0);
+        press(' ', { repeat: true });   // still held
+        expect(editor()).toBeNull();
+        press('Enter');
+        expect((editor() as HTMLInputElement).value).toBe('n1');
+        press('Enter');
+        expect(edits).toEqual([]);
+    });
+
+    const wide = {
+        columns: [
+            { field: 'id', width: 100, pinned: true }, { field: 'name', width: 600, editable: true },
+            { field: 'on', type: 'boolean', width: 100, editable: true }
+        ]
+    };
+
+    it('counts a column that is scrolled out sideways too', () => {
+        show(wide);
+        click(cell(0, 1));
+        grid().scrollLeft = 650;   // the column ends at 700, and the pinned one covers up to 750
+        press(' ');
+        expect(editor()).toBeNull();
+        expect(grid().scrollLeft).toBe(0);
+        click(cell(0, 2).querySelector('input') as HTMLElement);   // starts at 700, the view ends at 400
+        press(' ');
+        expect(edits).toEqual([{ ...tick('1', true) }]);
+        expect(grid().scrollLeft).toBe(400);
+    });
+
+    it('does not move the grid on a double-click', () => {
+        show(wide);
+        click(cell(0, 1));
+        grid().scrollLeft = 240;
+        act(() => { Simulate.doubleClick(cell(0, 1)); });
+        expect(editor()).not.toBeNull();
+        expect(grid().scrollLeft).toBe(240);
+    });
+
+    it('counts a cell with only a sliver showing', () => {
+        show({}, many);
+        click(cell(0, 0));
+        scrollTo(30);   // 2 of the 32 px left
+        press(' ');
+        expect(editor()).toBeNull();
+        expect(grid().scrollTop).toBe(0);
+        scrollTo(10);   // most of the row shows: edit it, in full view
+        press('x');
+        expect((editor() as HTMLInputElement).value).toBe('x');
+        expect(grid().scrollTop).toBe(0);
+    });
+
+    it('still ticks when pinned columns leave no room to show the checkbox', () => {
+        show({ columns: [{ field: 'name', width: 500, pinned: true }, { field: 'on', type: 'boolean', width: 100, editable: true }] });
+        click(cell(0, 0));
+        press('ArrowRight');
+        press(' ');
+        expect(edits).toEqual([tick('1', true)]);
+    });
+
+    it('shows the start of a column wider than the view', () => {
+        show({ columns: [{ field: 'on', type: 'boolean', width: 300 }, { field: 'name', width: 600, editable: true }] });
+        click(cell(0, 0));
+        press('ArrowRight');
+        expect(grid().scrollLeft).toBe(300);
+    });
+
+    it.each([['x', 'x'], ['Enter', 'n1'], ['F2', 'n1']])('is shown with its editor focused by %s', (key, draft) => {
+        show({}, many);
+        click(cell(0, 0));
+        scrollTo(3200);
+        press(key);
+        expect(grid().scrollTop).toBe(0);
+        expect((editor() as HTMLInputElement).value).toBe(draft);
+        expect(document.activeElement).toBe(editor());
     });
 });
