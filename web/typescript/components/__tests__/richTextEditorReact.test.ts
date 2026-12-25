@@ -147,14 +147,57 @@ describe('undo in a bound note over config.charLimit (#372)', () => {
         expect(shown()).toBe('fits');
     });
 
-    // The history outlives a bound note: a paragraph deleted from the start
-    // of the previous one still maps to the start of the next.
     it('does not push the next note over the limit with text from the previous one', () => {
         show('<p>a long first paragraph</p><p>rest</p>', limit);
         deleteRange(0, 24);
         expect(shown()).toBe('rest');
         (container.querySelector('.mustry-commit-save') as HTMLElement).click();
         show(SHORT, limit);
+        press('Undo');
+        expect(shown()).toBe('short');
+    });
+});
+
+describe('undo after another note is bound', () => {
+    const undoButton = (): HTMLButtonElement => container.querySelector('button[aria-label="Undo"]') as HTMLButtonElement;
+
+    it('does not bring text of the saved note into the next one', () => {
+        show('<p>first paragraph</p><p>rest</p>');
+        deleteRange(0, 17);
+        expect(shown()).toBe('rest');
+        (container.querySelector('.mustry-commit-save') as HTMLElement).click();
+        show(SHORT);
+        expect(undoButton().disabled).toBe(true);
+        press('Undo');
+        expect(shown()).toBe('short');
+        expect(markedChanged()).toBe(false);
+    });
+
+    it('still undoes what was typed since, and stops at the bound note', () => {
+        show(LONG);
+        typeAtEnd(' (seen)');
+        (container.querySelector('.mustry-commit-save') as HTMLElement).click();
+        show(SHORT);
+        typeAtEnd('!');
+        expect(shown()).toBe('short!');
+        press('Undo');
+        expect(shown()).toBe('short');
+        expect(undoButton().disabled).toBe(true);
+    });
+
+    it('starts over on Discard too', () => {
+        show(SHORT);
+        typeAtEnd('!');
+        (container.querySelector('.mustry-commit-discard') as HTMLElement).click();
+        expect(shown()).toBe('short');
+        expect(undoButton().disabled).toBe(true);
+    });
+
+    it('keeps the history when the binding returns the saved note', () => {
+        show(SHORT);
+        typeAtEnd('!');
+        (container.querySelector('.mustry-commit-save') as HTMLElement).click();
+        show('<p>short!</p>');
         press('Undo');
         expect(shown()).toBe('short');
     });
