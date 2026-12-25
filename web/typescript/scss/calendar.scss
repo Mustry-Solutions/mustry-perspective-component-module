@@ -188,7 +188,8 @@
     }
 
     // A toolbar with any of the #271 additions (search box, Work week button,
-    // week numbers) has more to fit, so it gets its own layout; a toolbar without
+    // week numbers) has more to fit, so it gets its own layout, and so does any
+    // toolbar in a calendar under 600 px wide (#367); a wider toolbar without
     // them keeps the original. The nav group (search + buttons) wraps onto a
     // second row when the row is too narrow, rather than pushing its buttons off
     // the edge, and on its row the search box takes the room the buttons leave.
