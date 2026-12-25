@@ -19,6 +19,7 @@ export type GestureMode = 'move' | 'resize' | 'create';
 export const SLOT_PX = 42;         // base pixels per hour (slotMinutes = 60)
 export const MIN_SLOT_PX = 14;     // keep each sub-slot tall enough to see/grab
 export const DEFAULT_DUR_MIN = 60; // assumed duration for a timed event with no end
+export const NARROW_PX = 600;      // below this calendar width the plain toolbar may not fit on one row
 export const SNAP_MIN = 15;        // default drag/resize snapping granularity (fallback)
 
 /** Pixels per hour for a given slot resolution. Coarse grids keep the base height;
@@ -156,6 +157,7 @@ export interface CalendarState {
     mini: MiniNav | null;      // mini-month navigator popover (null = closed)
     dayPop: DayPop | null;     // month-view "all events for a day" popover
     monthCap: number;          // how many chips fit a month cell (auto-fit; measured at runtime)
+    narrow: boolean;           // too narrow for the one-row toolbar (measured at runtime)
     dayStopIso: string;        // day of the last-focused month create button ('' = none yet)
     filterDraft: string | null;   // search box text not yet written to state.filter (null = the prop leads)
 }

@@ -19,6 +19,7 @@ interface ToolbarProps {
     showExportIcs: boolean;
     showSearch: boolean;
     showWorkWeek: boolean;   // offer the work week view in the switcher
+    narrow: boolean;      // the calendar is too narrow for one row: picks the wrapping layout
     search: string;       // the search box text (the draft while typing, else state.filter)
     emptyLabel: string;   // shown as a muted badge by the title when no events are configured ('' = hidden)
     emptyHint: string;    // tooltip on that badge — a nutshell of how to use / add events
@@ -50,11 +51,11 @@ function WeekLabel({ text }: { text: string }): React.ReactElement {
 
 export function Toolbar(props: ToolbarProps): React.ReactElement {
     const {
-        title, weekLabel, showWeekNumbers, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, showWorkWeek, search, emptyLabel, emptyHint, followNow, labels,
+        title, weekLabel, showWeekNumbers, view, showMiniNav, miniOpen, showExport, showExportIcs, showSearch, showWorkWeek, narrow, search, emptyLabel, emptyHint, followNow, labels,
         onToggleMini, onSetView, onExport, onExportIcs, onSearch, onToggleFollow, onPrev, onToday, onNext
     } = props;
     return (
-        <div className={`mustry-cal-toolbar${showSearch || showWorkWeek || showWeekNumbers ? ' mustry-cal-toolbar--wrap' : ''}`}>
+        <div className={`mustry-cal-toolbar${showSearch || showWorkWeek || showWeekNumbers || narrow ? ' mustry-cal-toolbar--wrap' : ''}`}>
             {showMiniNav ? (
                 <button
                     type="button"

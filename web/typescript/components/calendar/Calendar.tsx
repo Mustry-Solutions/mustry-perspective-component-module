@@ -61,7 +61,7 @@ import {
 } from './calendarLogic';
 import {
     CalView, Gesture, Editor, Preview,
-    CalendarProps, CalendarState, DEFAULT_DUR_MIN, hourHeightPx
+    CalendarProps, CalendarState, DEFAULT_DUR_MIN, NARROW_PX, hourHeightPx
 } from './calendarTypes';
 import { CSV_BOM } from '../../shared/csv';
 import { downloadFile } from '../../shared/download';
@@ -162,7 +162,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         super(props);
         this.state = {
             cursor: todayInZone(props.props.timezone), preview: null, hover: null, editor: null,
-            mini: null, dayPop: null, monthCap: 3, dayStopIso: '', filterDraft: null
+            mini: null, dayPop: null, monthCap: 3, narrow: false, dayStopIso: '', filterDraft: null
         };
     }
 
@@ -179,11 +179,15 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
         this.enter.seed(this.allEvents(), !(this.props.props.events || []).length);
         this.syncOutput();
         this.scrollTimeGrid();
-        // Re-measure the month-cell capacity whenever the component is resized.
+        // Re-measure the toolbar layout and month-cell capacity whenever the component is resized.
         if (typeof ResizeObserver !== 'undefined' && this.rootRef.current) {
-            this.resizeObs = new ResizeObserver(() => this.recomputeMonthCap());
+            this.resizeObs = new ResizeObserver(() => {
+                this.recomputeNarrow();
+                this.recomputeMonthCap();
+            });
             this.resizeObs.observe(this.rootRef.current);
         }
+        this.recomputeNarrow();
         this.recomputeMonthCap();
         this.setupRefreshTimer();
         this.setupFollowTimer();
@@ -329,6 +333,14 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
     private toggleFollowNow = (): void => {
         this.props.store.props.write('state.followNow', !this.props.props.followNow);
     };
+
+    /** Whether the toolbar needs its wrapping layout to keep every button inside (#367). */
+    private recomputeNarrow(): void {
+        const narrow = !!this.rootRef.current && this.rootRef.current.offsetWidth < NARROW_PX;
+        if (narrow !== this.state.narrow) {
+            this.setState({ narrow });
+        }
+    }
 
     /** Measure how many event chips fit a month cell and store it (auto-fit → "+N more"). */
     private recomputeMonthCap(): void {
@@ -986,6 +998,7 @@ export class Calendar extends Component<ComponentProps<CalendarProps>, CalendarS
                 showExportIcs={this.props.props.showExportIcs}
                 showSearch={this.props.props.showSearch}
                 showWorkWeek={this.props.props.showWorkWeek}
+                narrow={this.state.narrow}
                 search={this.searchText()}
                 emptyLabel={this.isConfiguredEmpty() ? this.emptyText() : ''}
                 emptyHint={this.emptyHint()}
