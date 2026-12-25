@@ -7,6 +7,7 @@
 // virtual mock: it ships only a hashed browser bundle.
 import * as React from 'react';
 import * as ReactDOM from 'react-dom';
+import type { Editor } from '@tiptap/core';
 import { ComponentProps, PropertyTree } from '@inductiveautomation/perspective-client';
 import { RichTextEditor } from '../richtext/RichTextEditor';
 import { RichTextProps, mapRteProps } from '../richtext/richTextProps';
@@ -183,5 +184,81 @@ describe('switching config.enabled (#366)', () => {
         show(SHORT, { mode: 'display', enabled: true });
         show(SHORT, { mode: 'display', enabled: false });
         expect(events).toEqual([]);
+    });
+});
+
+describe('an editor that is enabled or disabled after it was built (#373)', () => {
+    const config = { placeholder: 'Write a note', features: { image: true, link: true } };
+    const off = { ...config, enabled: false };
+    const on = { ...config, enabled: true };
+    const PNG = 'data:image/png;base64,iVBORw0KGgo=';
+
+    const placeholder = (): string | null => {
+        const el = container.querySelector('.ProseMirror [data-placeholder]');
+        return el && el.getAttribute('data-placeholder');
+    };
+    const images = (): (string | null)[] =>
+        Array.from(container.querySelectorAll('.ProseMirror img[src]')).map((el) => el.getAttribute('src'));
+
+    /** The paste event a browser fires for a copied image (jsdom has no
+     *  ClipboardEvent). */
+    function pasteImage(): void {
+        const file = new File([Buffer.from('iVBORw0KGgo=', 'base64')], 'a.png', { type: 'image/png' });
+        const clipboardData = {
+            items: [{ type: 'image/png', getAsFile: () => file }], files: [file], getData: () => ''
+        };
+        container.querySelector('.ProseMirror')!.dispatchEvent(
+            Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData }));
+    }
+
+    /** Long enough for the pasted file to be read. */
+    const fileRead = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 50); });
+
+    /** ProseMirror finds a click's position from the layout, which jsdom does
+     *  not have, so the click goes to its handlers directly. */
+    function clickLink(): void {
+        const { editor } = container.querySelector('.ProseMirror') as unknown as { editor: Editor };
+        const event = { button: 0, target: container.querySelector('.ProseMirror a') } as unknown as MouseEvent;
+        editor.view.someProp('handleClick', (handle) => handle(editor.view, 2, event));
+    }
+
+    it('shows the placeholder only while enabled', () => {
+        show('', off);
+        expect(placeholder()).toBeNull();
+        show('', on);
+        expect(placeholder()).toBe('Write a note');
+        show('', off);
+        expect(placeholder()).toBeNull();
+    });
+
+    it('takes a pasted image once enabled', async () => {
+        show('', off);
+        show('', on);
+        pasteImage();
+        // No fixed wait: a busy machine can take longer to read the file.
+        for (let i = 0; i < 40 && !images().length; i++) {
+            await fileRead();
+        }
+        expect(images()).toEqual([PNG]);
+    });
+
+    it('takes no pasted image once disabled, also when it was still being read', async () => {
+        show('', on);
+        pasteImage();
+        show('', off);
+        await fileRead();
+        expect(images()).toEqual([]);
+        pasteImage();
+        await fileRead();
+        expect(images()).toEqual([]);
+    });
+
+    it('a click on a link does not open it once enabled', () => {
+        const open = jest.spyOn(window, 'open').mockImplementation(() => null);
+        show('<p><a href="https://example.com/">link</a></p>', off);
+        show('<p><a href="https://example.com/">link</a></p>', on);
+        clickLink();
+        expect(open).not.toHaveBeenCalled();
+        open.mockRestore();
     });
 });
