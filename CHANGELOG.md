@@ -115,6 +115,14 @@ deliberate decision, never an accident.
   all six stock themes. `data.content` holds the palette value
   (theme variables as written); any other colour is dropped when content is
   bound or pasted. Adds the TipTap Highlight extension to the bundle (#287).
+- Rich Text Editor: emoji by shortcode. Typing `:warning:` inserts the emoji,
+  and `:` plus two characters opens a suggestion popup. Unlike in the
+  @mention popup, Enter picks only after an arrow key selected a row. Emoji
+  are plain text in `data.content` and count as one character. Times, ratios,
+  URLs, paths and unknown shortcodes stay as typed, and undo gives back the
+  typed shortcode. `config.emoji` extends or replaces
+  the built-in set, `config.features.emoji` (on by default) switches it off.
+  New label `emojiList` (#288).
 
 ### Changed
 - The component reference moved out of the README into one page per component

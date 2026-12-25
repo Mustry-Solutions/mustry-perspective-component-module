@@ -183,7 +183,8 @@
      "config": {
       "mode": "edit",
       "features": {
-       "symbols": false
+       "symbols": false,
+       "emoji": false
       }
      }
     },

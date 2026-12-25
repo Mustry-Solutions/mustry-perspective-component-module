@@ -50,11 +50,11 @@ export const MENTION_SUGGESTION_KEY = new PluginKey('mentionSuggestion');
  *  again (data.mentionables changed); see mentionLabelPlugin. */
 export const MENTION_LABEL_KEY = new PluginKey('mentionLabels');
 
-/** How the `@` suggestion popup talks to the component that renders it. */
-export interface MentionSuggestionHooks {
-    /** Whether typing `@` may open the popup now (editable, something to offer). */
+/** How a suggestion popup (`@` or `:`) talks to the component that renders it. */
+export interface SuggestionHooks {
+    /** Whether typing may open the popup now (editable, something to offer). */
     active: () => boolean;
-    /** The suggestions for the text typed after `@`. */
+    /** The suggestions for the text typed after the trigger character. */
     items: (query: string) => Mentionable[];
     /** The popup opened, or its query or suggestions changed. */
     show: (props: SuggestionProps<Mentionable, Mentionable>) => void;
@@ -62,9 +62,20 @@ export interface MentionSuggestionHooks {
     hide: () => void;
     /** A key while the popup is open; true when the popup used it. */
     keyDown: (event: KeyboardEvent) => boolean;
+}
+
+export interface MentionSuggestionHooks extends SuggestionHooks {
     /** The current data.mentionables label of an id, null when not listed. */
     labelFor: (id: string) => string | null;
 }
+
+/** The suggestion utility's renderer, handed on to the hooks. */
+export const popupRender = (hooks?: SuggestionHooks) => () => ({
+    onStart: (p: SuggestionProps<Mentionable, Mentionable>) => hooks?.show(p),
+    onUpdate: (p: SuggestionProps<Mentionable, Mentionable>) => hooks?.show(p),
+    onExit: () => hooks?.hide(),
+    onKeyDown: ({ event }: SuggestionKeyDownProps) => (hooks ? hooks.keyDown(event) : false)
+});
 
 /**
  * The editor's extensions: a feature-constrained schema, where only the
@@ -369,12 +380,7 @@ export function mentionNode(hooks?: MentionSuggestionHooks) {
             allow: ({ editor, state, range }) => !!hooks && hooks.active() && editor.view.hasFocus()
                 && !!state.doc.resolve(range.from).parent.type.contentMatch.matchType(state.schema.nodes.mention),
             items: ({ query }) => (hooks ? hooks.items(query) : []),
-            render: () => ({
-                onStart: (p: SuggestionProps<Mentionable, Mentionable>) => hooks?.show(p),
-                onUpdate: (p: SuggestionProps<Mentionable, Mentionable>) => hooks?.show(p),
-                onExit: () => hooks?.hide(),
-                onKeyDown: ({ event }: SuggestionKeyDownProps) => (hooks ? hooks.keyDown(event) : false)
-            })
+            render: popupRender(hooks)
         }
     });
 }
