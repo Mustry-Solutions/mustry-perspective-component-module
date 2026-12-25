@@ -12,6 +12,8 @@
         "endMs": 0
       },
       "handover": "",
+      "people": [],
+      "notified": [],
       "lineConfig": "",
       "accent": "#38bdf8",
       "locale": "en",
@@ -62,6 +64,7 @@
         "hKbd": "END-OF-SHIFT COUNT \u2014 touch numpad, no OS keyboard",
         "hCnt": "COMMITTED COUNT",
         "hSign": "SIGN-OFF (POPOVER KEYBOARD)",
+        "hNotified": "NOTIFIED ON SAVE (type @ in the note to mention someone)",
         "tlCats": [
           {
             "id": "prod",
@@ -280,6 +283,24 @@
                 "color": "#fca5a5"
               }
             ]
+          }
+        ],
+        "notifiedCols": [
+          {
+            "field": "ts",
+            "header": "Notified at",
+            "type": "datetime",
+            "width": 200
+          },
+          {
+            "field": "name",
+            "header": "Name",
+            "width": 240
+          },
+          {
+            "field": "role",
+            "header": "Role",
+            "width": 438
           }
         ]
       }

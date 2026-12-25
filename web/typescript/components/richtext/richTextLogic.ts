@@ -23,6 +23,9 @@ export interface RteFeatures {
     /** @mentions: a `mention` node in the schema, and the `@` suggestion
      *  popup while editing. */
     mention: boolean;
+    /** Emoji by `:shortcode:`, and the `:` suggestion popup while editing. It
+     *  inserts plain text, so it adds nothing to the document schema. */
+    emoji: boolean;
     /** Text colour from the colour palette (config.palette.color). */
     color: boolean;
     /** Highlight from the highlight palette (config.palette.highlight). */
@@ -32,17 +35,17 @@ export interface RteFeatures {
 export const ALL_FEATURES: RteFeatures = {
     bold: true, italic: true, underline: true, strike: true,
     headings: true, bulletList: true, orderedList: true, link: true,
-    table: true, image: true, checklist: true, symbols: true, mention: true,
+    table: true, image: true, checklist: true, symbols: true, mention: true, emoji: true,
     color: true, highlight: true
 };
 
 /**
  * The features that shape the document schema, as a comparable key: the
- * editor is rebuilt when it changes. `symbols` is left out: the menu only
- * inserts text, and a rebuild would drop the undo history and the cursor.
+ * editor is rebuilt when it changes. `symbols` and `emoji` are left out: they
+ * only insert text, and a rebuild would drop the undo history and the cursor.
  */
 export function schemaFeaturesKey(f: RteFeatures): string {
-    const { symbols: _toolbarOnly, ...schema } = f;
+    const { symbols: _symbols, emoji: _emoji, ...schema } = f;
     return JSON.stringify(schema);
 }
 
@@ -555,7 +558,7 @@ export function readMentionables(raw: unknown[] | null | undefined): Mentionable
 }
 
 /** Lower case without accents, so 'jose' finds 'José'. */
-function fold(s: string): string {
+export function fold(s: string): string {
     return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
 
@@ -649,9 +652,10 @@ export interface KeyModifiers {
 
 /**
  * A key pressed in the editor while the `@` popup lists `count` suggestions,
- * `active` highlighted. Up and Down wrap; Enter and Tab pick the highlighted
- * one. With nothing listed, or with a modifier held, every key keeps its
- * usual meaning: Enter still starts a new paragraph after '@nobody',
+ * `active` highlighted (-1 for none). Up and Down wrap; Enter and Tab pick the
+ * highlighted one. With none highlighted Tab picks the first and Enter keeps
+ * its usual meaning. With nothing listed, or with a modifier held, every key
+ * keeps its usual meaning: Enter still starts a new paragraph after '@nobody',
  * Shift+Tab moves focus back and Shift+Enter breaks the line. Escape is the
  * suggestion plugin's own: it closes the popup.
  */
@@ -661,8 +665,8 @@ export function mentionKey(key: string, active: number, count: number, mods: Key
     }
     switch (key) {
         case 'ArrowDown': return { kind: 'move', index: (active + 1) % count };
-        case 'ArrowUp': return { kind: 'move', index: (active - 1 + count) % count };
-        case 'Enter':
+        case 'ArrowUp': return { kind: 'move', index: active > 0 ? active - 1 : count - 1 };
+        case 'Enter': return active < 0 ? null : { kind: 'pick' };
         case 'Tab': return { kind: 'pick' };
         default: return null;
     }

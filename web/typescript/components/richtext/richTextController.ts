@@ -7,9 +7,10 @@
 // the schema) in richTextExtensions.ts.
 import { Editor } from '@tiptap/core';
 import { Node as PMNode } from '@tiptap/pm/model';
-import { TextSelection } from '@tiptap/pm/state';
+import { EditorState, TextSelection } from '@tiptap/pm/state';
 import { Mentionable, imageSrcWithinPolicy, mentionIdsOf, sanitizeUrl } from './richTextLogic';
 import { exitSuggestion } from '@tiptap/suggestion';
+import { EMOJI_SUGGESTION_KEY, EmojiHooks, emojiShortcodes } from './emojiExtension';
 import {
     BOUND_CONTENT_KEY, MENTION_LABEL_KEY, MENTION_SUGGESTION_KEY, MentionSuggestionHooks, RteSchemaOpts, rteExtensions
 } from './richTextExtensions';
@@ -26,6 +27,8 @@ export interface RteControllerOpts extends RteSchemaOpts {
     onDocChange: () => void;
     /** The `@` suggestion popup (config.features.mention). */
     mention: MentionSuggestionHooks;
+    /** Emoji by shortcode and its `:` popup (config.features.emoji). */
+    emoji: EmojiHooks;
     /** A mention clicked or tapped in a read-only editor (display mode). */
     onMentionClick: (mention: Mentionable) => void;
 }
@@ -41,7 +44,10 @@ export class RichTextController {
             element: opts.element,
             editable: opts.editable,
             content: opts.content,
-            extensions: rteExtensions(opts, (node, checked) => this.applyReadOnlyCheck(node, checked), opts.mention),
+            extensions: [
+                ...rteExtensions(opts, (node, checked) => this.applyReadOnlyCheck(node, checked), opts.mention),
+                emojiShortcodes(opts.emoji)
+            ],
             editorProps: {
                 // A mention chip. Display mode: a button for the author's
                 // script (open a profile, call someone). Editing: the cursor
@@ -65,7 +71,7 @@ export class RichTextController {
                 // Pasted image FILES embed as size-capped data URIs; oversized
                 // or non-image pastes fall through to default handling.
                 handlePaste: (_view, e: ClipboardEvent) => {
-                    if (!f.image || !opts.editable || !e.clipboardData) {
+                    if (!f.image || !this.editor.isEditable || !e.clipboardData) {
                         return false;
                     }
                     const items = Array.from(e.clipboardData.items).filter((i) => i.type.startsWith('image/'));
@@ -79,7 +85,8 @@ export class RichTextController {
                     const reader = new FileReader();
                     reader.onload = () => {
                         const src = imageSrcWithinPolicy(String(reader.result || ''), opts.maxImageKb);
-                        if (src) {
+                        // The editor may have been disabled during the read.
+                        if (src && this.editor.isEditable) {
                             this.editor.chain().focus().setImage({ src }).run();
                         }
                     };
@@ -88,10 +95,10 @@ export class RichTextController {
                 }
             },
             onUpdate: () => opts.onUpdate(),
-            // Focus left the editor (Tab, another window) with the `@` popup
-            // open: close it, or it would hang over the page with nothing
+            // Focus left the editor (Tab, another window) with a suggestion
+            // popup open: close it, or it would hang over the page with nothing
             // typing into it. A press on the popup itself keeps the focus.
-            onBlur: () => this.closeMentionPopup(),
+            onBlur: () => this.closeSuggestionPopups(),
             onSelectionUpdate: () => opts.onSelectionChange(),
             onTransaction: ({ transaction }) => {
                 opts.onSelectionChange();
@@ -148,9 +155,14 @@ export class RichTextController {
 
     /** Replace the document (external/bound content — no user-update event, and
      *  NOT undoable: without the history opt-out, the binding's arrival becomes
-     *  an undo step and Ctrl-Z could blank the document). Marked as bound, so
-     *  charLimit lets it through. */
+     *  an undo step and Ctrl-Z could blank the document). The history of the
+     *  document it replaces goes too, or undo would bring that one's text into
+     *  this one. Marked as bound, so charLimit lets it through. */
     setContent(html: string): void {
+        // A new state is ProseMirror's way to clear the history. Before the
+        // new content, so the toolbar follows from that transaction.
+        const { state, view } = this.editor;
+        view.updateState(EditorState.create({ doc: state.doc, selection: state.selection, plugins: state.plugins }));
         this.editor.chain()
             .command(({ tr }) => {
                 tr.setMeta('addToHistory', false).setMeta(BOUND_CONTENT_KEY, true);
@@ -160,23 +172,25 @@ export class RichTextController {
             .run();
     }
 
-    /** Disabling closes the `@` popup first: left open, a pick from it would
-     *  still insert a chip into the disabled editor. (Chromium blurs a
+    /** Disabling closes a suggestion popup first: left open, a pick from it
+     *  would still insert into the disabled editor. (Chromium blurs a
      *  focused editor that stops being editable, which also closes it; this
      *  does not rely on that.) No update event: TipTap sends one by default,
      *  which would pass for a user edit (#366). */
     setEditable(editable: boolean): void {
         if (!editable) {
-            this.closeMentionPopup();
+            this.closeSuggestionPopups();
         }
         this.editor.setEditable(editable, false);
     }
 
-    private closeMentionPopup(): void {
-        const s = MENTION_SUGGESTION_KEY.getState(this.editor.state) as { active?: boolean } | undefined;
-        if (s && s.active) {
-            exitSuggestion(this.editor.view, MENTION_SUGGESTION_KEY);
-        }
+    private closeSuggestionPopups(): void {
+        [MENTION_SUGGESTION_KEY, EMOJI_SUGGESTION_KEY].forEach((key) => {
+            const s = key.getState(this.editor.state) as { active?: boolean } | undefined;
+            if (s && s.active) {
+                exitSuggestion(this.editor.view, key);
+            }
+        });
     }
 
     isActive(name: string, attrs?: Record<string, unknown>): boolean {

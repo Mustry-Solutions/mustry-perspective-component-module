@@ -103,7 +103,7 @@ Every interactive surface is keyboard-reachable: toolbar, legend and navigator c
 
 ## Build
 
-Requires JDK 17 (`JAVA_HOME`), plus JDK 25 to build for the Ignition 2027 beta (`ops/README.md`). Node 22.23.2 (pinned in `web/build.gradle.kts`) is downloaded by the build.
+Requires JDK 17 (`JAVA_HOME`), plus JDK 25 to build for the Ignition 2027 beta (`ops/README.md`). The Node version pinned in `.node-version` is downloaded by the build.
 
 ```bash
 ./gradlew build      # the .modl: production web bundle, jest and Java

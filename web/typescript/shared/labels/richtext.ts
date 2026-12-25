@@ -37,6 +37,7 @@ export interface RteLabels extends CommitLabels {
     symbols: string;                  // symbols menu button tooltip / menu name
     mentionList: string;              // the @ popup's accessible name
     mentionEmpty: string;             // the @ popup when nothing matches
+    emojiList: string;                // the : emoji popup's accessible name
     textColor: string;                // text colour button tooltip / popup name
     highlight: string;                // highlight button tooltip / popup name
     removeColor: string;              // text colour popup: back to the theme's text colour
@@ -56,6 +57,7 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         font: 'Font', fontDefault: 'Default',
         symbols: 'Symbols',
         mentionList: 'Mention suggestions', mentionEmpty: 'No matches',
+        emojiList: 'Emoji suggestions',
         textColor: 'Text colour', highlight: 'Highlight',
         removeColor: 'Remove colour', removeHighlight: 'Remove highlight'
     },
@@ -69,6 +71,7 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         font: 'Police', fontDefault: 'Par défaut',
         symbols: 'Symboles',
         mentionList: 'Suggestions de mention', mentionEmpty: 'Aucun résultat',
+        emojiList: "Suggestions d'emoji",
         textColor: 'Couleur du texte', highlight: 'Surligner',
         removeColor: 'Supprimer la couleur', removeHighlight: 'Supprimer le surlignage'
     },
@@ -82,6 +85,7 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         font: 'Schriftart', fontDefault: 'Standard',
         symbols: 'Symbole',
         mentionList: 'Erwähnungsvorschläge', mentionEmpty: 'Keine Treffer',
+        emojiList: 'Emoji-Vorschläge',
         textColor: 'Textfarbe', highlight: 'Hervorheben',
         removeColor: 'Farbe entfernen', removeHighlight: 'Hervorhebung entfernen'
     },
@@ -95,6 +99,7 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         font: 'Fuente', fontDefault: 'Predeterminada',
         symbols: 'Símbolos',
         mentionList: 'Sugerencias de mención', mentionEmpty: 'Sin resultados',
+        emojiList: 'Sugerencias de emojis',
         textColor: 'Color del texto', highlight: 'Resaltar',
         removeColor: 'Quitar color', removeHighlight: 'Quitar resaltado'
     },
@@ -108,6 +113,7 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         font: 'Lettertype', fontDefault: 'Standaard',
         symbols: 'Symbolen',
         mentionList: 'Vermeldingssuggesties', mentionEmpty: 'Geen resultaten',
+        emojiList: 'Emojisuggesties',
         textColor: 'Tekstkleur', highlight: 'Markeren',
         removeColor: 'Kleur verwijderen', removeHighlight: 'Markering verwijderen'
     },
@@ -121,6 +127,7 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         font: 'Carattere', fontDefault: 'Predefinito',
         symbols: 'Simboli',
         mentionList: 'Suggerimenti di menzione', mentionEmpty: 'Nessun risultato',
+        emojiList: 'Suggerimenti di emoji',
         textColor: 'Colore del testo', highlight: 'Evidenzia',
         removeColor: 'Rimuovi colore', removeHighlight: 'Rimuovi evidenziazione'
     },
@@ -134,6 +141,7 @@ const RTE_ONLY: { [lang: string]: RteOnly } = {
         font: 'Fonte', fontDefault: 'Padrão',
         symbols: 'Símbolos',
         mentionList: 'Sugestões de menção', mentionEmpty: 'Nenhum resultado',
+        emojiList: 'Sugestões de emojis',
         textColor: 'Cor do texto', highlight: 'Realçar',
         removeColor: 'Remover cor', removeHighlight: 'Remover realce'
     }
