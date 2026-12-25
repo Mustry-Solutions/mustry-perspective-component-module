@@ -27,6 +27,9 @@ import { GridToolbar } from './GridToolbar';
 // Must match DataGrid.COMPONENT_ID on the Java side.
 export const COMPONENT_TYPE = 'mustrysolutions.perspective.input.datagrid';
 
+/** Height of the sticky header row. */
+const HEAD_PX = 28;
+
 // The editor is tied to a row id + field, never to a position: a rebind or a
 // layout change while it is open would otherwise retarget it (#128).
 interface EditState {
@@ -34,6 +37,12 @@ interface EditState {
     field: string;
     draft: string;
     error: EditError;
+}
+
+/** The highlighted cell: its record and column, and where it was drawn when set. */
+interface FocusState extends CellPos {
+    rowId: string;
+    field: string;
 }
 
 interface DataGridState {
@@ -48,8 +57,9 @@ interface DataGridState {
     resize: { field: string; width: number } | null;
     drag: { field: string; over: string } | null;
     chooserOpen: boolean;
-    // Editing (M2): the roving focused cell and the open editor.
-    focus: CellPos | null;
+    // Editing (M2): the roving focused cell and the open editor. Read the focus
+    // through focusPos(): its row may have moved since.
+    focus: FocusState | null;
     editing: EditState | null;
     // Committed-but-not-yet-rebound values, keyed pendingKey(rowId, field) — the grid never
     // mutates data.rows; these overlay the display until a data.rows update settles
@@ -66,7 +76,7 @@ type Row = Record<string, unknown>;
  * Editing is CONTROLLED: an edit fires `onCellEdit` and overlays the value
  * until the author's write-back rebinds `data.rows` — the grid never mutates
  * its own data. Keyboard: arrows move the focused cell, Enter/F2/typing edit,
- * Enter/Tab commit + move, Escape reverts.
+ * Enter/Tab commit + move, Escape reverts; Space/Enter tick a checkbox cell.
  */
 export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState> {
 
@@ -122,7 +132,18 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         }
     }
 
-    componentDidUpdate(): void {
+    /** The checkbox holding the DOM focus, if any (see componentDidUpdate). */
+    getSnapshotBeforeUpdate(): Element | null {
+        const el = document.activeElement;
+        return el && el.matches('.mustry-dg-bool') && this.scrollRef.current?.contains(el) ? el : null;
+    }
+
+    componentDidUpdate(_props: unknown, _state: unknown, focusedBox: Element | null): void {
+        if (focusedBox && !focusedBox.isConnected && document.activeElement === document.body) {
+            // Its row scrolled or sorted out of the drawn range: without this the focus
+            // falls to the page and the keys stop working.
+            this.scrollRef.current?.focus({ preventScroll: true });
+        }
         if (this.state.filterDraft !== null && this.state.filterDraft === this.props.props.quickFilter) {
             this.setState({ filterDraft: null });   // the write echoed back; the prop leads again
         }
@@ -255,6 +276,32 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         return locateCell(this.viewIds(), this.effCols(), rowId, field, this.unusableIds());
     }
 
+    /** Highlight the cell drawn at `pos` and remember which record it is. */
+    private setFocus(pos: CellPos, then?: () => void): void {
+        const row = this.viewRows()[pos.row];
+        const col = this.effCols()[pos.col];
+        this.setState({ focus: row && col ? { ...pos, rowId: this.rowId(row), field: col.field } : null }, then);
+    }
+
+    /** Where the highlighted cell is drawn now, or null when there is none or it left
+     *  the view. The highlight stays with its record when a sort, filter or rebind moves
+     *  the rows: Space ticks at once, so it must not hit whatever took its place (#395). */
+    private focusPos(): CellPos | null {
+        const f = this.state.focus;
+        if (!f) {
+            return null;
+        }
+        if (this.unusableIds().has(f.rowId)) {
+            // The id doesn't say which row; go by position while that row still has it.
+            const row = this.viewRows()[f.row];
+            const col = this.effCols()[f.col];
+            return row && col && this.rowId(row) === f.rowId && col.field === f.field ? { row: f.row, col: f.col } : null;
+        }
+        const pos = this.locate(f.rowId, f.field);
+        // Two columns may show the same field: stay in the one that was highlighted.
+        return pos && this.effCols()[f.col]?.field === f.field ? { row: pos.row, col: f.col } : pos;
+    }
+
     /** The open editor's cell as it is now, or null when it can't be edited any
      *  more: its row or column left the view, its id became shared, or editing
      *  was turned off. */
@@ -343,12 +390,13 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     private startEdit(pos: CellPos, initial?: string): void {
         const col = this.effCols()[pos.col];
         const row = this.viewRows()[pos.row];
-        if (!col || !row || !this.cellEditable(row, col)) {
-            return;
+        if (!col || !row || col.type === 'boolean' || !this.cellEditable(row, col)) {
+            return;   // a boolean cell is its own editor: the checkbox
         }
         const draft = initial !== undefined ? initial : editDraft(this.cellValue(row, col.field), col, this.props.props.locale);
         this.editorOpen = true;
-        this.setState({ focus: pos, editing: { rowId: this.rowId(row), field: col.field, draft, error: null } },
+        this.setFocus(pos);
+        this.setState({ editing: { rowId: this.rowId(row), field: col.field, draft, error: null } },
             () => this.editorRef.current?.focus());
     }
 
@@ -360,7 +408,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     /** Validate + fire + close. Returns the edited cell's current position once
      *  closed, or null while it stays open on a validation error. */
     private commitEdit(): CellPos | null {
-        const fallback = this.state.focus || { row: 0, col: 0 };
+        const fallback = this.focusPos() || { row: 0, col: 0 };
         const ed = this.state.editing;
         if (!ed || !this.editorOpen) {
             return fallback;   // already closed (state.editing may not have caught up yet)
@@ -469,9 +517,24 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     private moveFocus(key: string, shift: boolean, from?: CellPos): void {
         const cols = this.effCols();
         const rows = this.viewRows();
-        const cur = from || this.state.focus || { row: 0, col: 0 };
-        const pos = nextCell(cur, key === 'Tab' && shift ? 'ShiftTab' : key, rows.length, cols.length);
-        this.setState({ focus: pos }, () => this.scrollCellIntoView(pos));
+        const cur = from || this.focusPos();
+        // A highlight whose row left the view comes back first where it was.
+        const pos = cur || !this.state.focus
+            ? nextCell(cur || { row: 0, col: 0 }, key === 'Tab' && shift ? 'ShiftTab' : key, rows.length, cols.length)
+            : nextCell(this.state.focus, '', rows.length, cols.length);
+        this.setFocus(pos, () => this.scrollCellIntoView(pos));
+    }
+
+    /** Height of the rows' part of the view: the sticky header and footer cover the rest. */
+    private rowsHeight(el: HTMLElement): number {
+        const foot = el.querySelector<HTMLElement>('.mustry-dg-foot');
+        return el.clientHeight - HEAD_PX - (foot ? foot.offsetHeight : 0);
+    }
+
+    private rowInView(row: number): boolean {
+        const el = this.scrollRef.current;
+        const h = this.props.props.rowHeight;
+        return !!el && (row + 1) * h > el.scrollTop && row * h < el.scrollTop + this.rowsHeight(el);
     }
 
     private scrollCellIntoView(pos: CellPos): void {
@@ -480,12 +543,11 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             return;
         }
         const p = this.props.props;
-        const headH = 28;
-        const rowTop = headH + pos.row * p.rowHeight;
-        if (rowTop - headH < el.scrollTop) {
-            el.scrollTop = rowTop - headH;
-        } else if (rowTop + p.rowHeight > el.scrollTop + el.clientHeight) {
-            el.scrollTop = rowTop + p.rowHeight - el.clientHeight;
+        const rowTop = pos.row * p.rowHeight;
+        if (rowTop < el.scrollTop) {
+            el.scrollTop = rowTop;
+        } else if (rowTop + p.rowHeight > el.scrollTop + this.rowsHeight(el)) {
+            el.scrollTop = rowTop + p.rowHeight - this.rowsHeight(el);
         }
         const layout = columnLayout(this.effCols());
         const all = [...layout.pinned, ...layout.scrolling];
@@ -518,15 +580,32 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         }
         const nav = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End', 'Tab'];
         if (nav.indexOf(e.key) >= 0) {
-            if (e.key === 'Tab' && !this.state.focus) {
+            if (e.key === 'Tab' && !this.focusPos()) {
                 return;   // let Tab leave the grid when nothing is focused
             }
             e.preventDefault();
+            // A clicked checkbox holds the DOM focus; it would be lost once the
+            // highlight moves on and its row scrolls out of the drawn range.
+            this.scrollRef.current?.focus();
             this.moveFocus(e.key, e.shiftKey);
             return;
         }
-        const focus = this.state.focus;
+        const focus = this.focusPos();
         if (!focus) {
+            return;
+        }
+        const col = this.effCols()[focus.col];
+        const row = this.viewRows()[focus.row];
+        if (col && row && col.type === 'boolean' && (e.key === 'Enter' || e.key === ' ')
+            && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            if (!e.repeat) {   // a held key ticks once
+                // Never tick a row the user has scrolled away from: show it first.
+                if (this.rowInView(focus.row)) {
+                    this.toggleBoolean(row, col);
+                }
+                this.scrollCellIntoView(focus);
+            }
             return;
         }
         if (e.key === 'Enter' || e.key === 'F2') {
@@ -543,7 +622,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
 
     private onPaste = (e: React.ClipboardEvent): void => {
         const p = this.props.props;
-        const focus = this.state.focus;
+        const focus = this.focusPos();
         if (!p.editable || !focus || this.state.editing) {
             return;
         }
@@ -736,14 +815,13 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         return <input {...common} type={type} {...inputMode} style={{ height: rowHeight - 4 }} />;
     }
 
-    private renderCell(lc: LaidColumn, row: Row, pos: CellPos, rowHeight: number): React.ReactNode {
+    private renderCell(lc: LaidColumn, row: Row, pos: CellPos, focus: CellPos | null, rowHeight: number): React.ReactNode {
         const { col } = lc;
         const p = this.props.props;
         const ed = this.state.editing;
         const editable = this.cellEditable(row, col);
         const isEditing = !!(editable && ed && ed.rowId === this.rowId(row) && ed.field === col.field);
-        const isFocused = !!(!isEditing && this.state.focus
-            && this.state.focus.row === pos.row && this.state.focus.col === pos.col);
+        const isFocused = !!(!isEditing && focus && focus.row === pos.row && focus.col === pos.col);
         const value = this.cellValue(row, col.field);
         const boolEditable = editable && col.type === 'boolean';
         return (
@@ -758,7 +836,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
                 isPending={pendingKey(this.rowId(row), col.field) in this.state.pending}
                 editor={isEditing ? this.renderEditor(col, ed as EditState, rowHeight) : null}
                 boolChecked={!isEditing && boolEditable ? (value === true || value === 'true') : null}
-                onFocus={() => this.setState({ focus: pos })}
+                onFocus={() => this.setFocus(pos)}
                 onStartEdit={editable && col.type !== 'boolean' ? () => this.startEdit(pos) : undefined}
                 onToggleBoolean={() => this.toggleBoolean(row, col)}
             />
@@ -857,6 +935,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         const emptyLabel = gridIsEmpty(p.loading, p.rows)
             ? emptyMessageText(p.emptyMessage, p.labels.noRows, 'No rows') : '';
         const selected = new Set(p.selection);
+        const focus = this.focusPos();
 
         const visible: React.ReactNode[] = [];
         for (let i = range.first; i <= range.last; i++) {
@@ -873,7 +952,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
                     style={{ top: i * p.rowHeight, height: p.rowHeight, width: layout.totalWidth }}
                     onClick={(e) => this.clickRow(row, e)}
                 >
-                    {cols.map((lc, ci) => this.renderCell(lc, row, { row: i, col: ci }, p.rowHeight))}
+                    {cols.map((lc, ci) => this.renderCell(lc, row, { row: i, col: ci }, focus, p.rowHeight))}
                 </div>
             );
         }

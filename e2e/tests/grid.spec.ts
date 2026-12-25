@@ -222,6 +222,58 @@ test('grid: cell mode fires onCellEdit exactly once per committed edit', async (
     await expect(runs).toHaveText('onCellEdit runs: 3');
 });
 
+// #395: a clicked checkbox left the highlight on the cell clicked before it, so
+// Space and Enter opened an editor there and emptied it. The demo has no editable
+// boolean column; the test adds one through the store.
+test('grid: Space and Enter tick the clicked checkbox and leave other cells alone (#395)', async ({ page }) => {
+    await openRoute(page, '/grid-cell', '.mustry-datagrid');
+    await expect(page.getByText('WO-20000', { exact: true })).toBeVisible();
+    await page.evaluate(`(() => {
+        const tree = ${GRID_STORE}.store.props;
+        const cols = JSON.parse(JSON.stringify(tree.readArray('config.columns', [])));
+        tree.write('config.columns', [...cols, { field: 'done', header: 'Done', type: 'boolean', editable: true, width: 80 }]);
+    })()`);
+    await spyCellEdits(page);
+    const ticks = async () => (await cellEdits(page)).map((e: any) => [e.rowId, e.field, e.newValue]);
+    const box = (wo: string) => gridRow(page, wo).locator('.mustry-dg-bool');
+    const qty = gridRow(page, 'WO-20000').locator('.mustry-dg-cell', { hasText: /^\d+$/ });
+    const before = await qty.innerText();
+
+    await qty.click();
+    await box('WO-20000').click();
+    await expect(box('WO-20000')).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(page.locator('.mustry-dg-editor')).toHaveCount(0);
+    await expect(box('WO-20000')).not.toBeChecked();
+    await page.keyboard.press('Enter');
+    await expect(box('WO-20000')).toBeChecked();
+    await expect(qty).toHaveText(before);
+
+    // The keys follow the highlight, not the checkbox that was clicked.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await expect(box('WO-20001')).toBeChecked();
+    await expect(box('WO-20000')).toBeChecked();
+    expect(await ticks()).toEqual([
+        ['WO-20000', 'done', true], ['WO-20000', 'done', false], ['WO-20000', 'done', true], ['WO-20001', 'done', true]
+    ]);
+});
+
+test('grid: the arrow keys keep the highlight clear of the aggregate footer (#395)', async ({ page }) => {
+    await openRoute(page, '/grid', '.mustry-datagrid');
+    await page.locator('.mustry-dg-row').first().locator('.mustry-dg-cell').first().click();
+    for (let i = 0; i < 4; i++) {
+        await page.keyboard.press('PageDown');
+    }
+    const cell = page.locator('.mustry-dg-cell--focus');
+    await expect(cell).toHaveText('WO-10040');
+    await expect(async () => {
+        const c = (await cell.boundingBox())!;
+        const foot = (await page.locator('.mustry-dg-foot').boundingBox())!;
+        expect(c.y + c.height).toBeLessThanOrEqual(foot.y + 1);
+    }).toPass({ timeout: 5000 });
+});
+
 // #91: the resize handle sits beside the header button, as a focusable separator.
 const headCell = (page: Page, name: string) =>
     page.locator('.mustry-dg-head-cell').filter({ hasText: new RegExp(`^${name}`) });

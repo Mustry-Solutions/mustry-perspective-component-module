@@ -12,7 +12,7 @@ An editable virtualized data grid. Component id `mustrysolutions.perspective.inp
 - **Batch mode** (`config.editMode: 'batch'`): edits accumulate as dirty cells (italic + dot + "{n} unsaved" badge, `output.dirtyCount`); **Save fires one `onBatchSave`** with every dirty cell and each changed row, Discard reverts them all.
 - **Excel range paste**: paste a TSV range from a spreadsheet onto the focused cell; each landing cell validates individually.
 - **Aggregate footers**: per-column `aggregate` summarised over the current view.
-- **Keyboard model**: arrows move the focused cell, Enter/Tab commit + move, Escape reverts.
+- **Keyboard model**: arrows move the focused cell, Enter/Tab commit + move, Escape reverts. Space or Enter ticks a checkbox cell; checkboxes are not tab stops of their own.
 - **Add / delete rows**: toolbar buttons (`config.allowAdd` / `config.allowDelete`) fire `onRowAdd` / `onRowsDelete`; you create/delete and rebind.
 - Empty-state badge (`config.emptyMessage`), loading bar (`config.loading`), localization (same 7 languages via `config.locale` + `config.labels` overrides).
 

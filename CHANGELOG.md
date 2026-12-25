@@ -139,6 +139,16 @@ deliberate decision, never an accident.
   `docs/components/admin-family.md` instead of the README.
 
 ### Fixed
+- Data Grid: after clicking a checkbox, Space and then Enter could empty another
+  cell, the one that was highlighted before. A clicked checkbox now takes the
+  highlight, and Space or Enter ticks the highlighted checkbox cell instead of
+  opening a text field. Checkboxes are no longer tab stops of their own: like
+  every other cell they are reached with the arrow keys. The highlight also
+  stays with its row when a sort, a filter or new data moves it, so a key never
+  lands on the row that took its place, and a highlighted checkbox that is
+  scrolled out of view is shown before a key can tick it (#395).
+- Data Grid: the arrow keys could move the highlight behind the aggregate footer.
+  The grid now scrolls the row clear of it.
 - Rich Text Editor: a bound note over `config.charLimit` was refused when the
   editor already held a note within the limit. The previous note stayed on
   screen, so an edit and a Save could write it over the new one. Discard had
