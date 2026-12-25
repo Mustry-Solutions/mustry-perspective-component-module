@@ -153,6 +153,8 @@ deliberate decision, never an accident.
   view opened an editor nobody could see, and Space could end up emptying the
   cell. Typing, Enter and F2 now bring the cell into view with its editor, and
   Space only brings it into view (#400).
+- Data Grid: moving the highlight to a column wider than the visible part of the
+  grid could scroll past the column's start. It now shows the start.
 - Rich Text Editor: a bound note over `config.charLimit` was refused when the
   editor already held a note within the limit. The previous note stayed on
   screen, so an edit and a Save could write it over the new one. Discard had

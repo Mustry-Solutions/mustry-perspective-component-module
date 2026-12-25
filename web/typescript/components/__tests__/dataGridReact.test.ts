@@ -79,6 +79,7 @@ const tick = (rowId: string, newValue: boolean): object => ({ rowId, field: 'on'
 // jsdom has no layout; the grid draws only the rows that fit its height.
 beforeAll(() => {
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, value: 300 });
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 400 });
 });
 
 beforeEach(() => {
@@ -310,10 +311,41 @@ describe('a highlighted text cell that scrolled out of view (#400)', () => {
         press(' ');
         expect(editor()).toBeNull();
         expect(grid().scrollTop).toBe(0);
+        press(' ', { repeat: true });   // still held
+        expect(editor()).toBeNull();
         press('Enter');
         expect((editor() as HTMLInputElement).value).toBe('n1');
         press('Enter');
         expect(edits).toEqual([]);
+    });
+
+    const wide = {
+        columns: [
+            { field: 'id', width: 100, pinned: true }, { field: 'name', width: 600, editable: true },
+            { field: 'on', type: 'boolean', width: 100, editable: true }
+        ]
+    };
+
+    it('counts a column that is scrolled out sideways too', () => {
+        show(wide);
+        click(cell(0, 1));
+        grid().scrollLeft = 650;   // the column ends at 700, and the pinned one covers up to 750
+        press(' ');
+        expect(editor()).toBeNull();
+        expect(grid().scrollLeft).toBe(0);
+        click(checkbox(0));        // starts at 700, the view ends at 400
+        press(' ');
+        expect(edits).toEqual([{ ...tick('1', true) }]);
+        expect(grid().scrollLeft).toBe(400);
+    });
+
+    it('does not move the grid when the cell shows already', () => {
+        show(wide);
+        click(cell(0, 1));
+        grid().scrollLeft = 240;
+        press('F2');
+        expect(editor()).not.toBeNull();
+        expect(grid().scrollLeft).toBe(240);
     });
 
     it.each([['x', 'x'], ['Enter', 'n1'], ['F2', 'n1']])('is shown with its editor focused by %s', (key, draft) => {
