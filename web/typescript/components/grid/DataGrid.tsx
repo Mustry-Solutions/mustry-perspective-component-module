@@ -399,12 +399,11 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         const seen = this.cellShows(pos);
         this.scrollCellIntoView(pos);
         if (seen || initial !== ' ') {
-            // The grid has scrolled; the browser's own scroll ignores the pinned columns.
-            this.startEdit(pos, initial, { preventScroll: true });
+            this.startEdit(pos, initial, true);
         }
     }
 
-    private startEdit(pos: CellPos, initial?: string, focusOptions?: FocusOptions): void {
+    private startEdit(pos: CellPos, initial?: string, keepScroll = false): void {
         const col = this.effCols()[pos.col];
         const row = this.viewRows()[pos.row];
         if (!col || !row || col.type === 'boolean' || !this.cellEditable(row, col)) {
@@ -417,7 +416,20 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         this.setState((s) => ({
             scrollTop: this.scrollRef.current?.scrollTop ?? s.scrollTop,
             editing: { rowId: this.rowId(row), field: col.field, draft, error: null }
-        }), () => this.editorRef.current?.focus(focusOptions));
+        }), () => this.focusEditor(keepScroll));
+    }
+
+    /** Focusing also scrolls the page to the editor, which a grid taller than the page
+     *  needs. `keepScroll` undoes what that did to the grid itself: the browser doesn't
+     *  know the pinned columns and can put the start of a wide editor under them. */
+    private focusEditor(keepScroll: boolean): void {
+        const el = this.scrollRef.current;
+        const at = el && { left: el.scrollLeft, top: el.scrollTop };
+        this.editorRef.current?.focus();
+        if (keepScroll && el && at) {
+            el.scrollLeft = at.left;
+            el.scrollTop = at.top;
+        }
     }
 
     private closeEditor(then?: () => void): void {
