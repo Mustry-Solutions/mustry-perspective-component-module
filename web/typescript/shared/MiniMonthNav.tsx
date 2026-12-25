@@ -38,6 +38,7 @@ export function MiniMonthNav(props: MiniMonthNavProps): React.ReactElement {
     const MINI_W = 236;
     const left = Math.max(6, Math.min(mini.rect.left, window.innerWidth - MINI_W - 6));
     return ReactDOM.createPortal(
+        // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- only keeps the press from the author's onMouseDown script on the component root
         <div className="mustry-cal-mini" style={{ top: mini.rect.bottom + 6, left, width: MINI_W }} onMouseDown={(e) => e.stopPropagation()}>
             <div className="mustry-cal-mini-head">
                 <button type="button" className="mustry-cal-mini-nav" onClick={() => onStep(-1)} aria-label={labels.previousMonth}>‹</button>

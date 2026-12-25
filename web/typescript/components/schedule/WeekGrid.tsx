@@ -52,6 +52,7 @@ export function WeekGrid(props: WeekGridProps): JSX.Element {
             return null;
         }
         return (
+            // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- known defect, see #387
             <div
                 key={`${r.start}-${r.end}`}
                 className={'mustry-sched-block' + (editable ? ' mustry-sched-block--editable' : '')}
@@ -61,11 +62,13 @@ export function WeekGrid(props: WeekGridProps): JSX.Element {
             >
                 {editable && gestures && (
                     <React.Fragment>
+                        {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- known defect, see #387 */}
                         <div
                             className="mustry-sched-handle mustry-sched-handle--start"
                             onPointerDown={(e) => gestures.onHandleDown(day.key, i, 'start', r, e)}
                             onClick={(e) => e.stopPropagation()}
                         />
+                        {/* eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- known defect, see #387 */}
                         <div
                             className="mustry-sched-handle mustry-sched-handle--end"
                             onPointerDown={(e) => gestures.onHandleDown(day.key, i, 'end', r, e)}

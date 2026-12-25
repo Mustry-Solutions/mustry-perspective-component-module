@@ -13,6 +13,7 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import eslintReact from '@eslint-react/eslint-plugin';
+import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 
 export default tseslint.config(
     {
@@ -44,6 +45,19 @@ export default tseslint.config(
             '@eslint-react/jsx-no-children-prop': 'error',
             '@eslint-react/no-duplicate-key': 'error',
             '@eslint-react/no-missing-component-display-name': 'error'
+        }
+    },
+
+    // Accessibility rules on the same files (#92). The -x fork, because
+    // eslint-plugin-jsx-a11y does not support ESLint 10. Each suppression says
+    // why the element is fine, or names the issue that tracks the defect.
+    {
+        files: ['web/typescript/**/*.tsx'],
+        ...jsxA11y.configs.recommended,
+        rules: {
+            ...jsxA11y.configs.recommended.rules,
+            // Focus moves into an editor or dialog the user just opened.
+            'jsx-a11y-x/no-autofocus': 'off'
         }
     },
 

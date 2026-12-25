@@ -33,6 +33,7 @@ export function ColorPanel(props: ColorPanelProps): JSX.Element {
         <div className="mustry-cp-panel">
             <div
                 className="mustry-cp-sv"
+                // eslint-disable-next-line jsx-a11y-x/role-has-required-aria-props -- known defect, see #390
                 role="slider"
                 aria-label={labels.saturation}
                 aria-valuetext={`S ${Math.round(hsv.s)}%, V ${Math.round(hsv.v)}%`}

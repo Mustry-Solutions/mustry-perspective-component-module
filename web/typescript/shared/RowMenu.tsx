@@ -154,6 +154,7 @@ export class RowMenu extends React.Component<RowMenuProps, RowMenuState> {
             return null;
         }
         return (
+            // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- only keeps clicks and keys of the menu from reaching the row
             <span className={'mustry-row-menu' + (this.state.open ? ' mustry-row-menu--open' : '')} onClick={(e) => e.stopPropagation()} onKeyDown={this.stopKeys}>
                 <button
                     type="button"

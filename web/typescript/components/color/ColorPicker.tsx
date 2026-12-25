@@ -524,6 +524,7 @@ export class ColorPicker extends Component<ComponentProps<ColorPickerProps>, Col
         return ReactDOM.createPortal(
             <React.Fragment>
                 {this.props.props.popoverScrim && (
+                    // eslint-disable-next-line jsx-a11y-x/no-static-element-interactions -- a backdrop; Escape closes the panel too
                     <div className="mustry-cp-scrim" onMouseDown={() => this.closePanel()} />
                 )}
                 <div className="mustry-cp-popover" ref={this.setPanelEl} style={style} role="dialog">
