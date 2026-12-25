@@ -183,7 +183,8 @@ A touch keyboard whose value display is a `<div>`, not an `<input>` — so
 tapping it never summons the OS keyboard (the "double keyboard" problem).
 Numeric keypad (min/max clamp, decimals, units) or QWERTY text/email/url
 layouts, inline or popover. Enter commits (`onCommit {value, text,
-isValid}`).
+isValid}`). On the text layout the Ω key opens a symbols layer (°C, kΩ, µF,
+±, ½); `config.symbols` extends or replaces its groups.
 
 ## 12b. Branching Diagram
 
