@@ -115,6 +115,9 @@ deliberate decision, never an accident.
   all six stock themes. `data.content` holds the palette value
   (theme variables as written); any other colour is dropped when content is
   bound or pasted. Adds the TipTap Highlight extension to the bundle (#287).
+- Calendar: the CSV export has four new columns at the end of each row:
+  `calendarId`, `location`, `url` and `busy` (`true` unless the event is marked
+  free or is a background band) (#368).
 - On-Screen Keyboard: a symbols layer on the `text` layout. The Ω key opens
   units and symbols (°C, kΩ, µF, ±, ½, Greek letters) by group, from the same
   table as the Rich Text Editor's symbols menu; `config.symbols` extends or
