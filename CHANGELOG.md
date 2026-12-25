@@ -138,6 +138,10 @@ deliberate decision, never an accident.
 - Rich Text Editor: switching `config.enabled` marked an untouched note as
   changed, after which the next bound note was not shown. In display mode it
   fired `onTaskToggle` without a toggle (#366).
+- Rich Text Editor: an editor that started with `config.enabled` off and was
+  enabled later showed no placeholder, skipped pasted images, and opened a
+  link that was clicked while editing. All three now follow the current
+  `config.enabled` (#373).
 - Rich Text Editor and Code Editor: after saving document A and showing B, going
   back to A could leave B in the editor, marked as changed, so a Save could
   write B over A. The editor now shows A.

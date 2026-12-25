@@ -22,6 +22,8 @@ import { ColorSpelling, PaletteEntry, RtePalettes, matchPalette } from './palett
 
 /** What the extension set (and so the document schema) is built from. */
 export interface RteSchemaOpts {
+    /** Whether the editor STARTS editable. config.enabled can change that
+     *  without a rebuild, so ask the editor itself for the current state. */
     editable: boolean;
     placeholder: string;
     features: RteFeatures;
@@ -98,8 +100,10 @@ export function rteExtensions(
             bulletList: f.bulletList ? undefined : false,
             orderedList: f.orderedList ? undefined : false,
             link: f.link ? {
-                // Display mode navigates; edit mode keeps clicks for editing.
-                openOnClick: !opts.editable,
+                // Edit mode keeps clicks for editing. Display mode needs no
+                // handler: there the browser follows the link itself, and
+                // TipTap's handler only ever acts in an editable editor.
+                openOnClick: false,
                 autolink: true,
                 linkOnPaste: true,
                 HTMLAttributes: { target: '_blank', rel: 'noopener noreferrer' },
@@ -165,8 +169,8 @@ export function rteExtensions(
                 autoTrim: false
             })
         ] : []),
-        ...(opts.editable && opts.placeholder
-            ? [Placeholder.configure({ placeholder: opts.placeholder })] : [])
+        // Shown only while the editor is editable (showOnlyWhenEditable).
+        ...(opts.placeholder ? [Placeholder.configure({ placeholder: opts.placeholder })] : [])
     ];
 }
 
