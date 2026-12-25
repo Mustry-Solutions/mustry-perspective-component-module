@@ -99,7 +99,52 @@
             "clear": { "type": "string", "description": "Clear key." },
             "backspace": { "type": "string", "description": "Backspace key aria-label." },
             "sign": { "type": "string", "description": "+/- key aria-label." },
-            "outOfRange": { "type": "string", "description": "Out-of-range badge text." }
+            "outOfRange": { "type": "string", "description": "Out-of-range badge text." },
+            "symbols": { "type": "string", "description": "Symbols key (Ω) aria-label." },
+            "previousGroup": { "type": "string", "description": "Symbols layer: previous group arrow aria-label." },
+            "nextGroup": { "type": "string", "description": "Symbols layer: next group arrow aria-label." }
+          }
+        },
+        "symbols": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "text layout: groups of the symbols layer (the Ω key), same shape as the Rich Text Editor's. 'replace' without groups removes the key. Built-in group ids: degree, temperature, fraction, math, greekLower, greekUpper, resistance, capacitance, voltage, current, power, pressure, length, flow. Their names follow config.locale.",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "extend",
+                "replace"
+              ],
+              "default": "extend",
+              "description": "'extend' = the built-in groups plus 'groups': an entry with a built-in id updates that group in place, any other entry is added after them. 'replace' = only 'groups'."
+            },
+            "groups": {
+              "type": "array",
+              "default": [],
+              "description": "Custom groups, in display order. An entry whose id is already in the layer (built in, or an earlier entry) updates that group: its name and symbols when given, the existing ones otherwise.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "A built-in id overrides that group; any other id (or none) adds a group."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name on the group selector. Optional for a built-in id, which then keeps its translated name. Without one, a custom group is named by its id, else its first symbols."
+                  },
+                  "symbols": {
+                    "type": "array",
+                    "description": "Entries to offer, each inserted as written: a symbol or a short unit such as 'kΩ'. Leave the key out to keep a built-in group's symbols (e.g. to rename it, or to pick it in 'replace' mode); an empty list hides the group.",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

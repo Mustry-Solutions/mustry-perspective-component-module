@@ -12,9 +12,10 @@ import {
     applyKey, clampValue, commitNumber, formatValue, isLiveEcho, isNumberValid, KeypadKey, liveValue, parseDraft,
     valueToDraft
 } from './keyboardLogic';
-import { appendChar, backspaceText, getRows, KeyDef, KeyLayer, TextLayout } from './keyboardLayouts';
+import { appendChar, backspaceText, getRows, KeyDef, KeyLayer, shownSymbolPage, SymbolLayer, TextLayout } from './keyboardLayouts';
 import { KeypadKeys } from './KeypadKeys';
 import { KeyboardKeys } from './KeyboardKeys';
+import { SymbolGroupBar } from './SymbolGroupBar';
 import { KeyboardProps, mapKeyboardProps } from './keyboardProps';
 
 // Must match Keyboard.COMPONENT_ID on the Java side.
@@ -28,6 +29,8 @@ interface KeyboardState {
     draft: string | null;
     /** Text keyboard: active key layer. */
     layer: KeyLayer;
+    /** Symbols layer: the page last shown, kept so the layer reopens on it. */
+    symbolPage: number;
     /** Text keyboard: shift active (one-shot — resets after a letter). */
     shift: boolean;
     /** Popover mode: whether the keyboard panel is open. */
@@ -56,7 +59,7 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
 
     constructor(props: ComponentProps<KeyboardProps>) {
         super(props);
-        this.state = { draft: null, layer: 'letters', shift: false, open: false, panelTop: 0, panelLeft: 0 };
+        this.state = { draft: null, layer: 'letters', symbolPage: 0, shift: false, open: false, panelTop: 0, panelLeft: 0 };
     }
 
     componentDidMount(): void {
@@ -191,7 +194,28 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
         return l === 'email' || l === 'url' ? l : 'text';
     }
 
-    private onTextKey = (k: KeyDef): void => {
+    private onSymbolPage = (symbolPage: number): void => {
+        this.setState({ symbolPage });
+    };
+
+    /** Switching layers replaces the keys. From the keyboard (a click without a
+     *  click count) that would drop focus, or leave it on a key that types, so
+     *  it goes to the key that switches back. After a tap or mouse click, focus
+     *  is left to the browser. */
+    private switchLayer(layer: KeyLayer, e: React.MouseEvent<HTMLElement>): void {
+        const from = this.state.layer;
+        const keys = e.detail === 0 ? e.currentTarget.closest('.mustry-kbd-keys') : null;
+        this.setState({ layer, shift: false }, () => {
+            // `from` can be a symbols layer that is no longer offered; then ABC is the only way back.
+            const back = keys && (keys.querySelector<HTMLElement>(`[data-layer="${from}"]`)
+                || keys.querySelector<HTMLElement>('[data-layer]'));
+            if (back) {
+                back.focus();
+            }
+        });
+    }
+
+    private onTextKey = (k: KeyDef, e: React.MouseEvent<HTMLElement>): void => {
         if (!this.editable()) {
             return;
         }
@@ -200,7 +224,7 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
             return;
         }
         if (k.action === 'layer') {
-            this.setState({ layer: k.layer || 'letters', shift: false });
+            this.switchLayer(k.layer || 'letters', e);
             return;
         }
         if (k.action === 'enter') {
@@ -362,6 +386,30 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
         return this.isNumeric() ? formatValue(this.committedNumber(), p.decimals, p.units) : p.text;
     }
 
+    private renderTextKeys(): JSX.Element {
+        const p = this.props.props;
+        const { layer, shift } = this.state;
+        const symbols: SymbolLayer = { label: p.labels.symbols, pages: p.symbolPages, page: this.state.symbolPage };
+        const page = shownSymbolPage(layer, symbols);
+        return (
+            <KeyboardKeys
+                rows={getRows(this.textLayout(), layer, shift, p.labels.enter, symbols)}
+                shiftActive={shift}
+                enabled={p.enabled}
+                onKey={this.onTextKey}
+                header={page >= 0 && (
+                    <SymbolGroupBar
+                        names={p.symbolPages.map((s) => s.name)}
+                        active={page}
+                        labels={p.labels}
+                        enabled={p.enabled}
+                        onSelect={this.onSymbolPage}
+                    />
+                )}
+            />
+        );
+    }
+
     /** The display + keys — reused by inline and inside the popover panel. */
     private renderBody(): React.ReactNode {
         const p = this.props.props;
@@ -392,14 +440,7 @@ export class OnScreenKeyboard extends Component<ComponentProps<KeyboardProps>, K
                         onKey={this.onKeypadKey}
                         onEnter={this.onNumericEnter}
                     />
-                ) : (
-                    <KeyboardKeys
-                        rows={getRows(this.textLayout(), this.state.layer, this.state.shift, p.labels.enter)}
-                        shiftActive={this.state.shift}
-                        enabled={p.enabled}
-                        onKey={this.onTextKey}
-                    />
-                )}
+                ) : this.renderTextKeys()}
             </React.Fragment>
         );
     }

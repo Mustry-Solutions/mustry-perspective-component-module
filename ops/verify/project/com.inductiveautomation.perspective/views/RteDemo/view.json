@@ -64,6 +64,14 @@
          ]
         }
        ]
+      },
+      "emoji": {
+       "items": [
+        {
+         "shortcode": "pump",
+         "emoji": "\u26fd"
+        }
+       ]
       }
      },
      "data": {

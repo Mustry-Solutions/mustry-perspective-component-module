@@ -79,7 +79,7 @@ jobs:
               *) build=true; e2e=true ;;
             esac
             case "$f" in
-              .github/workflows/ci.yml|ops/ignition-2027.env|ops/lib.sh|ops/e2e.sh|docker-compose.yml|*.gradle.kts|gradle/*|*.java) e2e_2027=true ;;
+              .github/workflows/ci.yml|ops/ignition-2027.env|ops/lib.sh|ops/e2e.sh|docker-compose.yml|.node-version|*.gradle.kts|gradle/*|*.java) e2e_2027=true ;;
             esac
           done < <(git diff --name-only HEAD^1 HEAD)
           echo "build=$build e2e=$e2e e2e_2027=$e2e_2027"
@@ -88,9 +88,9 @@ jobs:
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          # Matches the Node the Gradle node plugin pins for the web build
-          # (web/build.gradle.kts), so lint and build never disagree on syntax.
-          node-version: "22.23.2"
+          # The web build reads the same file (web/build.gradle.kts), so lint and
+          # build never disagree on syntax.
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -146,14 +146,14 @@ jobs:
 
       # The node plugin downloads Node into web/.gradle/nodejs (its default
       # workDir) and npm keeps its download cache in ~/.npm. The Node version
-      # is pinned in web/build.gradle.kts, so that file is part of the key.
+      # is pinned in .node-version, so that file is part of the key.
       - name: Cache Node and npm
         uses: actions/cache@v6
         with:
           path: |
             web/.gradle/nodejs
             ~/.npm
-          key: node-build-${{ runner.os }}-${{ hashFiles('web/build.gradle.kts', 'web/package-lock.json') }}
+          key: node-build-${{ runner.os }}-${{ hashFiles('.node-version', 'web/package-lock.json') }}
           restore-keys: node-build-${{ runner.os }}-
 
       # `build` depends on `check`, which runs the web Jest tests (web/build.gradle.kts).
@@ -208,7 +208,7 @@ jobs:
           path: |
             web/.gradle/nodejs
             ~/.npm
-          key: node-e2e-${{ runner.os }}-${{ hashFiles('web/build.gradle.kts', 'web/package-lock.json', 'e2e/package-lock.json') }}
+          key: node-e2e-${{ runner.os }}-${{ hashFiles('.node-version', 'web/package-lock.json', 'e2e/package-lock.json') }}
           restore-keys: node-e2e-${{ runner.os }}-
 
       - name: Cache Playwright browsers
@@ -216,6 +216,12 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+
+      # e2e/ runs outside Gradle, so not on the Node that Gradle downloads.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
 
       - name: Install e2e dependencies
         working-directory: e2e
@@ -278,7 +284,7 @@ jobs:
           path: |
             web/.gradle/nodejs
             ~/.npm
-          key: node-e2e-${{ runner.os }}-${{ hashFiles('web/build.gradle.kts', 'web/package-lock.json', 'e2e/package-lock.json') }}
+          key: node-e2e-${{ runner.os }}-${{ hashFiles('.node-version', 'web/package-lock.json', 'e2e/package-lock.json') }}
           restore-keys: node-e2e-${{ runner.os }}-
 
       - name: Cache Playwright browsers
@@ -286,6 +292,12 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package-lock.json') }}
+
+      # e2e/ runs outside Gradle, so not on the Node that Gradle downloads.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
 
       - name: Install e2e dependencies
         working-directory: e2e

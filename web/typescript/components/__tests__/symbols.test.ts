@@ -1,7 +1,7 @@
 import { DEFAULT_SYMBOL_GROUPS, SymbolGroupId, readSymbolConfig, resolveSymbolGroups } from '../../shared/symbols';
 import { symbolGroupNames } from '../../shared/labels/symbols';
 import { mapRteProps } from '../richtext/richTextProps';
-import { stubReader } from './_stubReader';
+import { propertyTreeReader, stubReader } from './_stubReader';
 
 const EN = symbolGroupNames('en');
 const ids = (groups: ReadonlyArray<{ id: string }>) => groups.map((g) => g.id);
@@ -136,6 +136,13 @@ describe('mapRteProps: the editor reads config.symbols and config.features.symbo
         expect(p.labels.symbols).toBe('Symbols');
         expect(ids(p.symbolGroups)).toEqual(ids(DEFAULT_SYMBOL_GROUPS));
         expect(p.symbolGroups[0].name).toBe(EN.degree);
+    });
+
+    it('a config.symbols that is not an object gives the built-in groups, as a bad-quality binding does', () => {
+        [null, 'text', [], 5, { mode: null, groups: null }].forEach((symbols) => {
+            const p = mapRteProps(propertyTreeReader({ config: { symbols } }) as unknown as Parameters<typeof mapRteProps>[0]);
+            expect(ids(p.symbolGroups)).toEqual(ids(DEFAULT_SYMBOL_GROUPS));
+        });
     });
 
     it('feature off, locale, label override and custom groups', () => {

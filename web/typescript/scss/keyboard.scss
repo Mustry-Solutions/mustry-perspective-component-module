@@ -148,6 +148,14 @@
         color: var(--kbd-muted);
     }
 
+    // Symbols layer: a configured entry can be long; cut it off inside its key.
+    &--symbol {
+        padding: 0 2px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     &--enter {
         background: var(--kbd-accent);
         color: var(--kbd-accent-text);
@@ -162,6 +170,51 @@
             background: color-mix(in srgb, #000 16%, var(--kbd-accent));
         }
     }
+}
+
+// On a narrow panel '?123' would break after the '?'. Not on the numeric keypad,
+// where a long configured Clear label has to wrap.
+.mustry-kbd-keys--text .mustry-kbd-key--util {
+    white-space: nowrap;
+}
+
+// The hidden text below is positioned in here: against the page, it could make
+// the whole page scroll when the keyboard sits below the fold.
+.mustry-kbd-keys--text {
+    position: relative;
+}
+
+// Read by screen readers, not shown (the symbol group the arrows stepped to).
+.mustry-kbd-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+// Symbols layer: the group names, scrolling sideways between two arrows.
+.mustry-kbd-groups {
+    display: flex;
+    flex: 1 1 0;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    // The arrows and the cut-off names show there is more; a scrollbar would
+    // take height from the keys.
+    scrollbar-width: none;
+}
+
+.mustry-kbd-group {
+    flex: none;
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+.mustry-kbd-groups-arrow {
+    flex: 0 0 44px;
+    font-size: 20px;
 }
 
 // --- popover mode: a field trigger that opens the keyboard ------------------

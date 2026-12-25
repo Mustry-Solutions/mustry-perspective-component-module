@@ -158,6 +158,8 @@ units and symbols (°, Ω, µF, ±, ¼) by touch, mouse or keyboard;
 `config.symbols` extends or replaces its groups.
 Typing `@` mentions someone from `data.mentionables`; `output.mentions`
 and the `onSave` payload list who to notify.
+Typing `:warning:` inserts an emoji, and `:` plus two letters lists matching
+ones; `config.emoji` extends or replaces the set.
 Text colour and highlight come from a fixed palette of theme colours
 (`config.palette`), so notes stay readable in light and dark themes.
 
@@ -181,7 +183,8 @@ A touch keyboard whose value display is a `<div>`, not an `<input>` — so
 tapping it never summons the OS keyboard (the "double keyboard" problem).
 Numeric keypad (min/max clamp, decimals, units) or QWERTY text/email/url
 layouts, inline or popover. Enter commits (`onCommit {value, text,
-isValid}`).
+isValid}`). On the text layout the Ω key opens a symbols layer (°C, kΩ, µF,
+±, ½); `config.symbols` extends or replaces its groups.
 
 ## 12b. Branching Diagram
 
