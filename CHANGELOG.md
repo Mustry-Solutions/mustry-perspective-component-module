@@ -150,7 +150,7 @@ deliberate decision, never an accident.
 - Data Grid: the arrow keys could move the highlight behind the aggregate footer.
   The grid now scrolls the row clear of it.
 - Data Grid: a key pressed while the highlighted text cell was scrolled out of
-  view opened an editor nobody could see, and Space could end up emptying the
+  view, or all but, opened an editor nobody could see, and Space could end up emptying the
   cell. Typing, Enter and F2 now bring the cell into view with its editor, and
   Space only brings it into view (#400).
 - Data Grid: moving the highlight to a column wider than the visible part of the

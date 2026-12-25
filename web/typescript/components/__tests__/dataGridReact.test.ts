@@ -333,19 +333,47 @@ describe('a highlighted text cell that scrolled out of view (#400)', () => {
         press(' ');
         expect(editor()).toBeNull();
         expect(grid().scrollLeft).toBe(0);
-        click(checkbox(0));        // starts at 700, the view ends at 400
+        click(cell(0, 2).querySelector('input') as HTMLElement);   // starts at 700, the view ends at 400
         press(' ');
         expect(edits).toEqual([{ ...tick('1', true) }]);
         expect(grid().scrollLeft).toBe(400);
     });
 
-    it('does not move the grid when the cell shows already', () => {
+    it('does not move the grid on a double-click', () => {
         show(wide);
         click(cell(0, 1));
         grid().scrollLeft = 240;
-        press('F2');
+        act(() => { Simulate.doubleClick(cell(0, 1)); });
         expect(editor()).not.toBeNull();
         expect(grid().scrollLeft).toBe(240);
+    });
+
+    it('counts a cell with only a sliver showing', () => {
+        show({}, many);
+        click(cell(0, 0));
+        scrollTo(30);   // 2 of the 32 px left
+        press(' ');
+        expect(editor()).toBeNull();
+        expect(grid().scrollTop).toBe(0);
+        scrollTo(10);   // most of the row shows: edit it, in full view
+        press('x');
+        expect((editor() as HTMLInputElement).value).toBe('x');
+        expect(grid().scrollTop).toBe(0);
+    });
+
+    it('still ticks when pinned columns leave no room to show the checkbox', () => {
+        show({ columns: [{ field: 'name', width: 500, pinned: true }, { field: 'on', type: 'boolean', width: 100, editable: true }] });
+        click(cell(0, 0));
+        press('ArrowRight');
+        press(' ');
+        expect(edits).toEqual([tick('1', true)]);
+    });
+
+    it('shows the start of a column wider than the view', () => {
+        show({ columns: [{ field: 'on', type: 'boolean', width: 300 }, { field: 'name', width: 600, editable: true }] });
+        click(cell(0, 0));
+        press('ArrowRight');
+        expect(grid().scrollLeft).toBe(300);
     });
 
     it.each([['x', 'x'], ['Enter', 'n1'], ['F2', 'n1']])('is shown with its editor focused by %s', (key, draft) => {
