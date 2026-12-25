@@ -20,7 +20,7 @@ let edits: Array<{ rowId: string; field: string; oldValue: unknown; newValue: un
 
 const ROWS = [{ id: 1, name: 'abc', on: false }, { id: 2, name: 'def', on: false }];
 
-function show(config: object = {}): void {
+function show(config: object = {}, rows: object[] = ROWS, state: object = {}): void {
     const tree = stubReader({
         config: {
             editable: true,
@@ -31,7 +31,8 @@ function show(config: object = {}): void {
             ],
             ...config
         },
-        data: { rows: ROWS }
+        data: { rows },
+        state
     });
     const props = {
         props: mapGridProps(tree as unknown as PropertyTree),
@@ -166,10 +167,77 @@ describe('checkbox cells and the keyboard (#395)', () => {
         expect(checkbox(0).checked).toBe(true);
     });
 
+    it('a click that never moved the focus leaves the open editor alone', () => {
+        show({ editMode: 'batch' });
+        click(cell(0, 0));
+        press('Enter');
+        const input = editor() as HTMLInputElement;
+        input.value = 'new';
+        act(() => { Simulate.change(input); });
+        act(() => { checkbox(0).click(); });
+        expect(checkbox(0).checked).toBe(true);
+        expect((editor() as HTMLInputElement).value).toBe('new');
+        press('Enter');
+        expect(cell(0, 0).textContent).toBe('new');
+        expect(checkbox(0).checked).toBe(true);
+    });
+
+    it('a clicked checkbox keeps the focus until the highlight moves on', () => {
+        show();
+        click(checkbox(0));
+        press(' ');
+        expect(document.activeElement).toBe(checkbox(0));
+        press('ArrowDown');
+        expect(document.activeElement).toBe(grid());
+    });
+
     it('text cells still open an editor', () => {
         show();
         click(cell(0, 0));
         press('Enter');
         expect((editor() as HTMLInputElement).value).toBe('abc');
+    });
+});
+
+describe('the highlight stays with its record (#395)', () => {
+    const byOn = { sort: { field: 'on', dir: 'asc' } };
+
+    it('when a tick moves the row in the sort order', () => {
+        show({}, ROWS, byOn);
+        click(checkbox(0));
+        show({}, [{ ...ROWS[0], on: true }, ROWS[1]], byOn);
+        expect(cell(1, 0).textContent).toBe('abc');
+        expect(cell(1, 1).className).toContain('mustry-dg-cell--focus');
+        press(' ');
+        expect(edits).toEqual([tick('1', true), tick('1', false)]);
+    });
+
+    it('when a row is inserted above', () => {
+        show();
+        click(cell(0, 1));
+        show({}, [{ id: 9, name: 'top', on: false }, ...ROWS]);
+        press(' ');
+        expect(edits).toEqual([tick('1', true)]);
+    });
+
+    it('and does nothing once its row is gone, until an arrow brings it back', () => {
+        show();
+        click(cell(0, 1));
+        show({}, [ROWS[1]]);
+        press(' ');
+        press('Enter');
+        expect(edits).toEqual([]);
+        press('ArrowDown');
+        press(' ');
+        expect(edits).toEqual([tick('2', true)]);
+    });
+
+    it('goes by position for rows that share an id', () => {
+        show({}, [ROWS[0], { ...ROWS[1], id: 1 }]);
+        click(cell(1, 0));
+        expect(cell(1, 0).className).toContain('mustry-dg-cell--focus');
+        expect(cell(0, 0).className).not.toContain('mustry-dg-cell--focus');
+        press('ArrowUp');
+        expect(cell(0, 0).className).toContain('mustry-dg-cell--focus');
     });
 });

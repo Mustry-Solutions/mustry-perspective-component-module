@@ -54,6 +54,7 @@ with full write-back scripts (batch mode).
       (auto-scrolled into view, pinned-aware); Enter/Tab commit + move
       (Shift-Tab left); the cell keeps Excel muscle memory. Space or Enter
       ticks a highlighted checkbox cell; clicking a checkbox highlights its cell.
+      The highlight stays with its row when the rows move (sort, filter, rebind).
 - [ ] **Cell mode** (`config.editMode: 'cell'`): each commit fires `onCellEdit`
       {rowId, field, oldValue, newValue, row}; the value shows italic + dot
       until the write-back rebinds `data.rows` with the matching value.

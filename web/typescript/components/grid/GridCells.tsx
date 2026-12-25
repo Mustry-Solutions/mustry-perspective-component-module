@@ -75,8 +75,6 @@ interface GridCellProps {
     /** Boolean columns render a live checkbox instead of text. */
     boolChecked: boolean | null;
     onFocus: () => void;
-    /** The checkbox was pressed: highlight its cell and hand the grid the focus. */
-    onBooleanFocus: () => void;
     onStartEdit?: () => void;
     onToggleBoolean: () => void;
 }
@@ -110,10 +108,10 @@ export function GridCell(p: GridCellProps): React.ReactElement {
                         // Not a tab stop: like any other cell it is reached with the
                         // arrows, and the grid's Space and Enter tick it.
                         tabIndex={-1}
-                        onFocus={p.onBooleanFocus}
+                        onFocus={p.onFocus}
                         onClick={(e) => {
-                            e.stopPropagation();    // ticking doesn't select the row
-                            p.onBooleanFocus();     // Safari doesn't focus a clicked checkbox
+                            e.stopPropagation();   // ticking doesn't select the row
+                            p.onFocus();           // Safari doesn't focus a clicked checkbox
                         }}
                         onChange={p.onToggleBoolean}
                     />
