@@ -260,12 +260,12 @@ describe('the highlight stays with its record (#395)', () => {
     });
 });
 
-describe('a highlighted checkbox that scrolled out of view (#395)', () => {
-    const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, name: `n${i + 1}`, on: false }));
-    const scrollTo = (top: number): void => {
-        act(() => { grid().scrollTop = top; Simulate.scroll(grid()); });
-    };
+const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, name: `n${i + 1}`, on: false }));
+const scrollTo = (top: number): void => {
+    act(() => { grid().scrollTop = top; Simulate.scroll(grid()); });
+};
 
+describe('a highlighted checkbox that scrolled out of view (#395)', () => {
     it('is shown first, and ticked by the next press', () => {
         show({}, many);
         click(checkbox(0));
@@ -299,5 +299,30 @@ describe('a highlighted checkbox that scrolled out of view (#395)', () => {
         click(checkbox(0));
         scrollTo(3200);
         expect(document.activeElement).toBe(grid());
+    });
+});
+
+describe('a highlighted text cell that scrolled out of view (#400)', () => {
+    it('is only shown by Space, which may be meant to page down', () => {
+        show({}, many);
+        click(cell(0, 0));
+        scrollTo(3200);
+        press(' ');
+        expect(editor()).toBeNull();
+        expect(grid().scrollTop).toBe(0);
+        press('Enter');
+        expect((editor() as HTMLInputElement).value).toBe('n1');
+        press('Enter');
+        expect(edits).toEqual([]);
+    });
+
+    it.each([['x', 'x'], ['Enter', 'n1'], ['F2', 'n1']])('is shown with its editor focused by %s', (key, draft) => {
+        show({}, many);
+        click(cell(0, 0));
+        scrollTo(3200);
+        press(key);
+        expect(grid().scrollTop).toBe(0);
+        expect((editor() as HTMLInputElement).value).toBe(draft);
+        expect(document.activeElement).toBe(editor());
     });
 });

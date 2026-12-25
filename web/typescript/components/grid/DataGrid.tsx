@@ -393,11 +393,21 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         if (!col || !row || col.type === 'boolean' || !this.cellEditable(row, col)) {
             return;   // a boolean cell is its own editor: the checkbox
         }
+        // Never edit a row the user has scrolled away from without showing it. Space may
+        // have been meant to page down, so there it only shows the row (#400).
+        const unseen = !this.rowInView(pos.row);
+        this.scrollCellIntoView(pos);
+        if (unseen && initial === ' ') {
+            return;
+        }
         const draft = initial !== undefined ? initial : editDraft(this.cellValue(row, col.field), col, this.props.props.locale);
         this.editorOpen = true;
         this.setFocus(pos);
-        this.setState({ editing: { rowId: this.rowId(row), field: col.field, draft, error: null } },
-            () => this.editorRef.current?.focus());
+        // The new scrollTop goes along: the row must be drawn for its editor to take the focus.
+        this.setState((s) => ({
+            scrollTop: this.scrollRef.current?.scrollTop ?? s.scrollTop,
+            editing: { rowId: this.rowId(row), field: col.field, draft, error: null }
+        }), () => this.editorRef.current?.focus());
     }
 
     private closeEditor(then?: () => void): void {

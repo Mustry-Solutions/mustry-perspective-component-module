@@ -149,6 +149,10 @@ deliberate decision, never an accident.
   scrolled out of view is shown before a key can tick it (#395).
 - Data Grid: the arrow keys could move the highlight behind the aggregate footer.
   The grid now scrolls the row clear of it.
+- Data Grid: a key pressed while the highlighted text cell was scrolled out of
+  view opened an editor nobody could see, and Space could end up emptying the
+  cell. Typing, Enter and F2 now bring the cell into view with its editor, and
+  Space only brings it into view (#400).
 - Rich Text Editor: a bound note over `config.charLimit` was refused when the
   editor already held a note within the limit. The previous note stayed on
   screen, so an edit and a Save could write it over the new one. Discard had
