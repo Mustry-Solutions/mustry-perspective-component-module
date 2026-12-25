@@ -37,7 +37,8 @@ export abstract class ControlledDraftHost<P extends PlainObject, S extends Draft
     /** Whether the editor/controller is mounted. */
     protected abstract hasEditor(): boolean;
     /** Replace the editor's document with external/bound content — must be
-     *  history-exempt so Ctrl-Z can't undo the binding's arrival. */
+     *  history-exempt so Ctrl-Z can't undo the binding's arrival, and must
+     *  clear the history so it can't bring back the previous document's text. */
     protected abstract setEditorDoc(doc: string): void;
     /** Derived outputs for a document, WITHOUT `isDirty` (the base owns that).
      *  Keys are written as `output.<key>`. */
