@@ -9,11 +9,12 @@ True WYSIWYG editing (and safe read-only display) of rich text: operator instruc
 - **Sanitization is the schema**: only allowlisted node/mark types can exist in the document: unknown markup (scripts, event handlers) is dropped on parse, link hrefs pass a protocol allowlist (`http/https/mailto/tel`; `javascript:`/`data:` rejected), image sources additionally allow `data:image/*` up to `config.maxImageKb`. These rules hold on every path: bound `data.content`, pasted HTML or files, and the toolbar. An image that fails them is dropped when the document is loaded, without marking it dirty; the next Save stores the document without it.
 - **Formatting allowlist** (`config.features`): bold/italic/underline/strike, H1 to H3, bullet/numbered lists, links, **tables** (insert 3×3 with header; contextual add-row/add-column/delete while inside one), **images** (by URL, or embedded as data URIs capped by `config.maxImageKb`), **checklists**. A disabled feature disappears from the toolbar *and* the schema.
 - **Interactive checklists in display mode**: operators check off steps of the displayed procedure; each toggle fires **`onTaskToggle`** (same payload as `onSave`) so one write-back script keeps the state.
-- **Undo/redo**: toolbar buttons (touch-friendly) plus Ctrl+Z/Ctrl+Y; bound-content arrivals are history-exempt, so undo can never blank the document.
+- **Undo/redo**: toolbar buttons (touch-friendly) plus Ctrl+Z/Ctrl+Y; the history starts over when a different document is bound, so undo can't blank it or bring back text of the previous one (a next note equal to the one just saved keeps the history).
 - **Image library picker**: bind `data.imageLibrary` (`[{label, src}]`) to offer a dropdown of known images; gateway Image Management paths (`/system/images/...`) work directly and stay session-authenticated.
 - **Font allowlist** (`config.fonts`, default off): list the families operators may apply (e.g. a monospace for part numbers); display mode always renders saved fonts.
 - **Engineering symbols menu** (`config.features.symbols`, on by default): the Ω toolbar button opens the symbol groups (Degree, Temperature, Fractions, Math, Greek lower and upper case, Resistance, Capacitance, Voltage, Current, Power, Pressure, Length, Flow); a click or tap on a group opens its symbols beside it (hovering does not, so the pointer can cross other groups on its way), and a pick inserts the symbol as plain text at the cursor. Works by touch, mouse and keyboard (see below). `config.symbols` changes the groups.
 - **@mentions** (`config.features.mention`, on by default): typing `@` lists the people bound to `data.mentionables`, filtered as you type; a pick inserts a chip. `output.mentions` and the `onSave` payload list who is mentioned, so the save script can notify them. In display mode a chip fires `onMentionClick`. See below.
+- **Emoji by shortcode** (`config.features.emoji`, on by default): typing `:warning:` inserts ⚠️ as plain text, and `:` plus two characters opens a suggestion popup. `config.emoji` changes the set. See below.
 - **Text colour and highlight** (`config.features.color`, `config.features.highlight`, on by default): two toolbar buttons open a palette of swatches, each with an entry that removes the colour. Only palette colours enter the document, so notes stay readable in light and dark themes. See below.
 - `config.charLimit` (0 = unlimited) enforced while typing and pasting, a bound note over it is still shown in full; `config.placeholder`; localization (same 7 languages + `config.labels` overrides); print stylesheet (toolbar and chrome drop out).
 - **Outputs**: `output.isDirty`, `output.plainText` (for DB search/indexing), `output.wordCount`, `output.charCount` (same measure as `charLimit`: user-perceived characters, block line breaks not counted, a mention counts as 1), updated on save/rebind, not per keystroke. `output.mentions` is the exception: it follows the draft.
@@ -70,6 +71,31 @@ for i in [unicode(i) for i in event.mentions if unicode(i) in known]:
     system.util.getLogger('RteMentions').info('Note saved: would notify %s (%s)' % (known[i], i))
 ```
 
+## Emoji
+
+- Type a complete shortcode, such as `:fire:`, and it becomes the emoji. An unknown one stays as typed.
+- Type `:` and two or more characters for the popup: shortcodes that start with what you typed, then those with a later word that does (`:check` finds `white_check_mark`). It closes when nothing matches.
+- No row starts out selected, so Enter stays a new line: `Valve open :no` and Enter is not changed. Up and Down select a row and Enter then picks it. Tab picks the selected row, or the first one. A tap or click picks, Escape closes.
+- A shortcode starts a word: it works at the start of a line, after a space, an opening bracket or another emoji. So `12:30`, `1:50`, `https://`, `C:\temp` and `Note:ab` are left alone. Pasted and bound text is never converted.
+- Undo right after an insert gives back the text as it was typed.
+- With `config.charLimit`, a shortcode takes its typed length until it becomes an emoji, which counts as one character. If its last colon no longer fits, pick it from the popup.
+
+Emoji are ordinary Unicode text in `data.content`, so switching the feature off leaves them in place. How one looks depends on the fonts of the device.
+
+Built in: ⚠️ `warning`, ✅ `white_check_mark`, ❌ `x`, ❌ `cross_mark`, 🛑 `stop_sign`, ⛔ `no_entry`, 🚨 `rotating_light`, 🚧 `construction`, 🔥 `fire`, ⚡ `zap`, 💧 `droplet`, 🛢️ `oil_drum`, 🌡️ `thermometer`, ❄️ `snowflake`, ☣️ `biohazard`, ☢️ `radioactive`, 🔧 `wrench`, 🛠️ `hammer_and_wrench`, ⚙️ `gear`, 🔩 `nut_and_bolt`, 🔌 `electric_plug`, 🔋 `battery`, 🔒 `lock`, 🦺 `safety_vest`, 🔴 `red_circle`, 🟡 `yellow_circle`, 🟢 `green_circle`, 🔔 `bell`, ⌛ `hourglass`, ℹ️ `information_source`, ❓ `question`, ❗ `exclamation`, 🔍 `mag`, 📝 `memo`, 📦 `package`, 🚚 `truck`, 🏭 `factory`, 🧪 `test_tube`, ♻️ `recycle`, 👍 `thumbsup`.
+
+`config.emoji` works like `config.symbols`: `mode` is `'extend'` (default, the built-in set plus `items`) or `'replace'` (only `items`), and `items` is `[{shortcode, emoji}]`. An entry whose shortcode is already there updates it, an empty `emoji` removes it, and with `replace` a built-in shortcode without the `emoji` key brings that emoji back. A shortcode holds letters, digits, `_`, `+` and `-`; case is ignored. There are no groups or names, because the shortcode is all an operator sees and types.
+
+```json
+"emoji": {
+  "mode": "extend",
+  "items": [
+    { "shortcode": "pump", "emoji": "⛽" },
+    { "shortcode": "truck", "emoji": "" }
+  ]
+}
+```
+
 ## Text colour and highlight
 
 The colours come from a fixed palette, not a free picker. `config.palette` has two lists, `color` (text) and `highlight` (background), each of `{value, name}`. An empty list (the default) means the built-in palette:
@@ -114,4 +140,4 @@ Keyboard: with a colour button focused, Enter or Space opens the popup on the se
 
 ## Theming
 
-Override the `--rte-*` variables via a style class / project stylesheet: `--rte-accent`, `--rte-accent-text`, `--rte-text`, `--rte-muted`, `--rte-border`, `--rte-bg`, `--rte-toolbar-bg`. The symbols menu, the colour popups and the `@` popup open outside the editor's element (so nothing in the view can cover them) and take these values from the editor when they open. A chip is styled by `span[data-type='mention']`, so the saved document carries no class names.
+Override the `--rte-*` variables via a style class / project stylesheet: `--rte-accent`, `--rte-accent-text`, `--rte-text`, `--rte-muted`, `--rte-border`, `--rte-bg`, `--rte-toolbar-bg`. The symbols menu, the colour popups and the `@` and `:` popups open outside the editor's element (so nothing in the view can cover them) and take these values from the editor when they open. A chip is styled by `span[data-type='mention']`, so the saved document carries no class names.

@@ -101,6 +101,11 @@
               "default": true,
               "description": "@mentions: typing @ lists data.mentionables (nothing opens while that list is empty); a pick becomes a chip. Off: no mention node, so mentions in bound or pasted content show as plain @Label text."
             },
+            "emoji": {
+              "type": "boolean",
+              "default": true,
+              "description": "Emoji by shortcode: typing :warning: inserts the emoji as plain text, and ':' plus two characters lists matching ones. The shortcodes come from config.emoji. Off: a shortcode stays as typed; emoji already in the content stay."
+            },
             "color": {
               "type": "boolean",
               "default": true,
@@ -234,6 +239,10 @@
               "type": "string",
               "description": "@mention suggestion list text when nothing matches."
             },
+            "emojiList": {
+              "type": "string",
+              "description": "Accessible name of the emoji suggestion list."
+            },
             "textColor": {
               "type": "string",
               "description": "Text colour button tooltip and popup name."
@@ -353,6 +362,41 @@
                     "items": {
                       "type": "string"
                     }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "emoji": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The shortcodes operators can type (config.features.emoji).",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "extend",
+                "replace"
+              ],
+              "default": "extend",
+              "description": "'extend' = the built-in shortcodes plus 'items': an entry with a built-in shortcode updates it, any other is added. 'replace' = only 'items'."
+            },
+            "items": {
+              "type": "array",
+              "default": [],
+              "description": "Custom shortcodes, in suggestion order.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "shortcode": {
+                    "type": "string",
+                    "description": "What is typed between the colons, e.g. 'pump'. Letters, digits, _ + and - only, case ignored; anything else drops the entry. One character works typed in full, but the suggestion list needs two."
+                  },
+                  "emoji": {
+                    "type": "string",
+                    "description": "The emoji (or short text) to insert. Leave the key out to keep a built-in one (e.g. to pick it in 'replace' mode); empty removes the shortcode."
                   }
                 }
               }

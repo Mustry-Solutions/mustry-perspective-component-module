@@ -101,7 +101,7 @@
      "component": {
       "onCommit": [
        { "type": "script", "scope": "G", "config": {
-        "script": "\tself.view.custom.name = event.value\n\tself.view.custom.lastEvent = 'text onCommit value=\"' + str(event.value) + '\"  length=' + str(len(str(event.value)))"
+        "script": "\tself.view.custom.name = event.value\n\tself.view.custom.lastEvent = 'text onCommit value=\"' + unicode(event.value) + '\"  length=' + str(len(unicode(event.value)))"
        } }
       ]
      }
@@ -117,7 +117,7 @@
     "propConfig": {
      "props.text": {
       "binding": { "type": "property", "config": { "path": "../textkbd.props.output.text" }, "transforms": [
-       { "type": "script", "code": "\tp = self.getSibling('textkbd').props.output\n\treturn 'text: \"' + str(value) + '\"  length: ' + str(p.length)" }
+       { "type": "script", "code": "\tp = self.getSibling('textkbd').props.output\n\treturn 'text: \"' + unicode(value) + '\"  length: ' + str(p.length)" }
       ] }
      }
     },
@@ -160,7 +160,7 @@
      "component": {
       "onCommit": [
        { "type": "script", "scope": "G", "config": {
-        "script": "\tself.view.custom.name = event.value\n\tself.view.custom.lastEvent = 'popover onCommit value=\"' + str(event.value) + '\"'"
+        "script": "\tself.view.custom.name = event.value\n\tself.view.custom.lastEvent = 'popover onCommit value=\"' + unicode(event.value) + '\"'"
        } }
       ]
      }

@@ -46,3 +46,23 @@ test('richtext notes: switching enabled leaves the note unchanged (#366)', async
     await press(page, 'Note B');
     await expect(editor(page)).toHaveText('Pump B leaks');
 });
+
+test('richtext notes: undo restores what was deleted from a note over charLimit (#372)', async ({ page }) => {
+    const long = 'Pump C was stopped at noon because the seal failed again';
+    await press(page, 'Long note');
+    await expect(editor(page)).toHaveText(long);
+    await editor(page).click();
+    // To the end of the note; End would stop at the end of a wrapped line.
+    await editor(page).evaluate((el) => {
+        const sel = window.getSelection()!;
+        sel.selectAllChildren(el.lastElementChild!);
+        sel.collapseToEnd();
+    });
+    await page.keyboard.press('Backspace');
+    await expect(editor(page)).toHaveText(long.slice(0, -1));
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(editor(page)).toHaveText(long);
+    // Typing over the limit is still refused.
+    await page.keyboard.type('!');
+    await expect(editor(page)).toHaveText(long);
+});

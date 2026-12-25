@@ -10,7 +10,8 @@ val projectOutput: Provider<Directory> = layout.buildDirectory.dir("generated-re
 
 node {
     // A pinned Node is downloaded for the build, independent of any system Node.
-    version.set("22.23.2")
+    // CI reads the same file for the jobs that run outside Gradle.
+    version.set(providers.fileContents(rootProject.layout.projectDirectory.file(".node-version")).asText.map { it.trim() })
     download.set(true)
     nodeProjectDir.set(file(project.projectDir))
 }

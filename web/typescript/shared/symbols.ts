@@ -1,7 +1,7 @@
 // The engineering symbol table: units and symbols that are awkward to type
 // (°, Ω, µF, ±, ¼), grouped by quantity. Pure data plus the `config.symbols`
 // merge rules, shared by every component that offers symbols (the Rich Text
-// Editor's toolbar menu today, the On-Screen Keyboard's symbols layer next), so
+// Editor's toolbar menu, the On-Screen Keyboard's symbols layer), so
 // both read the same groups and accept the same override.
 //
 // Group NAMES are not here: they are UI text and come from the locale packs
