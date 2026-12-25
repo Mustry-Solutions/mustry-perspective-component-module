@@ -174,12 +174,20 @@ describe('checkbox cells and the keyboard (#395)', () => {
         const input = editor() as HTMLInputElement;
         input.value = 'new';
         act(() => { Simulate.change(input); });
-        act(() => { checkbox(0).click(); });
-        expect(checkbox(0).checked).toBe(true);
+        act(() => { checkbox(1).click(); });
+        expect(checkbox(1).checked).toBe(true);
+        expect(cell(1, 1).className).toContain('mustry-dg-cell--focus');
         expect((editor() as HTMLInputElement).value).toBe('new');
         press('Enter');
         expect(cell(0, 0).textContent).toBe('new');
-        expect(checkbox(0).checked).toBe(true);
+        expect(checkbox(1).checked).toBe(true);
+    });
+
+    it('a checkbox is not a tab stop, and takes the highlight when it gets the focus', () => {
+        show();
+        expect(checkbox(0).tabIndex).toBe(-1);
+        act(() => { checkbox(0).focus(); });
+        expect(cell(0, 1).className).toContain('mustry-dg-cell--focus');
     });
 
     it('a clicked checkbox keeps the focus until the highlight moves on', () => {
@@ -239,5 +247,40 @@ describe('the highlight stays with its record (#395)', () => {
         expect(cell(0, 0).className).not.toContain('mustry-dg-cell--focus');
         press('ArrowUp');
         expect(cell(0, 0).className).toContain('mustry-dg-cell--focus');
+    });
+
+    it('stays in the highlighted column when two columns show the same field', () => {
+        show({ columns: [{ field: 'name' }, { field: 'name' }, { field: 'on', type: 'boolean', editable: true }] });
+        click(cell(0, 0));
+        press('ArrowRight');
+        expect(cell(0, 1).className).toContain('mustry-dg-cell--focus');
+        press('ArrowRight');
+        press(' ');
+        expect(edits).toEqual([tick('1', true)]);
+    });
+});
+
+describe('a highlighted checkbox that scrolled out of view (#395)', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ id: i + 1, name: `n${i + 1}`, on: false }));
+    const scrollTo = (top: number): void => {
+        act(() => { grid().scrollTop = top; Simulate.scroll(grid()); });
+    };
+
+    it('is shown first, and ticked by the next press', () => {
+        show({}, many);
+        click(checkbox(0));
+        scrollTo(3200);
+        press(' ');
+        expect(edits).toEqual([tick('1', true)]);
+        expect(grid().scrollTop).toBe(0);
+        press(' ');
+        expect(edits).toEqual([tick('1', true), tick('1', false)]);
+    });
+
+    it('leaves the focus on the grid, so the keys keep working', () => {
+        show({}, many);
+        click(checkbox(0));
+        scrollTo(3200);
+        expect(document.activeElement).toBe(grid());
     });
 });

@@ -145,7 +145,8 @@ deliberate decision, never an accident.
   opening a text field. Checkboxes are no longer tab stops of their own: like
   every other cell they are reached with the arrow keys. The highlight also
   stays with its row when a sort, a filter or new data moves it, so a key never
-  lands on the row that took its place (#395).
+  lands on the row that took its place, and a highlighted checkbox that is
+  scrolled out of view is shown before a key can tick it (#395).
 - Rich Text Editor: a bound note over `config.charLimit` was refused when the
   editor already held a note within the limit. The previous note stayed on
   screen, so an edit and a Save could write it over the new one. Discard had

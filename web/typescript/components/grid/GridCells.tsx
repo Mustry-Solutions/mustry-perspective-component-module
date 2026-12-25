@@ -111,7 +111,7 @@ export function GridCell(p: GridCellProps): React.ReactElement {
                         onFocus={p.onFocus}
                         onClick={(e) => {
                             e.stopPropagation();   // ticking doesn't select the row
-                            p.onFocus();           // Safari doesn't focus a clicked checkbox
+                            p.onFocus();           // a click from a script or assistive tech may not move the focus
                         }}
                         onChange={p.onToggleBoolean}
                     />
