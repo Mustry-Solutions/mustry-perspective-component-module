@@ -75,6 +75,8 @@ interface GridCellProps {
     /** Boolean columns render a live checkbox instead of text. */
     boolChecked: boolean | null;
     onFocus: () => void;
+    /** The checkbox was pressed: highlight its cell and hand the grid the focus. */
+    onBooleanFocus: () => void;
     onStartEdit?: () => void;
     onToggleBoolean: () => void;
 }
@@ -84,7 +86,7 @@ export function GridCell(p: GridCellProps): React.ReactElement {
     const pinned = p.lc.left >= 0;
     const isEditing = p.editor !== null;
     return (
-        // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- the grid handles the keys for its focused cell; known defect for checkbox cells, see #395
+        // eslint-disable-next-line jsx-a11y-x/click-events-have-key-events, jsx-a11y-x/no-static-element-interactions -- the grid handles the keys for its focused cell; its missing role is a known defect, see #389
         <div
             className={`mustry-dg-cell mustry-dg-cell--${col.align}${pinned ? ' mustry-dg-cell--pinned' : ''}`
                 + `${p.isFocused ? ' mustry-dg-cell--focus' : ''}${p.editable ? ' mustry-dg-cell--editable' : ''}`
@@ -105,7 +107,14 @@ export function GridCell(p: GridCellProps): React.ReactElement {
                         type="checkbox"
                         className="mustry-dg-bool"
                         checked={p.boolChecked}
-                        onClick={(e) => e.stopPropagation()}
+                        // Not a tab stop: like any other cell it is reached with the
+                        // arrows, and the grid's Space and Enter tick it.
+                        tabIndex={-1}
+                        onFocus={p.onBooleanFocus}
+                        onClick={(e) => {
+                            e.stopPropagation();    // ticking doesn't select the row
+                            p.onBooleanFocus();     // Safari doesn't focus a clicked checkbox
+                        }}
                         onChange={p.onToggleBoolean}
                     />
                 ) : p.text}

@@ -66,7 +66,7 @@ type Row = Record<string, unknown>;
  * Editing is CONTROLLED: an edit fires `onCellEdit` and overlays the value
  * until the author's write-back rebinds `data.rows` — the grid never mutates
  * its own data. Keyboard: arrows move the focused cell, Enter/F2/typing edit,
- * Enter/Tab commit + move, Escape reverts.
+ * Enter/Tab commit + move, Escape reverts; Space/Enter tick a checkbox cell.
  */
 export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState> {
 
@@ -343,8 +343,8 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     private startEdit(pos: CellPos, initial?: string): void {
         const col = this.effCols()[pos.col];
         const row = this.viewRows()[pos.row];
-        if (!col || !row || !this.cellEditable(row, col)) {
-            return;
+        if (!col || !row || col.type === 'boolean' || !this.cellEditable(row, col)) {
+            return;   // a boolean cell is its own editor: the checkbox
         }
         const draft = initial !== undefined ? initial : editDraft(this.cellValue(row, col.field), col, this.props.props.locale);
         this.editorOpen = true;
@@ -465,6 +465,15 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         this.fireCellEdit(row, col.field, cur, !(cur === true || cur === 'true'));
     }
 
+    /** Keys act on the highlighted cell, so a pressed checkbox takes the highlight and
+     *  gives the DOM focus back to the grid: left on the checkbox, Space would keep
+     *  ticking that one after the highlight had moved on (#395). */
+    private focusBoolean(pos: CellPos): void {
+        this.setState({ focus: pos });
+        // No scrolling: it could move the checkbox from under the pointer before the click.
+        this.scrollRef.current?.focus({ preventScroll: true });
+    }
+
     // --- keyboard model -----------------------------------------------------------
     private moveFocus(key: string, shift: boolean, from?: CellPos): void {
         const cols = this.effCols();
@@ -527,6 +536,16 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         }
         const focus = this.state.focus;
         if (!focus) {
+            return;
+        }
+        const col = this.effCols()[focus.col];
+        const row = this.viewRows()[focus.row];
+        if (col && row && col.type === 'boolean' && (e.key === 'Enter' || e.key === ' ')
+            && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            e.preventDefault();
+            if (!e.repeat) {   // a held key ticks once
+                this.toggleBoolean(row, col);
+            }
             return;
         }
         if (e.key === 'Enter' || e.key === 'F2') {
@@ -759,6 +778,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
                 editor={isEditing ? this.renderEditor(col, ed as EditState, rowHeight) : null}
                 boolChecked={!isEditing && boolEditable ? (value === true || value === 'true') : null}
                 onFocus={() => this.setState({ focus: pos })}
+                onBooleanFocus={() => this.focusBoolean(pos)}
                 onStartEdit={editable && col.type !== 'boolean' ? () => this.startEdit(pos) : undefined}
                 onToggleBoolean={() => this.toggleBoolean(row, col)}
             />

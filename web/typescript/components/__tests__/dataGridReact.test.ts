@@ -1,0 +1,175 @@
+/**
+ * @jest-environment jsdom
+ */
+// Checkbox cells in the real DataGrid, with real React (jsdom).
+// perspective-client is a virtual mock: it ships only a hashed browser bundle.
+import * as React from 'react';
+import * as ReactDOM from 'react-dom';
+import { Simulate, act } from 'react-dom/test-utils';
+import { ComponentProps, PropertyTree } from '@inductiveautomation/perspective-client';
+import { DataGrid } from '../grid/DataGrid';
+import { GridProps, mapGridProps } from '../grid/gridProps';
+import { stubReader } from './_stubReader';
+
+jest.mock('@inductiveautomation/perspective-client', () => ({
+    Component: (require('react') as typeof React).Component
+}), { virtual: true });
+
+let container: HTMLDivElement;
+let edits: Array<{ rowId: string; field: string; oldValue: unknown; newValue: unknown }>;
+
+const ROWS = [{ id: 1, name: 'abc', on: false }, { id: 2, name: 'def', on: false }];
+
+function show(config: object = {}): void {
+    const tree = stubReader({
+        config: {
+            editable: true,
+            columns: [
+                { field: 'name', editable: true },
+                { field: 'on', type: 'boolean', editable: true },
+                { field: 'locked', type: 'boolean', editable: false }
+            ],
+            ...config
+        },
+        data: { rows: ROWS }
+    });
+    const props = {
+        props: mapGridProps(tree as unknown as PropertyTree),
+        eventsEnabled: true,
+        store: { props: { write: () => undefined, isDirty: () => false, subscribe: () => () => undefined } },
+        componentEvents: {
+            fireComponentEvent: (name: string, e: typeof edits[0]) => {
+                if (name === 'onCellEdit') {
+                    edits.push({ rowId: e.rowId, field: e.field, oldValue: e.oldValue, newValue: e.newValue });
+                }
+            }
+        },
+        emit: () => ({})
+    } as unknown as ComponentProps<GridProps>;
+    act(() => { ReactDOM.render(React.createElement(DataGrid, props), container); });
+}
+
+const cell = (row: number, col: number): HTMLElement =>
+    container.querySelectorAll('.mustry-dg-row')[row].querySelectorAll('.mustry-dg-cell')[col] as HTMLElement;
+const checkbox = (row: number): HTMLInputElement => cell(row, 1).querySelector('input') as HTMLInputElement;
+const grid = (): HTMLElement => container.querySelector('.mustry-dg-scroll') as HTMLElement;
+const editor = (): Element | null => container.querySelector('.mustry-dg-editor');
+
+/** What a pointer does: the pressed control, or the grid around it, takes the
+ *  focus, then the click lands. */
+function click(el: HTMLElement): void {
+    act(() => { (el.matches('input') ? el : grid()).focus(); });
+    act(() => { el.click(); });
+}
+
+/** A key press on whatever has the focus; like a browser, an unhandled Space
+ *  on a checkbox clicks it. */
+function press(key: string, init: { repeat?: boolean } = {}): void {
+    const el = document.activeElement as HTMLElement;
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    act(() => { el.dispatchEvent(e); });
+    if (key === ' ' && !e.defaultPrevented && el.matches('input[type=checkbox]')) {
+        act(() => { el.click(); });
+    }
+}
+
+const tick = (rowId: string, newValue: boolean): object => ({ rowId, field: 'on', oldValue: !newValue, newValue });
+
+// jsdom has no layout; the grid draws only the rows that fit its height.
+beforeAll(() => {
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, value: 300 });
+});
+
+beforeEach(() => {
+    edits = [];
+    container = document.body.appendChild(document.createElement('div'));
+});
+
+afterEach(() => {
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+});
+
+describe('checkbox cells and the keyboard (#395)', () => {
+    it('Space and Enter after clicking a checkbox leave the cell clicked before alone', () => {
+        show();
+        click(cell(0, 0));
+        click(checkbox(0));
+        expect(edits).toEqual([tick('1', true)]);
+        press(' ');
+        expect(editor()).toBeNull();
+        press('Enter');
+        expect(edits).toEqual([tick('1', true), tick('1', false), tick('1', true)]);
+    });
+
+    it('clicking a checkbox highlights its cell', () => {
+        show();
+        click(cell(0, 0));
+        click(checkbox(1));
+        expect(cell(1, 1).className).toContain('mustry-dg-cell--focus');
+        expect(cell(0, 0).className).not.toContain('mustry-dg-cell--focus');
+    });
+
+    it('after moving on with the arrows, Space ticks the highlighted cell, not the clicked one', () => {
+        show();
+        click(checkbox(0));
+        press('ArrowDown');
+        press(' ');
+        expect(edits).toEqual([tick('1', true), tick('2', true)]);
+        expect(checkbox(1).checked).toBe(true);
+    });
+
+    it.each([' ', 'Enter'])('%j ticks a cell reached with the arrows, without an editor', (key) => {
+        show();
+        click(cell(0, 0));
+        press('ArrowRight');
+        press(key);
+        expect(editor()).toBeNull();
+        expect(edits).toEqual([tick('1', true)]);
+    });
+
+    it('a held key ticks once', () => {
+        show();
+        click(cell(0, 1));
+        press(' ');
+        press(' ', { repeat: true });
+        press('Enter', { repeat: true });
+        expect(edits).toEqual([tick('1', true)]);
+    });
+
+    it.each(['F2', 'x'])('%s does nothing on a checkbox cell', (key) => {
+        show();
+        click(cell(0, 1));
+        press(key);
+        expect(editor()).toBeNull();
+        expect(edits).toEqual([]);
+    });
+
+    it('a read-only boolean cell stays as it is', () => {
+        show();
+        click(cell(0, 2));
+        press(' ');
+        press('Enter');
+        expect(editor()).toBeNull();
+        expect(edits).toEqual([]);
+    });
+
+    it('clicking a checkbox while an editor is open stores both edits', () => {
+        show({ editMode: 'batch' });
+        click(cell(0, 0));
+        press('Enter');
+        const input = editor() as HTMLInputElement;
+        input.value = 'new';
+        act(() => { Simulate.change(input); });
+        click(checkbox(0));
+        expect(cell(0, 0).textContent).toBe('new');
+        expect(checkbox(0).checked).toBe(true);
+    });
+
+    it('text cells still open an editor', () => {
+        show();
+        click(cell(0, 0));
+        press('Enter');
+        expect((editor() as HTMLInputElement).value).toBe('abc');
+    });
+});

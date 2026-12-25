@@ -52,7 +52,8 @@ with full write-back scripts (batch mode).
       commit; Escape reverts; blur commits-if-valid, reverts-if-not.
 - [ ] **Keyboard**: arrows/PageUp/PageDown/Home/End move the focus ring
       (auto-scrolled into view, pinned-aware); Enter/Tab commit + move
-      (Shift-Tab left); the cell keeps Excel muscle memory.
+      (Shift-Tab left); the cell keeps Excel muscle memory. Space or Enter
+      ticks a highlighted checkbox cell; clicking a checkbox highlights its cell.
 - [ ] **Cell mode** (`config.editMode: 'cell'`): each commit fires `onCellEdit`
       {rowId, field, oldValue, newValue, row}; the value shows italic + dot
       until the write-back rebinds `data.rows` with the matching value.
