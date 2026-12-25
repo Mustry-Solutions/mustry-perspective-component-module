@@ -277,6 +277,23 @@ describe('a highlighted checkbox that scrolled out of view (#395)', () => {
         expect(edits).toEqual([tick('1', true), tick('1', false)]);
     });
 
+    it('counts as out of view behind the aggregate footer', () => {
+        Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, value: 27 });
+        show({
+            rowHeight: 24,
+            columns: [{ field: 'name', aggregate: 'count' }, { field: 'on', type: 'boolean', editable: true }]
+        }, many);
+        click(checkbox(10));   // drawn from 240 to 264; the footer covers the view from 245
+        press('ArrowDown');    // 264 to 288
+        expect(grid().scrollTop).toBe(288 - (300 - 28 - 27));
+        scrollTo(0);
+        press(' ');
+        expect(edits).toEqual([tick('11', true)]);
+        expect(grid().scrollTop).toBeGreaterThan(0);
+        press(' ');
+        expect(edits).toEqual([tick('11', true), tick('12', true)]);
+    });
+
     it('leaves the focus on the grid, so the keys keep working', () => {
         show({}, many);
         click(checkbox(0));

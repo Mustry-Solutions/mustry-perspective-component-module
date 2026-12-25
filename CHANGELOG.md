@@ -147,6 +147,8 @@ deliberate decision, never an accident.
   stays with its row when a sort, a filter or new data moves it, so a key never
   lands on the row that took its place, and a highlighted checkbox that is
   scrolled out of view is shown before a key can tick it (#395).
+- Data Grid: the arrow keys could move the highlight behind the aggregate footer.
+  The grid now scrolls the row clear of it.
 - Rich Text Editor: a bound note over `config.charLimit` was refused when the
   editor already held a note within the limit. The previous note stayed on
   screen, so an edit and a Save could write it over the new one. Discard had

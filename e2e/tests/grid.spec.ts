@@ -259,6 +259,21 @@ test('grid: Space and Enter tick the clicked checkbox and leave other cells alon
     ]);
 });
 
+test('grid: the arrow keys keep the highlight clear of the aggregate footer (#395)', async ({ page }) => {
+    await openRoute(page, '/grid', '.mustry-datagrid');
+    await page.locator('.mustry-dg-row').first().locator('.mustry-dg-cell').first().click();
+    for (let i = 0; i < 4; i++) {
+        await page.keyboard.press('PageDown');
+    }
+    const cell = page.locator('.mustry-dg-cell--focus');
+    await expect(cell).toHaveText('WO-10040');
+    await expect(async () => {
+        const c = (await cell.boundingBox())!;
+        const foot = (await page.locator('.mustry-dg-foot').boundingBox())!;
+        expect(c.y + c.height).toBeLessThanOrEqual(foot.y + 1);
+    }).toPass({ timeout: 5000 });
+});
+
 // #91: the resize handle sits beside the header button, as a focusable separator.
 const headCell = (page: Page, name: string) =>
     page.locator('.mustry-dg-head-cell').filter({ hasText: new RegExp(`^${name}`) });

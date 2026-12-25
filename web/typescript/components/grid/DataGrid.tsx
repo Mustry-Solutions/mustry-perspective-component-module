@@ -139,7 +139,7 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
     }
 
     componentDidUpdate(_props: unknown, _state: unknown, focusedBox: Element | null): void {
-        if (focusedBox && !focusedBox.isConnected) {
+        if (focusedBox && !focusedBox.isConnected && document.activeElement === document.body) {
             // Its row scrolled or sorted out of the drawn range: without this the focus
             // falls to the page and the keys stop working.
             this.scrollRef.current?.focus({ preventScroll: true });
@@ -525,10 +525,16 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
         this.setFocus(pos, () => this.scrollCellIntoView(pos));
     }
 
+    /** Height of the rows' part of the view: the sticky header and footer cover the rest. */
+    private rowsHeight(el: HTMLElement): number {
+        const foot = el.querySelector<HTMLElement>('.mustry-dg-foot');
+        return el.clientHeight - HEAD_PX - (foot ? foot.offsetHeight : 0);
+    }
+
     private rowInView(row: number): boolean {
         const el = this.scrollRef.current;
         const h = this.props.props.rowHeight;
-        return !!el && (row + 1) * h > el.scrollTop && row * h < el.scrollTop + el.clientHeight - HEAD_PX;
+        return !!el && (row + 1) * h > el.scrollTop && row * h < el.scrollTop + this.rowsHeight(el);
     }
 
     private scrollCellIntoView(pos: CellPos): void {
@@ -537,11 +543,11 @@ export class DataGrid extends Component<ComponentProps<GridProps>, DataGridState
             return;
         }
         const p = this.props.props;
-        const rowTop = HEAD_PX + pos.row * p.rowHeight;
-        if (rowTop - HEAD_PX < el.scrollTop) {
-            el.scrollTop = rowTop - HEAD_PX;
-        } else if (rowTop + p.rowHeight > el.scrollTop + el.clientHeight) {
-            el.scrollTop = rowTop + p.rowHeight - el.clientHeight;
+        const rowTop = pos.row * p.rowHeight;
+        if (rowTop < el.scrollTop) {
+            el.scrollTop = rowTop;
+        } else if (rowTop + p.rowHeight > el.scrollTop + this.rowsHeight(el)) {
+            el.scrollTop = rowTop + p.rowHeight - this.rowsHeight(el);
         }
         const layout = columnLayout(this.effCols());
         const all = [...layout.pinned, ...layout.scrolling];
